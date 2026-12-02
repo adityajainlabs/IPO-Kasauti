@@ -40,7 +40,11 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+.ruff_cache/
+*.egg-info/
 
 # Secrets / local env (PAN, API keys kabhi commit nahi)
 .env
 .env.*
+# example file me sirf khaali naam hote hain: ise commit hona chahiye
+!.env.example
