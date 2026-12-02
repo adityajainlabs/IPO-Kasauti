@@ -1,0 +1,731 @@
+{
+ "companyName": "MATANGI",
+ "metaInfo": {},
+ "bidDetails": [
+  {
+   "category": "Qualified Institutional Buyers(QIBs)",
+   "noOfSharesOffered": "1455395",
+   "noOfTime": "3.5252038106493426",
+   "noOfsharesBid": "5130564",
+   "srNo": "1"
+  },
+  {
+   "category": "Foreign Institutional Investors(FIIs)",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "0",
+   "srNo": "1(a)"
+  },
+  {
+   "category": "Domestic Financial Institutions(Banks/ Financial Institutions(FIs)/ Insurance Companies)",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "0",
+   "srNo": "1(b)"
+  },
+  {
+   "category": "Mutual funds",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "0",
+   "srNo": "1(c)"
+  },
+  {
+   "category": "Others",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "5130564",
+   "srNo": "1(d)"
+  },
+  {
+   "category": "Non Institutional Investors",
+   "noOfSharesOffered": "1091550",
+   "noOfTime": "25.636924556822866",
+   "noOfsharesBid": "27983985",
+   "srNo": "2"
+  },
+  {
+   "category": "Non Institutional Investors(Bid amount of more than Ten Lakh Rupees)",
+   "noOfSharesOffered": "727700",
+   "noOfTime": "22.359131510237734",
+   "noOfsharesBid": "16270740",
+   "srNo": "2.1"
+  },
+  {
+   "category": "Corporates",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "122844",
+   "srNo": "2.1(a)"
+  },
+  {
+   "category": "Individuals(Other than RIIs)",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "15465120",
+   "srNo": "2.1(b)"
+  },
+  {
+   "category": "Others",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "682776",
+   "srNo": "2.1(c)"
+  },
+  {
+   "category": "Non Institutional Investors(Bid amount of more than Two Lakh Rupees upto Ten Lakh Rupees)",
+   "noOfSharesOffered": "363850",
+   "noOfTime": "32.19251064999313",
+   "noOfsharesBid": "11713245",
+   "srNo": "2.2"
+  },
+  {
+   "category": "Corporates",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "13920",
+   "srNo": "2.2(a)"
+  },
+  {
+   "category": "Individuals(Other than RIIs)",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "11432496",
+   "srNo": "2.2(b)"
+  },
+  {
+   "category": "Others",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "266829",
+   "srNo": "2.2(c)"
+  },
+  {
+   "category": "Retail Individual Investors(RIIs)",
+   "noOfSharesOffered": "2546946",
+   "noOfTime": "16.391803359788547",
+   "noOfsharesBid": "41749038",
+   "srNo": "3"
+  },
+  {
+   "category": "Cut Off",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "35652774",
+   "srNo": "3(a)"
+  },
+  {
+   "category": "Price bids",
+   "noOfSharesOffered": "",
+   "noOfTime": "",
+   "noOfsharesBid": "6096264",
+   "srNo": "3(b)"
+  },
+  {
+   "category": "Total",
+   "noOfSharesOffered": "5093891.0",
+   "noOfTime": "14.696739093946062",
+   "noOfsharesBid": "7.4863587E7",
+   "srNo": null
+  }
+ ],
+ "issueInfo": {
+  "dataList": [
+   {
+    "title": "Matangi Rubber Limited",
+    "value": ""
+   },
+   {
+    "title": null,
+    "value": "\"*As per SEBI circular no SEBI/HO/CFD/DIL2/CIR/P/2019/76 dated 28 June 28 2019 all are requested to comply with the provisions of the aforementioned circular which states as below: Intermediaries shall retain physical application forms submitted by retail individual investors with UPI as a payment mechanism, for a period of six months and thereafter forward the same to the issuer/ Registrar to Issue. However in case of Electronic forms printouts of such applications need not be retained or sent to the issuer. Intermediaries shall at all times maintain the electronic records relating to such forms for a minimum period of three years.\""
+   },
+   {
+    "title": "Symbol",
+    "value": "MATANGI"
+   },
+   {
+    "title": "Issue Period",
+    "value": "01-Dec-2026 to 03-Dec-2026"
+   },
+   {
+    "title": "Cut-off time for UPI Mandate Confirmation",
+    "value": "\"03-Dec-2026 (upto 5:00 PM) The new cut-off time for UPI mandate acceptance is 05:00 PM on last day of IPO bidding. Further bids with confirmed status of mandate amount blocked (RC100) shall be considered as valid applications and hence, investors are advised to submit their UPI applications in IPO well in advance to avoid any last minute technical/systemic constraints that may hamper their ability to participate in IPOs by successfully accepting the mandate.\""
+   },
+   {
+    "title": "Issue Size",
+    "value": "\"Initial Public Offering comprising of Fresh Issue up to 57,61,831 Equity shares and Offer for Sale upto 15,15,150 Equity Shares (Including Anchor Allocation portion of 21,83,090 Equity Shares)\""
+   },
+   {
+    "title": "Issue Type",
+    "value": "Book Building"
+   },
+   {
+    "title": "Price Range",
+    "value": "Rs. 163 to Rs. 172 per Equity Shares"
+   },
+   {
+    "title": "Discount",
+    "value": "NA"
+   },
+   {
+    "title": "Face Value",
+    "value": "Rs. 10 per Equity Share"
+   },
+   {
+    "title": "Tick Size",
+    "value": "Re. 1"
+   },
+   {
+    "title": "Bid Lot",
+    "value": "87 Equity Shares and in multiples thereof"
+   },
+   {
+    "title": "Minimum Order Quantity",
+    "value": "87 Equity Shares"
+   },
+   {
+    "title": "Maximum Bid Quantity for QIB Investors",
+    "value": "\"50,93,850 Equity Shares in multiple of 87 Equity Shares\""
+   },
+   {
+    "title": "Maximum Bid Quantity for NIB Investors",
+    "value": "\"36,38,427 Equity Shares in multiple of 87 Equity Shares\""
+   },
+   {
+    "title": "Maximum Subscription Amount for Retail Investor",
+    "value": "\"Rs. 2,00,000\""
+   },
+   {
+    "title": "IPO Market Timings",
+    "value": "10.00 a.m. to 5.00 p.m."
+   },
+   {
+    "title": "Book Running Lead Managers",
+    "value": "Sarthi Capital Advisors Private Limited"
+   },
+   {
+    "title": "Sponsor Bank",
+    "value": "HDFC Bank Limited"
+   },
+   {
+    "title": "Categories",
+    "value": "\"FI, IC, MF, FII, OTH, CO, IND, and NOH\""
+   },
+   {
+    "title": "Sub-Categories applicable for UPI",
+    "value": "IND (upto Rs. 5 Lakhs)"
+   },
+   {
+    "title": "Name of the Registrar",
+    "value": "Bigshare Services Private Limited"
+   },
+   {
+    "title": "Address of the Registrar",
+    "value": "\"Office No. S6-2, 6th Floor, Pinnacle Business Park, Next to Ahura Center, Mahakali Caves Road, Andheri (East), Mumbai  400093  \""
+   },
+   {
+    "title": "Contact person name number and Email id",
+    "value": "\"Mr. Babu Raphael, +91 22 6263 8200, ipo@bigshareonline.com\""
+   },
+   {
+    "title": "e-form link",
+    "value": "https://bidcollection.nseindia.com/asba/"
+   },
+   {
+    "title": "Branches of Self Certified Syndicate Banks (SCSBs) where syndicate / sub syndicate member to submit ASBA form",
+    "value": "<a href=http://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=35 target=new>SCSB List</a>"
+   },
+   {
+    "title": "Ratios / Basis of Issue Price",
+    "value": "https://nsearchives.nseindia.com/content/ipo/RATIOS_MATANGI.zip"
+   },
+   {
+    "title": "Red Herring Prospectus",
+    "value": "https://nsearchives.nseindia.com/content/ipo/RHP_MATANGI.zip"
+   },
+   {
+    "title": "Bidding Centers",
+    "value": "https://nsearchives.nseindia.com/content/ipo/BIDDING_CENTERS_MATANGI.zip"
+   },
+   {
+    "title": "Sample Application Forms",
+    "value": "https://nsearchives.nseindia.com/content/ipo/FORMS_MATANGI.zip"
+   },
+   {
+    "title": "Security Parameters (Pre Anchor)",
+    "value": "https://nsearchives.nseindia.com/content/ipo/PREANCHOR_PARAMETERS_MATANGI.zip"
+   },
+   {
+    "title": "Security Parameters (Post Anchor)",
+    "value": "https://nsearchives.nseindia.com/content/ipo/POSTANCHOR_PARAMETERS_MATANGI.zip"
+   },
+   {
+    "title": "Anchor Allocation Report",
+    "value": "https://nsearchives.nseindia.com/content/ipo/ANCHOR_MATANGI.zip"
+   },
+   {
+    "title": "Processing of ASBA Applications",
+    "value": "<a href=https://archives.nseindia.com/content/circulars/IPO53197.pdf target=new>NSE Circular on ASBA Application Processing</a>"
+   },
+   {
+    "title": "Remark",
+    "value": "\"The dedicated window provided for bid modification (modification of selected fields viz. DP ID/Client ID or Pan ID, Bank code and Location code) on T+1 day (T being last day of bidding) shall not be available now. The bid modification of selected fields shall be allowed during bidding period of IPO only.\""
+   },
+   {
+    "title": "List of mobile applications accepting UPI as Payment Option",
+    "value": "<a href=https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=43 target=new>Mobile APP for UPI</a>"
+   },
+   {
+    "title": "Video link  for UPI based ASBA process",
+    "value": "<a href=https://youtu.be/UJ394m2Q3rg target=new>UPI Based ASBA Process</a>"
+   },
+   {
+    "title": "Video link  for BHIM UPI Registration",
+    "value": "<a href=https://youtu.be/cIUJOIH0x4c target=new>BHIM UPI Registration</a>"
+   }
+  ],
+  "symbol": "MATANGI"
+ },
+ "activeCat": {
+  "dataList": [
+   {
+    "category": "Category",
+    "noOfShareOffered": "No.of shares offered/reserved",
+    "noOfSharesBid": "No. of shares bid for",
+    "noOfTotalMeant": "No. of times of total meant for the category",
+    "srNo": "Sr.No."
+   },
+   {
+    "category": "Qualified Institutional Buyers(QIBs)",
+    "noOfShareOffered": "1455395",
+    "noOfSharesBid": "15368811",
+    "noOfTotalMeant": "10.559889926789634",
+    "srNo": "1"
+   },
+   {
+    "category": "Foreign Institutional Investors(FIIs)",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "0",
+    "noOfTotalMeant": "",
+    "srNo": "1(a)"
+   },
+   {
+    "category": "Domestic Financial Institutions(Banks/ Financial Institutions(FIs)/ Insurance Companies)",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "1218",
+    "noOfTotalMeant": "",
+    "srNo": "1(b)"
+   },
+   {
+    "category": "Mutual funds",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "0",
+    "noOfTotalMeant": "",
+    "srNo": "1(c)"
+   },
+   {
+    "category": "Others",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "15367593",
+    "noOfTotalMeant": "",
+    "srNo": "1(d)"
+   },
+   {
+    "category": "Non Institutional Investors",
+    "noOfShareOffered": "1091550",
+    "noOfSharesBid": "50262684",
+    "noOfTotalMeant": "46.047074343823006",
+    "srNo": "2"
+   },
+   {
+    "category": "Non Institutional Investors(Bid amount of more than Ten Lakh Rupees)",
+    "noOfShareOffered": "727700",
+    "noOfSharesBid": "31306515",
+    "noOfTotalMeant": "43.02118317988182",
+    "srNo": "2.1"
+   },
+   {
+    "category": "Corporates",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "246558",
+    "noOfTotalMeant": "",
+    "srNo": "2.1(a)"
+   },
+   {
+    "category": "Individuals(Other than RIIs)",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "28994925",
+    "noOfTotalMeant": "",
+    "srNo": "2.1(b)"
+   },
+   {
+    "category": "Others",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "2065032",
+    "noOfTotalMeant": "",
+    "srNo": "2.1(c)"
+   },
+   {
+    "category": "Non Institutional Investors(Bid amount of more than Two Lakh Rupees upto Ten Lakh Rupees)",
+    "noOfShareOffered": "363850",
+    "noOfSharesBid": "18956169",
+    "noOfTotalMeant": "52.09885667170537",
+    "srNo": "2.2"
+   },
+   {
+    "category": "Corporates",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "25404",
+    "noOfTotalMeant": "",
+    "srNo": "2.2(a)"
+   },
+   {
+    "category": "Individuals(Other than RIIs)",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "18648102",
+    "noOfTotalMeant": "",
+    "srNo": "2.2(b)"
+   },
+   {
+    "category": "Others",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "282663",
+    "noOfTotalMeant": "",
+    "srNo": "2.2(c)"
+   },
+   {
+    "category": "Retail Individual Investors(RIIs)",
+    "noOfShareOffered": "2546946",
+    "noOfSharesBid": "67901847",
+    "noOfTotalMeant": "26.660104690087657",
+    "srNo": "3"
+   },
+   {
+    "category": "Cut Off",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "60237582",
+    "noOfTotalMeant": "",
+    "srNo": "3(a)"
+   },
+   {
+    "category": "Price bids",
+    "noOfShareOffered": "",
+    "noOfSharesBid": "7664265",
+    "noOfTotalMeant": "",
+    "srNo": "3(b)"
+   },
+   {
+    "category": "Total",
+    "noOfShareOffered": "5093891.0",
+    "noOfSharesBid": "1.33533342E8",
+    "noOfTotalMeant": "26.214408985194225",
+    "srNo": null
+   }
+  ],
+  "heading": null,
+  "symbol": null,
+  "updateTime": "Updated as on 02-Dec-2026 15:18:00"
+ },
+ "demandGraph": {
+  "noOfShare": "Cumulative Demand(no. of shares in lakhs)",
+  "note": "Cumulative (NSE) bid quantity at each price point includes the quantity (NSE) bidded at that relevant price point and all valid bids above that price point.",
+  "totalBidAtCutOff": "35652774",
+  "heading1": "Matangi Rubber Limited- Graphical display of bids received *",
+  "TOTAL_BIDS": "74863587",
+  "totalIssueSize": "5093891",
+  "heading2": "(* indicates bids position and not necessarily the subscription to the issue)",
+  "plotData": {
+   "163": "7,48,63,587",
+   "164": "7,47,98,511",
+   "165": "7,47,91,986",
+   "166": "7,47,68,583",
+   "167": "7,47,64,494",
+   "168": "7,47,59,187",
+   "169": "7,47,50,487",
+   "170": "7,47,47,790",
+   "171": "7,47,24,648",
+   "172": "7,47,12,729",
+   "Cut-Off": "3,56,52,774"
+  },
+  "noOfTimesIssueSubscribed": "14.70",
+  "graphData": [
+   {
+    "type": "163",
+    "value": "0.651"
+   },
+   {
+    "type": "164",
+    "value": "0.065"
+   },
+   {
+    "type": "165",
+    "value": "0.234"
+   },
+   {
+    "type": "166",
+    "value": "0.041"
+   },
+   {
+    "type": "167",
+    "value": "0.053"
+   },
+   {
+    "type": "168",
+    "value": "0.087"
+   },
+   {
+    "type": "169",
+    "value": "0.027"
+   },
+   {
+    "type": "170",
+    "value": "0.231"
+   },
+   {
+    "type": "171",
+    "value": "0.119"
+   },
+   {
+    "type": "172",
+    "value": "390.6"
+   },
+   {
+    "type": "Cut-off",
+    "value": "356.528"
+   }
+  ],
+  "graphLogic": "https://nsearchives.nseindia.in/content/ipo/ipo_graph_logic.pdf",
+  "totalBidRecieved": "74863587",
+  "timestamp": "As on 02-Dec-2026 15:18:08 IST"
+ },
+ "demandDataNSE": [
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "3,56,52,774",
+   "price": "Cut-Off",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "7,47,12,729",
+   "price": "172",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "7,47,24,648",
+   "price": "171",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "7,47,47,790",
+   "price": "170",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "7,47,50,487",
+   "price": "169",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "7,47,59,187",
+   "price": "168",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "7,47,64,494",
+   "price": "167",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "7,47,68,583",
+   "price": "166",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "7,47,91,986",
+   "price": "165",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "7,47,98,511",
+   "price": "164",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "7,48,63,587",
+   "price": "163",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:08"
+  }
+ ],
+ "demandDataBSE": [
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "6,02,74,992",
+   "price": "Cut-Off",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "13,34,49,213",
+   "price": "172",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "13,34,69,049",
+   "price": "171",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "13,35,09,243",
+   "price": "170",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "13,35,13,941",
+   "price": "169",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "13,35,32,472",
+   "price": "168",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "13,35,42,564",
+   "price": "167",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "13,35,48,654",
+   "price": "166",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "13,35,97,287",
+   "price": "165",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "13,36,08,771",
+   "price": "164",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  },
+  {
+   "company": "Matangi Rubber Limited",
+   "cumQty": "13,37,30,745",
+   "price": "163",
+   "symbol": "MATANGI",
+   "timestamp": "02-Dec-2026 15:18:00"
+  }
+ ],
+ "demandGraphALL": {
+  "noOfShare": "Cumulative Demand(no. of shares in lakhs)",
+  "note": "Cumulative bid quantity at each price point includes the quantity bid at that relevant price point and all valid bids at the next higher price point.  The graph is updated every hour.",
+  "totalBidAtCutOff": "60274992",
+  "heading1": "Matangi Rubber Limited- Graphical display of bids received *",
+  "TOTAL_BIDS": "133730745",
+  "totalIssueSize": "5093891",
+  "heading2": "(* indicates bids position and not necessarily the subscription to the issue)",
+  "plotData": {
+   "163": "13,37,30,745",
+   "164": "13,36,08,771",
+   "165": "13,35,97,287",
+   "166": "13,35,48,654",
+   "167": "13,35,42,564",
+   "168": "13,35,32,472",
+   "169": "13,35,13,941",
+   "170": "13,35,09,243",
+   "171": "13,34,69,049",
+   "172": "13,34,49,213",
+   "Cut-Off": "6,02,74,992"
+  },
+  "noOfTimesIssueSubscribed": "26.25",
+  "graphData": [
+   {
+    "type": "163",
+    "value": "1.22"
+   },
+   {
+    "type": "164",
+    "value": "0.115"
+   },
+   {
+    "type": "165",
+    "value": "0.486"
+   },
+   {
+    "type": "166",
+    "value": "0.061"
+   },
+   {
+    "type": "167",
+    "value": "0.101"
+   },
+   {
+    "type": "168",
+    "value": "0.185"
+   },
+   {
+    "type": "169",
+    "value": "0.047"
+   },
+   {
+    "type": "170",
+    "value": "0.402"
+   },
+   {
+    "type": "171",
+    "value": "0.198"
+   },
+   {
+    "type": "172",
+    "value": "731.742"
+   },
+   {
+    "type": "Cut-off",
+    "value": "602.75"
+   }
+  ],
+  "graphLogic": "https://nsearchives.nseindia.in/content/ipo/ipo_graph_logic.pdf",
+  "totalBidRecieved": "133730745",
+  "timestamp": "As on 02-Dec-2026 15:18:00 IST"
+ }
+}

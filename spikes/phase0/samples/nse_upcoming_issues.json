@@ -1,0 +1,54 @@
+[
+ {
+  "companyName": "Encube Ethicals Limited",
+  "issueEndDate": "07-Dec-2026",
+  "issuePrice": "Rs.625 to Rs.657",
+  "issueSize": "45293341",
+  "issueStartDate": "03-Dec-2026",
+  "orderEndDate": "2026-12-07 00:00:00",
+  "orderStartDate": "2026-12-03 00:00:00",
+  "segment": null,
+  "series": "Equity",
+  "status": "Forthcoming",
+  "symbol": "ENCUBE"
+ },
+ {
+  "companyName": "Integris Medtech Limited",
+  "issueEndDate": "08-Dec-2026",
+  "issuePrice": "Rs.450 to Rs.473",
+  "issueSize": "24170599",
+  "issueStartDate": "04-Dec-2026",
+  "orderEndDate": "2026-12-08 00:00:00",
+  "orderStartDate": "2026-12-04 00:00:00",
+  "segment": null,
+  "series": "Equity",
+  "status": "Forthcoming",
+  "symbol": "INTEGRIS"
+ },
+ {
+  "companyName": "TMC Transformers (India) Limited",
+  "issueEndDate": "08-Dec-2026",
+  "issuePrice": "Rs.611 to Rs.642",
+  "issueSize": "9005266",
+  "issueStartDate": "04-Dec-2026",
+  "orderEndDate": "2026-12-08 00:00:00",
+  "orderStartDate": "2026-12-04 00:00:00",
+  "segment": null,
+  "series": "Equity",
+  "status": "Forthcoming",
+  "symbol": "TMCINDIA"
+ },
+ {
+  "companyName": "Travelstack Tech Limited",
+  "issueEndDate": "08-Dec-2026",
+  "issuePrice": "Rs.166 to Rs.175",
+  "issueSize": "38485428",
+  "issueStartDate": "04-Dec-2026",
+  "orderEndDate": "2026-12-08 00:00:00",
+  "orderStartDate": "2026-12-04 00:00:00",
+  "segment": null,
+  "series": "Equity",
+  "status": "Forthcoming",
+  "symbol": "TRAVELPLUS"
+ }
+]
