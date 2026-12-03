@@ -1,0 +1,35 @@
+name: Sync IPOs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# do sync ek saath na chalein: resolver read-then-write karta hai
+concurrency:
+  group: sync-ipos
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # production sync sirf main se; production environment bhi sirf main ko secrets deta hai
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: scrapers
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - run: python -m ipo_scrapers.sync_ipos
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
