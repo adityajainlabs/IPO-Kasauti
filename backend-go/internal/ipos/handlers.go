@@ -74,6 +74,8 @@ type subscriptionOutput struct {
 // Register mounts the IPO routes on the /api/v1 group. repo is read on every request (nil =
 // database not configured -> 503), so tests can swap in a fake after the app is built.
 func Register(v1 huma.API, repo func() Repository) {
+	registerCalendar(v1, repo)
+
 	errs := []int{http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusServiceUnavailable}
 
 	huma.Register(v1, huma.Operation{

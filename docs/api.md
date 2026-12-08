@@ -336,7 +336,68 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7/
 
 ---
 
+## 3b. `GET /api/v1/calendar` — din-wise IPO calendar
+
+Login nahi chahiye. Har din ke IPO events: `open`, `close`, `expected_allotment`,
+`expected_listing`.
+
+| Param | Default | Matlab |
+|---|---|---|
+| `from` | aaj (IST), ya `to` − 30 din | Pehla din, `YYYY-MM-DD` |
+| `to` | `from` + 30 din | Aakhri din (shaamil), `YYYY-MM-DD` |
+
+- `from` se `to` tak (dono din shaamil) **zyada se zyada 62 din**. Zyada, ulti range (`to` <
+  `from`) ya galat tareekh (`2026-02-30`) = 422 (`loc` `["query","from"]` ya `["query","to"]`).
+- Sirf wahi din aate hain jinme koi event ho (`days` kabhi `null` nahi; kuch na ho to `[]`).
+- Din ke andar kram: `open`, `close`, `expected_allotment`, `expected_listing`, phir `symbol`.
+- `expected_*` IPO detail wale `expected_allotment_date` / `expected_listing_date` se aate hain:
+  asli tareekh ho to wahi, warna **anumaan** (close + 1 / 3 working day). App inhe "anumaanit"
+  dikhaaye.
+- Cache: `public, max-age=60`.
+
+```bash
+curl -s "http://127.0.0.1:8000/api/v1/calendar?from=2026-12-07&to=2026-12-14"
+```
+
+```json
+{
+  "data": {
+    "from": "2026-12-07",
+    "to": "2026-12-14",
+    "days": [
+      {
+        "date": "2026-12-09",
+        "events": [
+          {"event": "close", "ipo_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "symbol": "SAFFTILE", "company_name": "Saffron Tiles Ltd", "board": "mainboard"}
+        ]
+      },
+      {
+        "date": "2026-12-10",
+        "events": [
+          {"event": "expected_allotment", "ipo_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "symbol": "SAFFTILE", "company_name": "Saffron Tiles Ltd", "board": "mainboard"}
+        ]
+      },
+      {
+        "date": "2026-12-12",
+        "events": [
+          {"event": "open", "ipo_id": "a3f1b2c4-1d2e-4f50-8a9b-0c1d2e3f4a5b", "symbol": "NEELAGRO", "company_name": "Neelgiri Agro Foods Ltd", "board": "sme"}
+        ]
+      },
+      {
+        "date": "2026-12-14",
+        "events": [
+          {"event": "expected_listing", "ipo_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "symbol": "SAFFTILE", "company_name": "Saffron Tiles Ltd", "board": "mainboard"}
+        ]
+      }
+    ]
+  }
+}
+```
+
+---
+
 ## 4. Applications (IPO apply, login zaroori)
+
 
 Sab par `Authorization: Bearer <accessToken>`. Pehle `GET /api/v1/me` dekhein: `can_apply: false` ho
 to apply ka button na dikhaayein (server 403 `apply_disabled` dega). `dry_run: true` wali

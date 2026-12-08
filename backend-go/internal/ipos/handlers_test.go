@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -77,7 +78,29 @@ func (f *fakeRepo) List(_ context.Context, p ipos.ListParams) ([]ipos.IPOSummary
 	return out, nil
 }
 
+// Calendar mirrors calendarSQL: koi bhi tareekh range me ho.
+func (f *fakeRepo) Calendar(_ context.Context, from, to ipos.Date) ([]ipos.CalendarIPO, error) {
+	f.calls++
+	if f.err != nil {
+		return nil, f.err
+	}
+	in := func(d *ipos.Date) bool {
+		return d != nil && !d.Time().Before(from.Time()) && !d.Time().After(to.Time())
+	}
+	out := []ipos.CalendarIPO{}
+	for _, d := range f.items {
+		open := d.OpenDate
+		if in(&open) || in(d.CloseDate) || in(d.ExpectedAllotmentDate) || in(d.ExpectedListingDate) {
+			out = append(out, ipos.CalendarIPO{ID: d.ID, Symbol: d.Symbol, CompanyName: d.CompanyName, Board: d.Board,
+				OpenDate: d.OpenDate, CloseDate: d.CloseDate, ExpectedAllotmentDate: d.ExpectedAllotmentDate,
+				ExpectedListingDate: d.ExpectedListingDate})
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeRepo) Get(_ context.Context, id string) (*ipos.IPODetail, error) {
+
 	f.calls++
 	if f.err != nil {
 		return nil, f.err
@@ -316,14 +339,20 @@ func TestListInvalidParams(t *testing.T) {
 			t.Fatalf("%s: details %s", target, rec.Body)
 		}
 		for _, echo := range []string{"live", "PAN123", "nse", "abc", "zzz"} {
-			if strings.Contains(target, echo) && strings.Contains(rec.Body.String(), echo) {
+			if strings.Contains(target, echo) && strings.Contains(withoutRequestID(rec.Body.String()), echo) {
 				t.Fatalf("%s: input echoed: %s", target, rec.Body)
 			}
 		}
 	}
 }
 
+// withoutRequestID: request_id random hex hai ("abc" jaisa kuch bhi aa sakta hai); echo jaanch se pehle hatao.
+func withoutRequestID(body string) string {
+	return regexp.MustCompile(`"request_id":"[^"]*"`).ReplaceAllString(body, "")
+}
+
 func TestListPaginationWalksEveryItemOnce(t *testing.T) {
+
 	a := newApp(t, fixtures())
 	all := "status=open,upcoming,closed,listed,archived"
 	var seen []string
@@ -535,7 +564,7 @@ func TestOpenAPIListsIPORoutes(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"/api/v1/ipos", "/api/v1/ipos/{id}", "/api/v1/ipos/{id}/subscription"} {
+	for _, p := range []string{"/api/v1/ipos", "/api/v1/ipos/{id}", "/api/v1/ipos/{id}/subscription", "/api/v1/calendar"} {
 		if _, ok := doc.Paths[p]; !ok {
 			t.Fatalf("OpenAPI lacks %s", p)
 		}

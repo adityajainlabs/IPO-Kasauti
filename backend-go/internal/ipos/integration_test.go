@@ -295,3 +295,46 @@ func TestIntegrationSearch(t *testing.T) {
 		t.Fatalf("_ wildcard: %v", got)
 	}
 }
+
+func TestIntegrationCalendar(t *testing.T) {
+	tx := integrationTx(t)
+	repo := NewPGRepository(tx, 5*time.Second, nil)
+	ctx := context.Background()
+	ids := func(from, to Date) []string {
+		t.Helper()
+		ps, err := repo.Calendar(ctx, from, to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, p := range ps {
+			if slices.Contains(seedIDs, p.ID) {
+				out = append(out, p.ID)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	want := []string{seedIDs[0], seedIDs[1]}
+	slices.Sort(want)
+	// 2026-12-02: sirf hidden (needs_review) seed 5 ka open; 04 = seed 0 ka est allotment; 05 = seed 1 ki asli allotment.
+	if got := ids(NewDate(2026, 12, 4), NewDate(2026, 12, 5)); !slices.Equal(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+	if got := ids(NewDate(2026, 12, 2), NewDate(2026, 12, 2)); len(got) != 0 {
+		t.Fatalf("hidden IPO in calendar: %v", got)
+	}
+	ps, _ := repo.Calendar(ctx, NewDate(2026, 12, 8), NewDate(2026, 12, 8)) // seed 0/1 ki est listing
+	cal := BuildCalendar(NewDate(2026, 12, 8), NewDate(2026, 12, 8), ps)
+	n := 0
+	for _, d := range cal.Days {
+		for _, e := range d.Events {
+			if e.Event == "expected_listing" && slices.Contains(seedIDs, e.IPOID) {
+				n++
+			}
+		}
+	}
+	if n != 2 {
+		t.Fatalf("expected_listing events %d: %+v", n, cal.Days)
+	}
+}

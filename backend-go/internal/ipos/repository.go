@@ -38,6 +38,8 @@ type Repository interface {
 	// Subscription returns ErrNotFound when the IPO itself is not in ipo_public, and an empty
 	// slice when the IPO exists but has no subscription data yet.
 	Subscription(ctx context.Context, id string) ([]SubscriptionRow, error)
+	// Calendar: ipo_public ke IPOs jinki koi tareekh (open, close, expected_*) [from, to] me ho.
+	Calendar(ctx context.Context, from, to Date) ([]CalendarIPO, error)
 }
 
 // Querier is the part of pgxpool.Pool / pgx.Tx the repository uses.
@@ -99,6 +101,14 @@ select id::text, company_name, symbol, isin, board, issue_type, status,
        expected_allotment_date, expected_listing_date
 from public.ipo_public
 where id = $1::uuid`
+
+const calendarSQL = `
+select id::text, symbol, company_name, board, open_date, close_date, expected_allotment_date, expected_listing_date
+from public.ipo_public
+where open_date between $1::date and $2::date
+   or close_date between $1::date and $2::date
+   or expected_allotment_date between $1::date and $2::date
+   or expected_listing_date between $1::date and $2::date`
 
 const existsSQL = `select exists (select 1 from public.ipo_public where id = $1::uuid)`
 
@@ -269,4 +279,33 @@ func date(d pgtype.Date) *Date {
 // LikeEscape: ILIKE ke wildcards (\ % _) ko literal banao (escape '\').
 func LikeEscape(s string) string {
 	return strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
+func (r *PGRepository) Calendar(ctx context.Context, from, to Date) ([]CalendarIPO, error) {
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+	rows, err := r.q.Query(ctx, calendarSQL, from.String(), to.String())
+	if err != nil {
+		return nil, r.fail(ctx, "calendar", err)
+	}
+	defer rows.Close()
+	out := []CalendarIPO{}
+	for rows.Next() {
+		var (
+			p                              CalendarIPO
+			open, closeDt, allotDt, listDt pgtype.Date
+		)
+		if err := rows.Scan(&p.ID, &p.Symbol, &p.CompanyName, &p.Board, &open, &closeDt, &allotDt, &listDt); err != nil {
+			return nil, r.fail(ctx, "calendar", err)
+		}
+		if d := date(open); d != nil {
+			p.OpenDate = *d
+		}
+		p.CloseDate, p.ExpectedAllotmentDate, p.ExpectedListingDate = date(closeDt), date(allotDt), date(listDt)
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, r.fail(ctx, "calendar", err)
+	}
+	return out, nil
 }
