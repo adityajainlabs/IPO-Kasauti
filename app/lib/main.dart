@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'api/client.dart';
+import 'api/mock_repo.dart';
+import 'api/repo.dart';
+import 'auth/auth.dart';
 import 'config.dart';
 import 'l10n/app_localizations.dart';
 import 'shell.dart';
@@ -13,12 +17,20 @@ void main() {
   final problems = [...cfg.missing.map((k) => '$k is not set'), if (!cfg.mock && cfg.missing.isEmpty) ?cfg.apiBaseError];
   if (problems.isNotEmpty) return runApp(ConfigErrorApp(problems));
 
+  final (Repo repo, AuthService auth) = cfg.mock ? (MockRepo(), FakeAuth()) : _real(cfg);
   final q = Uri.base.queryParameters;
   runApp(
     IpoLagaoApp(
-      state: AppState(cfg: cfg, theme: q['theme'] ?? 'dark', startScreen: q['screen'] ?? 'home'),
+      state: AppState(cfg: cfg, repo: repo, auth: auth, theme: q['theme'] ?? 'dark', startScreen: q['screen'] ?? 'home'),
     ),
   );
+}
+
+/// Asli backend. Token har request par auth se (Supabase session), 401 par ek refresh.
+(Repo, AuthService) _real(AppConfig cfg) {
+  final AuthService auth = NoAuth();
+  final api = ApiClient(baseUrl: cfg.apiBase, token: auth.accessToken, refresh: auth.refresh);
+  return (ApiRepo(api), auth);
 }
 
 /// material_ui ke apne Material/Cupertino/Widgets delegates (flutter_localizations wale nahi).

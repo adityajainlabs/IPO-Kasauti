@@ -2,22 +2,52 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import 'api/mock_repo.dart';
+import 'api/repo.dart';
+import 'auth/auth.dart';
 import 'config.dart';
 import 'data/models.dart';
 import 'data/sample_data.dart';
 import 'l10n/app_localizations.dart';
 import 'logic.dart';
+import 'state_data.dart';
 import 'theme.dart';
 
 /// All UI state of the prototype, in one place like the original component.
-class AppState extends ChangeNotifier {
-  AppState({this.cfg = AppConfig.sample, String theme = 'dark', String startScreen = 'home', this.ready = true})
-    : themeN = ValueNotifier(theme),
-      screen = startScreen == 'analysis' ? 'detail' : startScreen,
-      dtab = startScreen == 'analysis' ? 'analysis' : 'overview';
+class AppState extends ChangeNotifier with DataState {
+  AppState({
+    this.cfg = AppConfig.sample,
+    Repo? repo,
+    AuthService? auth,
+    String theme = 'dark',
+    String startScreen = 'home',
+    this.ready = true,
+  }) : repo = repo ?? MockRepo(latency: Duration.zero),
+       auth = auth ?? FakeAuth(),
+       themeN = ValueNotifier(theme),
+       screen = startScreen == 'analysis' ? 'detail' : startScreen,
+       dtab = startScreen == 'analysis' ? 'analysis' : 'overview' {
+    this.auth.addListener(_onAuth);
+  }
 
   /// dart-define wala config; tests aur MOCK me [AppConfig.sample].
   final AppConfig cfg;
+
+  @override
+  final Repo repo;
+
+  @override
+  final AuthService auth;
+
+  /// Login/logout: logout par account ka data hatao, login par /me lao.
+  void _onAuth() {
+    if (auth.signedIn) {
+      loadMe();
+    } else {
+      clearAccount();
+      notifyListeners();
+    }
+  }
 
   // Navigation
   String screen;
@@ -196,6 +226,7 @@ class AppState extends ChangeNotifier {
     }
     scroll.dispose();
     themeN.dispose();
+    auth.removeListener(_onAuth);
     super.dispose();
   }
 }
