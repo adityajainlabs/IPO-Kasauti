@@ -425,6 +425,26 @@ hoti hain; UPI block NSE/bank chhodta hai (`upi_payment_status` 110).
 | 422 | `validation_error`, `details[0].code`: `bidding_closed`, `outside_bidding_hours` ... |
 | 503 | `cancel_not_sent`: NSE tak nahi pahuncha, dobara try kar sakte hain |
 
+### `GET /api/v1/applications/{id}/allotment` — allotment ka nateeja
+
+Sirf `submitted` application (baaki par 409 `no_allotment`). Server NSE se poochhta hai (ek
+application par 5 min me ek baar) aur nateeja save karta hai; nateeja mil jaane ke baad dobara NSE
+nahi jaata. Har application ke jawab me bhi yahi `allotment` object hota hai (saved haal).
+
+```json
+{"data": {"status": "allotted", "allotted_quantity": 98, "price": 152, "amount": 14896,
+          "checked_at": "2026-12-12T12:00:00Z", "dry_run": false}}
+```
+
+| `status` | Matlab |
+|---|---|
+| `allotted` | `allotted_quantity` shares mile |
+| `not_allotted` | nateeja aaya, shares nahi mile (UPI block chhoot jaata hai) |
+| `not_available` | NSE ke paas abhi nateeja nahi (allotment date ke baad dobara dekhein) |
+
+503 `service_unavailable` = NSE abhi jawab nahi de raha. `dry_run: true` = nakli nateeja (pehli bid
+poori allot), NSE ko nahi poocha.
+
 ### Apply ke error
 
 | HTTP | `code` | Kab |

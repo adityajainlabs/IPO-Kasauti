@@ -13,6 +13,7 @@ import (
 type NSE interface {
 	AddTransaction(ctx context.Context, r *eipo.AddRequest) (*eipo.Transaction, error)
 	FetchTransactions(ctx context.Context, symbol, applicationNumber string) ([]eipo.Transaction, error)
+	FetchAllotment(ctx context.Context, symbol, applicationNumber string) ([]eipo.Allotment, error)
 }
 
 // DryRunNSE: NSE ko KUCH nahi bhejta. Request ki wahi jaanch (Check) jo asli add karta, phir nakli
@@ -45,6 +46,11 @@ func (d *DryRunNSE) AddTransaction(_ context.Context, r *eipo.AddRequest) (*eipo
 		})
 	}
 	return t, nil
+}
+
+// FetchAllotment: dry run me kabhi nahi bulaya jaata (Service nakli nateeja khud banata hai).
+func (d *DryRunNSE) FetchAllotment(context.Context, string, string) ([]eipo.Allotment, error) {
+	return nil, nil
 }
 
 func (d *DryRunNSE) FetchTransactions(context.Context, string, string) ([]eipo.Transaction, error) {

@@ -168,6 +168,18 @@ func TestIntegrationStoreLifecycle(t *testing.T) {
 		t.Fatal("cancelled")
 	}
 
+	// Allotment.
+	q, p := int64(98), int64(15200)
+	if err := st.SaveAllotment(ctx, a.ID, nil, nil, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveAllotment(ctx, a.ID, &q, &p, now); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.Get(ctx, alice.ID, a.ID); got.AllottedQuantity == nil || *got.AllottedQuantity != 98 || *got.AllotmentPaise != 15200 || !got.AllotmentCheckedAt.Equal(now) {
+		t.Fatal("allotment")
+	}
+
 	// investor_enc saaf PAN nahi; events me bhi nahi.
 	var blob []byte
 	var events int

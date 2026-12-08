@@ -60,6 +60,9 @@ type Application struct {
 	NSETimestamp       *string
 	NSECheckedAt       *time.Time
 	CancelRequestedAt  *time.Time
+	AllottedQuantity   *int64
+	AllotmentPaise     *int64 // allotment price
+	AllotmentCheckedAt *time.Time
 	PANLast4           string
 	UPIMasked          string
 	RequestHash        []byte
@@ -127,6 +130,8 @@ type Store interface {
 	InvestorEnc(ctx context.Context, userID, id string) ([]byte, error)
 	// SetCancelRequested: at nil = hatao (cancel pakka fail).
 	SetCancelRequested(ctx context.Context, id string, at *time.Time) error
+	// SaveAllotment: qty nil = NSE ke paas abhi nahi (sirf checked_at).
+	SaveAllotment(ctx context.Context, id string, qty, pricePaise *int64, at time.Time) error
 }
 
 // PGStore: pgx pool (ipo_app).
@@ -158,7 +163,8 @@ func (s *PGStore) IPO(ctx context.Context, id string) (*IPORef, error) {
 const appColumns = `a.id::text, a.user_id::text, a.ipo_id::text, a.symbol, a.application_number, a.ca_code,
 	a.status, a.dry_run, (a.amount * 100)::bigint, a.nse_status, a.nse_reason_code, a.nse_reason,
 	a.dp_ver_status, a.dp_ver_fail_code, a.dp_ver_reason, a.upi_payment_status, a.upi_pay_reason,
-	(a.upi_amt_blocked * 100)::bigint, a.nse_timestamp, a.nse_checked_at, a.cancel_requested_at, a.pan_last4, a.upi_masked,
+	(a.upi_amt_blocked * 100)::bigint, a.nse_timestamp, a.nse_checked_at, a.cancel_requested_at, a.allotted_quantity,
+	(a.allotment_price * 100)::bigint, a.allotment_checked_at, a.pan_last4, a.upi_masked,
 	a.request_hash, a.created_at, a.updated_at`
 
 func scanApp(row pgx.Row) (*Application, error) {
@@ -166,7 +172,8 @@ func scanApp(row pgx.Row) (*Application, error) {
 	err := row.Scan(&a.ID, &a.UserID, &a.IPOID, &a.Symbol, &a.Number, &a.CaCode, &a.Status, &a.DryRun,
 		&a.AmountPaise, &a.NSEStatus, &a.NSEReasonCode, &a.NSEReason, &a.DPVerStatus, &a.DPVerFailCode,
 		&a.DPVerReason, &a.UPIPaymentStatus, &a.UPIPayReason, &a.UPIAmtBlockedPaise, &a.NSETimestamp,
-		&a.NSECheckedAt, &a.CancelRequestedAt, &a.PANLast4, &a.UPIMasked, &a.RequestHash, &a.CreatedAt, &a.UpdatedAt)
+		&a.NSECheckedAt, &a.CancelRequestedAt, &a.AllottedQuantity, &a.AllotmentPaise,
+		&a.AllotmentCheckedAt, &a.PANLast4, &a.UPIMasked, &a.RequestHash, &a.CreatedAt, &a.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -417,5 +424,15 @@ func (s *PGStore) SetCancelRequested(ctx context.Context, id string, at *time.Ti
 	ctx, cancel := s.ctx(ctx)
 	defer cancel()
 	_, err := s.Pool.Exec(ctx, `update public.applications set cancel_requested_at = $2, updated_at = now() where id = $1`, id, at)
+	return err
+}
+
+func (s *PGStore) SaveAllotment(ctx context.Context, id string, qty, pricePaise *int64, at time.Time) error {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	_, err := s.Pool.Exec(ctx, `update public.applications set
+		allotted_quantity = coalesce($2, allotted_quantity),
+		allotment_price = coalesce($3::bigint / 100.0, allotment_price),
+		allotment_checked_at = $4, updated_at = now() where id = $1`, id, qty, pricePaise, at)
 	return err
 }

@@ -132,6 +132,17 @@ func (f *fakeStore) SetCancelRequested(_ context.Context, id string, at *time.Ti
 	return nil
 }
 
+func (f *fakeStore) SaveAllotment(_ context.Context, id string, qty, price *int64, at time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a := f.apps[id]
+	if qty != nil {
+		a.AllottedQuantity, a.AllotmentPaise = qty, price
+	}
+	a.AllotmentCheckedAt = &at
+	return nil
+}
+
 func (f *fakeStore) Touch(_ context.Context, id string, at time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -175,6 +186,8 @@ type fakeNSE struct {
 	fetches atomic.Int32
 	addFn   func(*eipo.AddRequest) (*eipo.Transaction, error)
 	fetchFn func() ([]eipo.Transaction, error)
+	allotFn func() ([]eipo.Allotment, error)
+	allots  atomic.Int32
 	last    *eipo.AddRequest
 	gate    chan struct{}
 }
@@ -186,6 +199,14 @@ func (n *fakeNSE) AddTransaction(_ context.Context, r *eipo.AddRequest) (*eipo.T
 		<-n.gate
 	}
 	return n.addFn(r)
+}
+
+func (n *fakeNSE) FetchAllotment(context.Context, string, string) ([]eipo.Allotment, error) {
+	n.allots.Add(1)
+	if n.allotFn == nil {
+		return nil, nil
+	}
+	return n.allotFn()
 }
 
 func (n *fakeNSE) FetchTransactions(context.Context, string, string) ([]eipo.Transaction, error) {

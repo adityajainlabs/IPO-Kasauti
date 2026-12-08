@@ -179,7 +179,15 @@ Background loop abhi nahi: jaanch tab hoti hai jab app detail kholta hai.
 Asli samples aane par pakka karna: cancel request me price/amount chahiye ya nahi (doc ke sample me
 nahi hain; hum bhejte hain), aur fetch me cancel hui bid kaise dikhti hai.
 
+### Allotment (`GET /applications/{id}/allotment`)
+
+Sirf apni `submitted` application. `allotment/fetch {symbol, applicationNumber}` (PAN se kabhi nahi),
+ek application par 5 min me ek baar; jawab me hamara application number mila to
+`allotted_quantity`, `allotment_price`, `allotment_checked_at` save. Nateeja mil gaya (0 bhi) to
+pakka, dobara NSE nahi. Na mila = `not_available`, sirf `allotment_checked_at`. Jawab ki baaki rows
+(agar hon) na save, na log. Dry run: NSE nahi; nakli nateeja (pehli bid poori, usi bhav par).
+Bulk nateeje `cmd/allotment` laata hai.
+
 ### Abhi baaki
 
-`GET /applications/{id}/allotment`,
-callbacks (`appdpstatus`, `apppaystatus`), `cmd/allotment`.
+Callbacks (`appdpstatus`, `apppaystatus`), `cmd/allotment`.

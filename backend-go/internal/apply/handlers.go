@@ -40,22 +40,23 @@ type BidView struct {
 
 // ApplicationView: GET/POST ka jawab. PAN/UPI sirf masked.
 type ApplicationView struct {
-	ID                string     `json:"id"`
-	ApplicationNumber string     `json:"application_number"`
-	IPOID             string     `json:"ipo_id"`
-	Symbol            string     `json:"symbol"`
-	Status            string     `json:"status" enum:"pending,submitted,failed,cancelled"`
-	DryRun            bool       `json:"dry_run" doc:"true = NSE ko nahi bheja (APPLY_DRY_RUN)"`
-	Category          string     `json:"category"`
-	CaCode            string     `json:"ca_code" doc:"RETAIL | INDIV | NIB"`
-	Amount            float64    `json:"amount" doc:"Sabse badi bid ka amount (UPI block)"`
-	PANMasked         string     `json:"pan_masked"`
-	UPIMasked         string     `json:"upi_masked"`
-	NSE               NSEView    `json:"nse"`
-	CancelRequestedAt *time.Time `json:"cancel_requested_at" nullable:"true" doc:"cancel NSE ko bheja gaya, jawab pakka hone tak"`
-	Bids              []BidView  `json:"bids"`
-	CreatedAt         time.Time  `json:"created_at"`
-	UpdatedAt         time.Time  `json:"updated_at"`
+	ID                string        `json:"id"`
+	ApplicationNumber string        `json:"application_number"`
+	IPOID             string        `json:"ipo_id"`
+	Symbol            string        `json:"symbol"`
+	Status            string        `json:"status" enum:"pending,submitted,failed,cancelled"`
+	DryRun            bool          `json:"dry_run" doc:"true = NSE ko nahi bheja (APPLY_DRY_RUN)"`
+	Category          string        `json:"category"`
+	CaCode            string        `json:"ca_code" doc:"RETAIL | INDIV | NIB"`
+	Amount            float64       `json:"amount" doc:"Sabse badi bid ka amount (UPI block)"`
+	PANMasked         string        `json:"pan_masked"`
+	UPIMasked         string        `json:"upi_masked"`
+	NSE               NSEView       `json:"nse"`
+	CancelRequestedAt *time.Time    `json:"cancel_requested_at" nullable:"true" doc:"cancel NSE ko bheja gaya, jawab pakka hone tak"`
+	Allotment         AllotmentView `json:"allotment"`
+	Bids              []BidView     `json:"bids"`
+	CreatedAt         time.Time     `json:"created_at"`
+	UpdatedAt         time.Time     `json:"updated_at"`
 }
 
 var dpVerNames = map[string]string{"P": "pending", "S": "success", "F": "failed"}
@@ -65,7 +66,7 @@ func View(a *Application) ApplicationView {
 	v := ApplicationView{
 		ID: a.ID, ApplicationNumber: a.Number, IPOID: a.IPOID, Symbol: a.Symbol, Status: a.Status, DryRun: a.DryRun,
 		Category: "IND", CaCode: a.CaCode, Amount: paiseRupees(a.AmountPaise), PANMasked: maskPAN(a.PANLast4),
-		UPIMasked: a.UPIMasked, CancelRequestedAt: a.CancelRequestedAt, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, Bids: []BidView{},
+		UPIMasked: a.UPIMasked, CancelRequestedAt: a.CancelRequestedAt, Allotment: allotmentView(a), CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, Bids: []BidView{},
 		NSE: NSEView{Status: a.NSEStatus, ReasonCode: a.NSEReasonCode, Reason: a.NSEReason,
 			DPVerFailCode: a.DPVerFailCode, DPVerReason: a.DPVerReason, UPIPaymentStatus: a.UPIPaymentStatus,
 			CheckedAt: a.NSECheckedAt},
@@ -220,5 +221,29 @@ func RegisterCancel(g huma.API, svc func() *Service) {
 			out.Status = http.StatusAccepted
 		}
 		return out, nil
+	})
+}
+
+type allotmentOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         apierr.Envelope[AllotmentView]
+}
+
+// RegisterAllotment: GET /applications/{id}/allotment.
+func RegisterAllotment(g huma.API, svc func() *Service) {
+	huma.Register(g, huma.Operation{
+		OperationID: "get-application-allotment", Method: http.MethodGet, Path: "/applications/{id}/allotment",
+		Summary: "Allotment result of an application (NSE allotment/fetch)", Tags: []string{"applications"},
+		Errors: []int{http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusServiceUnavailable},
+	}, func(ctx context.Context, in *getInput) (*allotmentOutput, error) {
+		u, ok := auth.FromContext(ctx)
+		if !ok {
+			return nil, apierr.New(http.StatusUnauthorized, "unauthorized", "Sign in again.", nil)
+		}
+		v, err := svc().Allotment(ctx, u, in.ID)
+		if err != nil {
+			return nil, err
+		}
+		return &allotmentOutput{CacheControl: "private, no-store", Body: apierr.Envelope[AllotmentView]{Data: *v}}, nil
 	})
 }
