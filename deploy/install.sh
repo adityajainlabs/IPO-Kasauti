@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # IPO Kasauti backend install / update (Ubuntu 24.04, systemd, Nginx). docs/deploy.md.
 #
-#   sudo bash deploy/install.sh            # pehle list dikhata hai, "yes" ke baad hi badlaav
+#   sudo bash deploy/install.sh            # pehle list, phir HAR kadam se pehle alag "yes"
 #   sudo bash deploy/install.sh --dry-run  # sirf list, kuch nahi badalta
 #
 # tar.gz ke andar se chalao (build.ps1 ka bundle: bin/, deploy/, VERSION, SHA256SUMS).
 # Dobara chalana safe: jo pehle se sahi hai use chhuta nahi; env files kabhi overwrite nahi.
 #
 # Kabhi nahi chhuta: ufw, doosri Nginx sites, Nginx ka restart (sirf "nginx -t" pass ho to reload),
-# certbot (cert aap docs ke command se lete hain).
+# certbot (cert aap docs ke command se lete hain), timers (enable haath se).
 set -euo pipefail
 
 APP_USER=ipokasauti
@@ -45,6 +45,10 @@ VERSION=$(sed -n 's/^version=//p' "$SRC/VERSION")
 COMMIT=$(sed -n 's/^commit=//p' "$SRC/VERSION")
 [[ "$VERSION" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || die "VERSION file me galat version"
 for c in "${COMMANDS[@]}"; do [ -f "$SRC/bin/$c" ] || die "bin/$c nahi"; done
+# Bundle ka arch server se mile (warna systemd "Exec format error" deta hai).
+ARCH=$(sed -n 's/^arch=//p' "$SRC/VERSION")
+case "$(uname -m)" in x86_64) HOST_ARCH=amd64 ;; aarch64|arm64) HOST_ARCH=arm64 ;; *) HOST_ARCH=$(uname -m) ;; esac
+[ "${ARCH:-amd64}" = "$HOST_ARCH" ] || die "bundle linux/${ARCH:-amd64} ka hai, server $HOST_ARCH hai: build.ps1 -Arch $HOST_ARCH se dobara banao"
 for u in "${UNITS[@]}"; do [ -f "$SRC/deploy/systemd/$u" ] || die "deploy/systemd/$u nahi"; done
 (cd "$SRC" && sha256sum --quiet -c SHA256SUMS) || die "SHA256SUMS match nahi: tar.gz dobara copy karo"
 
@@ -125,21 +129,32 @@ else add "NEW     $SITE_ENABLED -> $SITE_AVAIL"; fi
 NGINX_TOUCH=0
 { [ "$SITE_STATE" != SAME ] || [ ! -L "$SITE_ENABLED" ]; } && NGINX_TOUCH=1
 
-# Services: env bhari ho tabhi chalu (khaali env = har run fail).
-API_READY=0; SYNC_READY=0; ALLOT_READY=0
+# ipo-api restart sirf jab api.env bhari ho. Timers install.sh KABHI enable nahi karti (docs/deploy.md).
+API_READY=0
 filled "$ETC/api.env" DATABASE_URL AUTH_ISSUER && API_READY=1
-filled "$ETC/sync.env" SYNC_DATABASE_URL NSE_MEMBER NSE_LOGIN_ID NSE_PASSWORD EIPO_ENV && SYNC_READY=1
-filled "$ETC/allotment.env" DATABASE_APP_URL NSE_MEMBER NSE_LOGIN_ID NSE_PASSWORD EIPO_ENV && ALLOT_READY=1
+API_ACTIVE=0
+systemctl is-active --quiet ipo-api.service && API_ACTIVE=1
 
-ACTIONS=("systemctl daemon-reload")
-if [ "$API_READY" -eq 1 ]; then ACTIONS+=("ipo-api: enable + restart (naya version)")
-else ACTIONS+=("ipo-api: enable, START NAHI ($ETC/api.env khaali; bharke install.sh dobara)"); fi
-if [ "$SYNC_READY" -eq 1 ]; then ACTIONS+=("ipo-sync.timer: enable --now (agle slot par NSE se login karega)")
-else ACTIONS+=("ipo-sync.timer: band rahega ($ETC/sync.env khaali)"); fi
-if [ "$ALLOT_READY" -eq 1 ]; then ACTIONS+=("ipo-allotment.timer: enable --now (19:30/21:30 IST NSE se login)")
-else ACTIONS+=("ipo-allotment.timer: band rahega ($ETC/allotment.env khaali)"); fi
-if [ "$NGINX_TOUCH" -eq 1 ]; then ACTIONS+=("nginx: purani $SITE_NAME ka backup -> nginx -t -> pass ho to reload (restart nahi); fail ho to purani wapas")
-else ACTIONS+=("nginx: kuch nahi (site pehle se yahi)"); fi
+need_dirs=0; id "$APP_USER" >/dev/null 2>&1 || need_dirs=1
+for d in "$OPT/releases" "$ETC" "$VAR" "$BACKUP_DIR"; do [ -d "$d" ] || need_dirs=1; done
+need_rel=0; [ -d "$REL" ] || need_rel=1
+need_env=0; for e in api sync allotment; do [ -f "$ETC/$e.env" ] || need_env=1; done
+need_units=0; for u in "${UNITS[@]}"; do cmp -s "$SRC/deploy/systemd/$u" "$UNIT_DIR/$u" || need_units=1; done
+systemctl is-enabled --quiet ipo-api.service 2>/dev/null || need_units=1
+need_link=0; [ "$CUR" = "$REL" ] || need_link=1
+need_restart=0; [ "$API_READY" -eq 1 ] && { [ "$need_link" -eq 1 ] || [ "$API_ACTIVE" -eq 0 ]; } && need_restart=1
+
+ACTIONS=()
+[ "$need_dirs" -eq 1 ] && ACTIONS+=("user $APP_USER + dirs")
+[ "$need_rel" -eq 1 ] && ACTIONS+=("release $REL copy")
+[ "$need_env" -eq 1 ] && ACTIONS+=("khaali env files (600) jo nahi hain")
+[ "$need_units" -eq 1 ] && ACTIONS+=("systemd units copy + daemon-reload + ipo-api enable (boot par; abhi start nahi)")
+[ "$need_link" -eq 1 ] && ACTIONS+=("$OPT/current -> $REL")
+if [ "$need_restart" -eq 1 ]; then ACTIONS+=("ipo-api restart (naya version)")
+elif [ "$API_READY" -eq 0 ]; then ACTIONS+=("ipo-api START NAHI: $ETC/api.env khaali")
+fi
+[ "$NGINX_TOUCH" -eq 1 ] && ACTIONS+=("nginx: $SITE_NAME ka backup -> nayi file -> nginx -t -> pass ho to reload (restart nahi); fail ho to purani wapas")
+ACTIONS+=("timers (ipo-sync, ipo-allotment): enable NAHI (haath se, docs/deploy.md)")
 
 echo "IPO Kasauti install: version $VERSION (commit $COMMIT)"
 echo "Port $API_PORT: $([ -n "$LISTENERS" ] && echo 'hamari ipo-api sun rahi hai' || echo khaali)"
@@ -147,27 +162,40 @@ echo
 echo "Files / dirs:"
 printf '  %s\n' "${PLAN[@]}"
 echo
-echo "Kaam:"
+echo "Kadam (har ek se pehle alag 'yes' maanga jaayega):"
 printf '  - %s\n' "${ACTIONS[@]}"
 for pair in "${CHANGED_FILES[@]}"; do
   echo; echo "Badlaav: ${pair#*|}"
   diff -u "${pair#*|}" "${pair%%|*}" || true
 done
 echo
-echo "Nahi chhuta: ufw, doosri Nginx sites, certbot, purani releases, $ETC ki bhari env files."
+echo "Nahi chhuta: ufw, doosri Nginx sites, certbot, timers, purani releases, $ETC ki bhari env files."
 
 if [ "$DRY_RUN" -eq 1 ]; then echo; echo "--dry-run: kuch nahi badla."; exit 0; fi
-echo
-read -r -p "Aage badhein? poora 'yes' likho: " ans </dev/tty
-[ "$ans" = "yes" ] || { echo "Ruk gaya. Kuch nahi badla."; exit 1; }
 
-# ---------------------------------------------------------------- badlaav
-id "$APP_USER" >/dev/null 2>&1 || useradd --system --no-create-home --home-dir "$VAR" --shell /usr/sbin/nologin "$APP_USER"
-install -d -m 755 -o root -g root "$OPT" "$OPT/releases"
-install -d -m 700 -o root -g root "$ETC" "$BACKUP_DIR"
-install -d -m 700 -o "$APP_USER" -g "$APP_USER" "$VAR"
+# ---------------------------------------------------------------- badlaav (har kadam se pehle confirm)
+DONE=()
+confirm() {
+  local ans
+  echo
+  read -r -p ">> $1 -- poora 'yes' likho (kuch aur = ruk jao): " ans </dev/tty
+  if [ "$ans" != "yes" ]; then
+    echo "Ruk gaya. Ab tak ho chuka: ${DONE[*]:-kuch nahi}."
+    exit 1
+  fi
+}
 
-if [ ! -d "$REL" ]; then
+if [ "$need_dirs" -eq 1 ]; then
+  confirm "user $APP_USER (login nahi) aur dirs $OPT, $ETC (700), $VAR, $BACKUP_DIR banaun?"
+  id "$APP_USER" >/dev/null 2>&1 || useradd --system --no-create-home --home-dir "$VAR" --shell /usr/sbin/nologin "$APP_USER"
+  install -d -m 755 -o root -g root "$OPT" "$OPT/releases"
+  install -d -m 700 -o root -g root "$ETC" "$BACKUP_DIR"
+  install -d -m 700 -o "$APP_USER" -g "$APP_USER" "$VAR"
+  DONE+=("user/dirs")
+fi
+
+if [ "$need_rel" -eq 1 ]; then
+  confirm "release $REL copy karun (bin/ + deploy/)?"
   TMP="$OPT/releases/.tmp-$VERSION"
   rm -rf "$TMP"
   install -d -m 755 "$TMP/bin" "$TMP/deploy"
@@ -176,25 +204,41 @@ if [ ! -d "$REL" ]; then
   chmod 755 "$TMP"/deploy/*.sh
   install -m 644 "$SRC/VERSION" "$TMP/VERSION"
   mv "$TMP" "$REL"
+  DONE+=("release")
 fi
 
-for e in api sync allotment; do
-  [ -f "$ETC/$e.env" ] || install -m 600 -o root -g root "$SRC/deploy/$e.env.example" "$ETC/$e.env"
-done
+if [ "$need_env" -eq 1 ]; then
+  confirm "jo env files nahi hain unhe khaali example se banaun ($ETC/*.env, 600; maujooda kabhi nahi badlegi)?"
+  for e in api sync allotment; do
+    [ -f "$ETC/$e.env" ] || install -m 600 -o root -g root "$SRC/deploy/$e.env.example" "$ETC/$e.env"
+  done
+  DONE+=("env files")
+fi
 
-for u in "${UNITS[@]}"; do install -m 644 -o root -g root "$SRC/deploy/systemd/$u" "$UNIT_DIR/$u"; done
+if [ "$need_units" -eq 1 ]; then
+  confirm "systemd units copy + daemon-reload + ipo-api enable (sirf boot ke liye; timers enable NAHI)?"
+  for u in "${UNITS[@]}"; do install -m 644 -o root -g root "$SRC/deploy/systemd/$u" "$UNIT_DIR/$u"; done
+  systemctl daemon-reload
+  systemctl enable ipo-api.service >/dev/null
+  DONE+=("units")
+fi
 
-# current symlink atomic (rollback.sh bhi yahi karta hai).
-ln -sfn "$REL" "$OPT/.current.tmp"
-mv -Tf "$OPT/.current.tmp" "$OPT/current"
+if [ "$need_link" -eq 1 ]; then
+  confirm "$OPT/current -> $REL karun?"
+  # current symlink atomic (rollback.sh bhi yahi karta hai).
+  ln -sfn "$REL" "$OPT/.current.tmp"
+  mv -Tf "$OPT/.current.tmp" "$OPT/current"
+  DONE+=("current symlink")
+fi
 
-systemctl daemon-reload
-systemctl enable ipo-api.service >/dev/null
-[ "$API_READY" -eq 1 ] && systemctl restart ipo-api.service
-[ "$SYNC_READY" -eq 1 ] && systemctl enable --now ipo-sync.timer >/dev/null
-[ "$ALLOT_READY" -eq 1 ] && systemctl enable --now ipo-allotment.timer >/dev/null
+if [ "$need_restart" -eq 1 ]; then
+  confirm "ipo-api restart karun (naya version, $ETC/api.env se)?"
+  systemctl restart ipo-api.service
+  DONE+=("ipo-api restart")
+fi
 
 if [ "$NGINX_TOUCH" -eq 1 ]; then
+  confirm "nginx: $SITE_AVAIL likhun + symlink, phir nginx -t, pass ho to reload (doosri sites nahi chhuti)?"
   STAMP=$(date +%Y%m%d-%H%M%S)
   HAD_FILE=0; HAD_LINK=0
   if [ -f "$SITE_AVAIL" ]; then cp -p "$SITE_AVAIL" "$BACKUP_DIR/$SITE_NAME.$STAMP"; HAD_FILE=1; fi
@@ -204,6 +248,7 @@ if [ "$NGINX_TOUCH" -eq 1 ]; then
   if nginx -t; then
     systemctl reload nginx
     echo "nginx: reload ho gaya."
+    DONE+=("nginx")
   else
     echo "nginx -t FAIL: purani haalat wapas kar raha hoon (reload nahi kiya)." >&2
     if [ "$HAD_FILE" -eq 1 ]; then cp -p "$BACKUP_DIR/$SITE_NAME.$STAMP" "$SITE_AVAIL"; else rm -f "$SITE_AVAIL"; fi
@@ -214,7 +259,8 @@ if [ "$NGINX_TOUCH" -eq 1 ]; then
 fi
 
 echo
-echo "Ho gaya: $OPT/current -> $REL"
-[ "$API_READY" -eq 1 ] || echo "Agla kadam: sudo nano $ETC/api.env (aur sync.env, allotment.env), phir install.sh dobara."
+echo "Ho gaya: ${DONE[*]:-kuch badalne ki zaroorat nahi thi}. current -> $(readlink "$OPT/current" 2>/dev/null || echo '(nahi)')"
+[ "$API_READY" -eq 1 ] || echo "Agla kadam: sudo nano $ETC/api.env bharo, phir: sudo systemctl start ipo-api"
 [ -f "$CERT" ] || echo "HTTPS: docs/deploy.md ka certbot step, phir install.sh dobara (HTTPS config lagegi)."
+echo "Timers band hain. Chalu karna ho (NSE login hoga): sudo systemctl enable --now ipo-sync.timer ipo-allotment.timer"
 echo "Jaanch: bash $OPT/current/deploy/smoke-test.sh http://127.0.0.1:$API_PORT"

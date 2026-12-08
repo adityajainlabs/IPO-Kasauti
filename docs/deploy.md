@@ -28,14 +28,18 @@ Repo me: `deploy/build.ps1`, `install.sh`, `rollback.sh`, `probe.sh`, `smoke-tes
 
 ### 1.1 Windows par: build
 
+Hamara server **ARM** hai (Oracle Ampere, `uname -m` = `aarch64`), isliye `-Arch arm64`. x86 server par
+`-Arch amd64` (default). Galat arch ka bundle ho to `install.sh` kuch badalne se pehle ruk jaati hai
+(warna systemd `Exec format error` deta).
+
 ```powershell
 cd C:\IPO-Kasauti
 git status                       # saaf hona chahiye (build.ps1 warna rukta hai)
-powershell -ExecutionPolicy Bypass -File deploy\build.ps1
+powershell -ExecutionPolicy Bypass -File deploy\build.ps1 -Arch arm64
 ```
 
-Ye `go vet` + `go test` chalata hai, phir linux/amd64 binaries (`CGO_ENABLED=0`) banata hai. Har binary
-me version aur git commit hota hai. Nateeja: `dist\ipo-kasauti-<version>.tar.gz`. Usme `bin/`,
+Ye `go vet` + `go test` chalata hai, phir linux binaries (`CGO_ENABLED=0`) banata hai. Har binary
+me version aur git commit hota hai. Nateeja: `dist\ipo-kasauti-<version>-arm64.tar.gz`. Usme `bin/`,
 `deploy/`, `VERSION`, `SHA256SUMS` hain. Koi asli `.env` andar nahi jaata. `dist/` git me nahi hai.
 
 ### 1.2 DNS (Cloudflare)
@@ -59,20 +63,20 @@ Port 8000 bahar kabhi mat kholiye: API sirf localhost par hai.
 ### 1.4 Server par copy
 
 ```powershell
-scp dist\ipo-kasauti-<version>.tar.gz ubuntu@<server-ip>:~/
+scp dist\ipo-kasauti-<version>-arm64.tar.gz ubuntu@<server-ip>:~/
 ```
 
 ```sh
 ssh ubuntu@<server-ip>
-tar -xzf ipo-kasauti-<version>.tar.gz
-cd ipo-kasauti-<version>
+tar -xzf ipo-kasauti-<version>-arm64.tar.gz
+cd ipo-kasauti-<version>-arm64
 ```
 
 ### 1.5 install.sh
 
 ```sh
 sudo bash deploy/install.sh --dry-run     # sirf dikhata hai kya badlega
-sudo bash deploy/install.sh               # wahi list, phir "yes" likhne par hi badlaav
+sudo bash deploy/install.sh               # wahi list, phir HAR kadam se pehle alag "yes"
 ```
 
 Kuch bhi badalne se pehle ye jaanch hoti hai:
@@ -82,12 +86,16 @@ Kuch bhi badalne se pehle ye jaanch hoti hai:
   script ruk jaati hai aur batati hai kaun sun raha hai. Tab kuch nahi badalta.
 - `api.env` ho to usme `HOST=127.0.0.1`, `PORT=8000` hi ho.
 
-Phir list dikhati hai: har file NEW / CHANGE / SAME / KEEP. CHANGE wali file ka diff bhi, aur kaun si
-service chalu ya reload hogi. `yes` ke baad:
-- user `ipokasauti` (login nahi), dirs, release, `current` symlink.
+Phir list dikhati hai: har file NEW / CHANGE / SAME / KEEP, CHANGE wali file ka diff, aur kadam.
+Har kadam se pehle alag `yes` maangti hai; kuch aur likha to wahin ruk jaati hai aur batati hai kya ho
+chuka. Jis kadam ki zaroorat nahi (pehle se sahi), woh poochha hi nahi jaata. Kadam:
+- user `ipokasauti` (login nahi) aur dirs.
+- release copy.
 - Env files **sirf na hon to** khaali example se, chmod 600. Bhari env kabhi overwrite nahi hoti.
-- systemd units, `daemon-reload`.
-- `ipo-api` enable. Restart sirf jab `api.env` bhari ho. Timers sirf jab unki env bhari ho.
+- systemd units, `daemon-reload`, `ipo-api` enable (sirf boot ke liye; abhi start nahi).
+- `current` symlink.
+- `ipo-api` restart: sirf jab `api.env` bhari ho (update par).
+- **Timers kabhi enable nahi hote**, sirf haath se (§4).
 - Nginx site: purani file ka backup, nayi file, `nginx -t`.
   - Pass: `systemctl reload nginx`.
   - Fail: purani haalat wapas, reload nahi, script ruk jaati hai.
@@ -116,14 +124,13 @@ sudo chmod 600 /etc/ipo-kasauti/*.env      # agar kuch aur dikhe
 > **Chetavani (sync):** purana Python cron (`.github/workflows/sync-ipos.yml`) `developer/aditya` se hata
 > diya gaya hai, par GitHub scheduled workflows sirf `main` branch se chalte hain. `main` me merge hone tak
 > (ya GitHub → Actions me us workflow ko "Disable" karne tak) woh production tables likhta rahega.
-> `sync.env` bharte hi agli `install.sh` `ipo-sync.timer` chalu kar degi. Isliye pehle Python cron band
-> karein, tab tak `sync.env` khaali rakhein.
+> Ab ye `main` me merge ho chuka hai, isliye Python cron band hai. `install.sh` timers kabhi chalu nahi
+> karti; Go sync tabhi chalega jab aap §4 ka `enable` command chalayenge.
 
-Env bharne ke baad `install.sh` dobara chalayein. Woh `ipo-api` restart karegi aur bhari env wale
-timers chalu karegi:
+Env bharne ke baad API start karein (timers band hi rahenge):
 
 ```sh
-sudo bash deploy/install.sh
+sudo systemctl start ipo-api
 systemctl status ipo-api --no-pager
 bash deploy/smoke-test.sh http://127.0.0.1:8000      # Nginx ke bina, seedha API
 ```
@@ -172,12 +179,12 @@ sudo nginx -t
 ## 2. Update
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File deploy\build.ps1
-scp dist\ipo-kasauti-<version>.tar.gz ubuntu@<server-ip>:~/
+powershell -ExecutionPolicy Bypass -File deploy\build.ps1 -Arch arm64
+scp dist\ipo-kasauti-<version>-arm64.tar.gz ubuntu@<server-ip>:~/
 ```
 
 ```sh
-tar -xzf ipo-kasauti-<version>.tar.gz && cd ipo-kasauti-<version>
+tar -xzf ipo-kasauti-<version>-arm64.tar.gz && cd ipo-kasauti-<version>-arm64
 sudo bash deploy/install.sh        # list dekhein, "yes"
 bash deploy/smoke-test.sh
 ```
@@ -220,6 +227,14 @@ systemctl status ipo-sync.service --no-pager     # aakhri run ka nateeja
 sudo systemctl start ipo-sync.service            # haath se ek run (NSE login hota hai!)
 sudo tail -f /var/log/nginx/ipolagao-api.access.log
 sudo tail -f /var/log/nginx/ipolagao-api.error.log
+```
+
+**Timers chalu/band (haath se; `install.sh` kabhi nahi karti).** Chalu hote hi NSE login shuru hoga,
+isliye pehle `sync.env` / `allotment.env` bhari hon aur project owner ki haan ho:
+
+```sh
+sudo systemctl enable --now ipo-sync.timer ipo-allotment.timer
+sudo systemctl disable --now ipo-sync.timer ipo-allotment.timer   # band
 ```
 
 Schedule (IST, `Asia/Kolkata`):

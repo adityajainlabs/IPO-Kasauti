@@ -51,7 +51,7 @@ func parseEnvExample(t *testing.T, name string) map[string]string {
 var fixedValues = map[string]string{
 	"APP_ENV": "production", "LOG_FORMAT": "json", "LOG_LEVEL": "INFO", "HOST": "127.0.0.1", "PORT": "8000",
 	"ALLOWED_AUTH_PROVIDERS": "google", "APPLY_ENABLED": "false", "APPLY_DRY_RUN": "true",
-	"CANCEL_ENABLED": "false", "QUEUE_ENABLED": "false", "QUEUE_BATCH": "100", "QUEUE_TICK_MAX": "10m",
+	"CANCEL_ENABLED": "false", "QUEUE_ENABLED": "false", "APPLICATION_NUMBER_PREFIX": "AK", "QUEUE_BATCH": "100", "QUEUE_TICK_MAX": "10m",
 }
 
 func TestDeployEnvExamples(t *testing.T) {
@@ -173,7 +173,7 @@ func TestDeployFiles(t *testing.T) {
 
 	// install.sh: ufw/caddy nahi, nginx restart nahi, reload se pehle nginx -t, confirm.
 	inst := readDeploy(t, "install.sh")
-	for _, bad := range []string{"ufw ", "caddy", "restart nginx", "nginx -s"} {
+	for _, bad := range []string{"ufw ", "caddy", "restart nginx", "nginx -s", "enable --now ipo-sync.timer >", "enable --now ipo-allotment.timer >"} {
 		if strings.Contains(strings.ToLower(inst), bad) {
 			t.Errorf("install.sh me %q", bad)
 		}
@@ -182,7 +182,20 @@ func TestDeployFiles(t *testing.T) {
 	if test < 0 || reload < test {
 		t.Error("install.sh: reload se pehle nginx -t chahiye")
 	}
-	for _, want := range []string{"--dry-run", "'yes'", "sport = :$API_PORT", "/etc/nginx/sites-available/", "install -m 600"} {
+	// Har badlaav (systemctl/install/ln/useradd) kisi confirm ke baad hi: badlaav wale hisse me har
+	// "if need_...; then" block ki pehli line confirm ho.
+	apply := inst[strings.Index(inst, "# ---------------------------------------------------------------- badlaav"):]
+	for _, line := range strings.Split(apply, "\n") {
+		l := strings.TrimSpace(line)
+		if strings.HasPrefix(l, "if [ \"$need_") || strings.HasPrefix(l, "if [ \"$NGINX_TOUCH\"") {
+			next := strings.TrimSpace(strings.SplitN(apply[strings.Index(apply, line)+len(line)+1:], "\n", 2)[0])
+			if !strings.HasPrefix(next, "confirm ") {
+				t.Errorf("install.sh: %q ke baad confirm nahi", l)
+			}
+		}
+	}
+	for _, want := range []string{"--dry-run", "'yes'", "sport = :$API_PORT", "/etc/nginx/sites-available/", "install -m 600",
+		`[ -f "$ETC/$e.env" ] || install -m 600`, `die "bundle linux/${ARCH:-amd64} ka hai`} {
 		if !strings.Contains(inst, want) {
 			t.Errorf("install.sh: %q nahi", want)
 		}
