@@ -51,7 +51,7 @@ func parseEnvExample(t *testing.T, name string) map[string]string {
 var fixedValues = map[string]string{
 	"APP_ENV": "production", "LOG_FORMAT": "json", "LOG_LEVEL": "INFO", "HOST": "127.0.0.1", "PORT": "8000",
 	"ALLOWED_AUTH_PROVIDERS": "google", "APPLY_ENABLED": "false", "APPLY_DRY_RUN": "true",
-	"CANCEL_ENABLED": "false", "QUEUE_ENABLED": "false", "APPLICATION_NUMBER_PREFIX": "AK", "QUEUE_BATCH": "100", "QUEUE_TICK_MAX": "10m",
+	"APPLY_ALLOW_ALL": "false", "CANCEL_ENABLED": "false", "QUEUE_ENABLED": "false", "APPLICATION_NUMBER_PREFIX": "AK", "QUEUE_BATCH": "100", "QUEUE_TICK_MAX": "10m",
 }
 
 func TestDeployEnvExamples(t *testing.T) {
@@ -64,7 +64,7 @@ func TestDeployEnvExamples(t *testing.T) {
 		{"api.env.example", append(slices.Clone(config.Names), eipoNames...),
 			[]string{"APP_ENV", "LOG_FORMAT", "DATABASE_URL", "DATABASE_APP_URL", "AUTH_JWKS_URL", "AUTH_ISSUER",
 				"AUTH_AUDIENCE", "ALLOWED_AUTH_PROVIDERS", "ADMIN_EMAILS", "APP_ENCRYPTION_KEY", "APPLY_ENABLED",
-				"APPLY_DRY_RUN", "APPLY_ALLOWED_EMAILS", "APPLY_MAX_AMOUNT", "APPLICATION_NUMBER_PREFIX",
+				"APPLY_DRY_RUN", "APPLY_ALLOW_ALL", "APPLY_ALLOWED_EMAILS", "APPLY_MAX_AMOUNT", "APPLICATION_NUMBER_PREFIX",
 				"CANCEL_ENABLED", "QUEUE_ENABLED", "QUEUE_BATCH", "QUEUE_TICK_MAX", "EIPO_ENV", "NSE_MEMBER",
 				"NSE_LOGIN_ID", "NSE_PASSWORD", "EIPO_CALLBACK_PASSWORD", "CORS_ALLOW_ORIGINS", "HOST", "PORT"}},
 		{"sync.env.example", append(slices.Clone(config.SyncNames), eipoNames...),

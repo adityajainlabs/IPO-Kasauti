@@ -102,7 +102,9 @@ without Supabase. Any other `APP_ENV` refuses to start with it set.
 
 ## IPO apply (`/api/v1/applications`)
 
-Off unless `APPLY_ENABLED=true`, and then only for `APPLY_ALLOWED_EMAILS`. `APPLY_DRY_RUN`
+Off unless `APPLY_ENABLED=true`, and then only for `APPLY_ALLOWED_EMAILS`, or for every signed-in
+Google user with a verified email when `APPLY_ALLOW_ALL=true` (the allowlist is then ignored and
+startup logs a WARNING "apply sabke liye khula hai"). `APPLY_DRY_RUN`
 defaults to **true**: everything runs (validation against a saved ipomaster file
 `APPLY_IPOMASTER_FILE`, encryption, database rows marked `dry_run`) but nothing is sent to NSE.
 Only `APPLY_DRY_RUN=false` reads `NSE_*`/`EIPO_ENV` and builds the eIPO client (login on first

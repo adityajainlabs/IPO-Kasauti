@@ -85,6 +85,34 @@ func TestApplyAndAdminShareAppDB(t *testing.T) {
 	}
 }
 
+// APPLY_ALLOW_ALL: allowlist me na hone par bhi can_apply true, aur startup par WARNING.
+func TestApplyAllowAllWiring(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "ipomaster.json")
+	if err := os.WriteFile(f, []byte(`{"data":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tok := strings.Repeat("d", 40)
+	a := newApp(t, map[string]string{
+		"APP_ENV": "development", "AUTH_DEV_TOKEN": tok, "AUTH_DEV_EMAIL": "koi@example.com",
+		"APPLY_ENABLED": "true", "APPLY_ALLOW_ALL": "true", "APPLY_ALLOWED_EMAILS": "team@example.com",
+		"APPLY_MAX_AMOUNT": "200000", "APPLICATION_NUMBER_PREFIX": "KAS", "APPLY_IPOMASTER_FILE": f,
+		"APP_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))),
+		"DATABASE_APP_URL":   "postgresql://ipo_app:not-a-real-password@127.0.0.1:1/postgres",
+	})
+	rec := a.do(t, "GET", "/api/v1/me", map[string]string{"Authorization": "Bearer " + tok})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"can_apply":true`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(a.logs.String(), "apply sabke liye khula hai") {
+		t.Fatal(a.logs.String())
+	}
+	for _, s := range []string{tok, "not-a-real-password", "koi@example.com"} {
+		if strings.Contains(a.logs.String(), s) {
+			t.Fatalf("log leaks %q", s)
+		}
+	}
+}
+
 // QUEUE_ENABLED: sender dry run me bhi chalta hai; Close use rokta hai.
 func TestQueueSenderWiring(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "ipomaster.json")

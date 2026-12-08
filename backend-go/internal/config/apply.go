@@ -20,9 +20,12 @@ type ApplySettings struct {
 	// DryRun (default true): NSE ko ek bhi call nahi. transactions/add ka jawab nakli, ipomaster
 	// MasterFile se. False par hi NSE (EIPO) chahiye.
 	DryRun bool
-	// AllowedEmails: lowercase + trim. AllowAll = "*". Khaali = koi nahi.
+	// AllowedEmails: lowercase + trim. AllowAll = "*" ya APPLY_ALLOW_ALL=true. Khaali = koi nahi.
 	AllowedEmails map[string]bool
 	AllowAll      bool
+	// OpenToAll: APPLY_ALLOW_ALL=true. Har logged-in Google user (email_verified, auth jaanchta hai);
+	// APPLY_ALLOWED_EMAILS tab ignore.
+	OpenToAll bool
 	// MaxAmountPaise: ek application (sabse badi bid) ki upper seema, paise me.
 	MaxAmountPaise int64
 	// NumberPrefix: application number ka shuru ([A-Z]{1,4}); baaki sequence, kul 16.
@@ -92,6 +95,9 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 	if a.DryRun, err = boolVar(get("APPLY_DRY_RUN"), true, "APPLY_DRY_RUN"); err != nil {
 		return err
 	}
+	if a.OpenToAll, err = boolVar(get("APPLY_ALLOW_ALL"), false, "APPLY_ALLOW_ALL"); err != nil {
+		return err
+	}
 	if a.CancelEnabled, err = boolVar(get("CANCEL_ENABLED"), false, "CANCEL_ENABLED"); err != nil {
 		return err
 	}
@@ -125,7 +131,11 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 	}
 
 	a.AllowedEmails = map[string]bool{}
-	for _, p := range strings.Split(get("APPLY_ALLOWED_EMAILS"), ",") {
+	allowlist := get("APPLY_ALLOWED_EMAILS")
+	if a.OpenToAll {
+		a.AllowAll, allowlist = true, "" // sabke liye khula: allowlist ignore
+	}
+	for _, p := range strings.Split(allowlist, ",") {
 		p = strings.TrimSpace(p)
 		if p == "" {
 			continue
@@ -140,8 +150,9 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 		}
 		a.AllowedEmails[e] = true
 	}
-	if a.AllowAll && s.IsDeployed() && !a.DryRun {
-		return errors.New("APPLY_ALLOWED_EMAILS=* with real NSE orders is not allowed in staging/production yet")
+	// "*" galti se na lage: staging/production me asli orders sabke liye sirf APPLY_ALLOW_ALL=true se.
+	if a.AllowAll && !a.OpenToAll && s.IsDeployed() && !a.DryRun {
+		return errors.New("APPLY_ALLOWED_EMAILS=* with real NSE orders is not allowed in staging/production; use APPLY_ALLOW_ALL=true")
 	}
 
 	max := get("APPLY_MAX_AMOUNT")
@@ -183,6 +194,10 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 		}
 		if eipo == nil {
 			return errors.New("APPLY_DRY_RUN=false needs NSE_MEMBER, NSE_LOGIN_ID, NSE_PASSWORD and EIPO_ENV")
+		}
+		// Sabke liye khula + asli orders: sirf EIPO_BASE_URL kaafi nahi, EIPO_ENV saaf likha ho.
+		if a.OpenToAll && eipo.Env == "" {
+			return errors.New("APPLY_ALLOW_ALL=true with APPLY_DRY_RUN=false needs EIPO_ENV (uat or production)")
 		}
 		a.EIPO = eipo
 	}

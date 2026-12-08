@@ -290,7 +290,29 @@ sudo -u ipokasauti sh -c 'cd /var/lib/ipo-kasauti && /opt/ipo-kasauti/current/bi
    - App me `submitted`.
    - UPI mandate aata hai.
    - Cancel abhi band hai (`CANCEL_ENABLED=false`).
-8. **`APP_ENCRYPTION_KEY` ka backup:** server ke bahar offline (password manager / sealed note), 2 logon ke
+8. **Sabke liye kholna (`APPLY_ALLOW_ALL=true`):** har logged-in Google user (`email_verified`) apply
+   kar sakta hai, `APPLY_ALLOWED_EMAILS` ignore. Kram se, har step ke baad ruk kar jaanch:
+   - [ ] Team ka asli order (step 7) theek gaya: `submitted`, UPI mandate aaya.
+   - [ ] `eipo-probe` server se **ek baar** pass (step 3). 403 / login fail = yahin ruko.
+   - [ ] Naya build deploy (`build.ps1 -Arch arm64`, scp, `install.sh`); `/version` me naya commit.
+   - [ ] `api.env` ka backup: `sudo install -d -m 700 /var/backups/ipo-kasauti` phir
+         `sudo cp -p /etc/ipo-kasauti/api.env /var/backups/ipo-kasauti/api.env.$(date +%Y%m%d-%H%M%S)`.
+   - [ ] `api.env` me sirf ye keys (baaki lines/secrets mat chhuo, values print mat karo):
+         `APPLY_ENABLED=true`, `APPLY_DRY_RUN=false`, `APPLY_ALLOW_ALL=true`, `APPLY_MAX_AMOUNT=500000`,
+         `QUEUE_ENABLED=true`, `CANCEL_ENABLED=false`. `APPLY_IPOMASTER_FILE` line hata do (dry run band).
+   - [ ] `NSE_MEMBER`, `NSE_LOGIN_ID`, `NSE_PASSWORD`, `EIPO_ENV=production` set hain (sirf naam jaancho:
+         `sudo grep -cE '^(NSE_MEMBER|NSE_LOGIN_ID|NSE_PASSWORD|EIPO_ENV)=.+' /etc/ipo-kasauti/api.env` = 4).
+         Adhura ho to API start hi nahi hogi.
+   - [ ] `sudo systemctl restart ipo-api`, `systemctl status ipo-api`, aur
+         `journalctl -u ipo-api -b | grep 'apply sabke liye khula hai'` me WARNING line.
+   - [ ] `deploy/smoke-test.sh https://api.ipolagao.com`; `/api/v1/me` bina token = 401.
+   - [ ] Timers: `sudo systemctl enable --now ipo-sync.timer ipo-allotment.timer`, phir
+         `systemctl list-timers 'ipo-*'`.
+   - [ ] App me naye (team ke bahar ke) Google account se login: `/me` me `can_apply: true`, Apply screen khule.
+
+   **Wapas band karna:** `APPLY_ALLOW_ALL=false` (allowlist wapas laagu) ya `APPLY_ENABLED=false` (sab band),
+   phir `sudo systemctl restart ipo-api`. Ya backup wali file wapas copy karo.
+9. **`APP_ENCRYPTION_KEY` ka backup:** server ke bahar offline (password manager / sealed note), 2 logon ke
    paas. Kho gaya = purani applications ka investor data kabhi nahi khulega. Key kabhi mat badaliye
    (purani rows usi se khulti hain).
 

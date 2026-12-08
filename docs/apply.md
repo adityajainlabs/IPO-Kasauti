@@ -44,7 +44,7 @@ Poora email kabhi log nahi hota. `/me` sirf `a***@gmail.com` lautata hai.
 | `AUTH_ISSUER` | `https://<ref>.supabase.co/auth/v1` |
 | `AUTH_AUDIENCE` | `authenticated` |
 | `ALLOWED_AUTH_PROVIDERS` | comma list, default `google` |
-| `APPLY_ALLOWED_EMAILS` | apply ki ijazat wale emails, comma se (`*` = sab; staging/prod me live NSE ke saath mana) |
+| `APPLY_ALLOWED_EMAILS` | apply ki ijazat wale emails, comma se (`*` = sab; staging/prod me live NSE ke saath mana). `APPLY_ALLOW_ALL=true` par ignore |
 | `AUTH_DEV_TOKEN` / `AUTH_DEV_EMAIL` | sirf `APP_ENV=development`: nakli login (JWKS ke bina) |
 
 Auth ke teeno (`AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE`) saath set hon ya koi nahi. Auth
@@ -83,7 +83,8 @@ function hataya to Supabase naye token nahi de paayega.
 |---|---|---|
 | `APPLY_ENABLED` | `false` | band = har applications endpoint 403 `apply_disabled`, `/me` me `can_apply: false` |
 | `APPLY_DRY_RUN` | `true` | NSE ko **koi** call nahi. ipomaster `APPLY_IPOMASTER_FILE` se, `transactions/add` ka jawab nakli ("DRY RUN"), rows `dry_run = true`. `false` par hi `NSE_*` padhe jaate hain |
-| `APPLY_ALLOWED_EMAILS` | khaali | sirf in Google emails ko apply (lowercase + trim karke milaate hain); `*` = sab (staging/production me asli orders ke saath mana) |
+| `APPLY_ALLOW_ALL` | `false` | `true` = har logged-in Google user (`email_verified`) apply kar sakta hai, `APPLY_ALLOWED_EMAILS` ignore. Startup par WARNING "apply sabke liye khula hai". Asli orders ke saath NSE config (`NSE_*` + `EIPO_ENV`) poora na ho to server start nahi hota ([deploy.md](deploy.md) "sabke liye kholna") |
+| `APPLY_ALLOWED_EMAILS` | khaali | sirf in Google emails ko apply (lowercase + trim karke milaate hain); `*` = sab (staging/production me asli orders ke saath mana; wahan `APPLY_ALLOW_ALL=true`) |
 | `APPLY_MAX_AMOUNT` | — | rupee, 1 se 500000; sabse badi bid par |
 | `APPLICATION_NUMBER_PREFIX` | — | `[A-Z]{1,4}`; number = prefix + sequence, kul 16 (`KAS0000000000042`). Default: IPO-wise override `ipo_settings` me ([admin.md](admin.md)) |
 | `APP_ENCRYPTION_KEY` | — | base64 32 byte. HKDF se do keys: AES-256-GCM (investor data) aur HMAC (PAN, request). Kabhi badalna mat |

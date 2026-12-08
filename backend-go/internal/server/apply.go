@@ -87,6 +87,10 @@ func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 			a.Callbacks = cb
 		}
 	}
+	if s.Apply.OpenToAll {
+		a.Log.Warn("APPLY_ALLOW_ALL=true: apply sabke liye khula hai (har verified Google login), APPLY_ALLOWED_EMAILS ignore",
+			"dry_run", s.Apply.DryRun, "max_amount_rupees", s.Apply.MaxAmountPaise/100)
+	}
 	a.Apply = svc
 	a.CanApply = func(u auth.User) bool { return svc.CanApply(u) }
 	return nil

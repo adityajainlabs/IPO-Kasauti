@@ -91,6 +91,80 @@ func TestApplyDeployedRules(t *testing.T) {
 	mustFail(t, env, "APPLY_ALLOWED_EMAILS=*")
 }
 
+func TestApplyAllowAll(t *testing.T) {
+	// Default false: purana niyam (allowlist; khaali = koi nahi).
+	env := applyEnv(t)
+	env["APPLY_ALLOWED_EMAILS"] = ""
+	s := mustLoad(t, env)
+	if s.Apply.OpenToAll || s.Apply.AllowAll || s.Apply.EmailAllowed("asha@gmail.com") {
+		t.Fatalf("%+v", s.Apply)
+	}
+
+	// true: har email, allowlist ignore (galat entry bhi error nahi deti).
+	env = applyEnv(t)
+	env["APPLY_ALLOW_ALL"], env["APPLY_ALLOWED_EMAILS"] = "true", "asha@gmail.com, not-an-email"
+	s = mustLoad(t, env)
+	if !s.Apply.OpenToAll || !s.Apply.EmailAllowed("koi.bhi@gmail.com") || s.Apply.EmailAllowed("") {
+		t.Fatalf("%+v", s.Apply)
+	}
+
+	// APPLY_ENABLED=false par kuch nahi khulta.
+	env["APPLY_ENABLED"] = "false"
+	if s := mustLoad(t, env); s.Apply.EmailAllowed("koi.bhi@gmail.com") {
+		t.Fatal("apply band par allow")
+	}
+
+	mustFail(t, map[string]string{"APPLY_ALLOW_ALL": "haan"}, "APPLY_ALLOW_ALL")
+}
+
+func TestApplyAllowAllProductionLive(t *testing.T) {
+	base := func() map[string]string {
+		env := applyEnv(t)
+		env["APP_ENV"] = "production"
+		env["DATABASE_URL"] = "postgresql://ipo_api:" + secret + "@db.example.com:5432/postgres?sslmode=require"
+		env["DATABASE_APP_URL"] = "postgresql://ipo_app:" + secret + "@db.example.com:5432/postgres?sslmode=require"
+		env["APPLY_ALLOW_ALL"], env["APPLY_DRY_RUN"], env["APPLY_ALLOWED_EMAILS"] = "true", "false", ""
+		env["NSE_MEMBER"], env["NSE_LOGIN_ID"], env["NSE_PASSWORD"], env["EIPO_ENV"] = "90009", "user", secret, "production"
+		return env
+	}
+	s := mustLoad(t, base())
+	if !s.Apply.OpenToAll || s.Apply.DryRun || s.Apply.EIPO == nil || !s.Apply.EmailAllowed("koi.bhi@gmail.com") {
+		t.Fatalf("%+v", s.Apply)
+	}
+
+	// NSE config adhura = start fail.
+	for name, c := range map[string]struct{ key, want string }{
+		"no member":   {"NSE_MEMBER", "NSE_MEMBER"},
+		"no login":    {"NSE_LOGIN_ID", "NSE_LOGIN_ID"},
+		"no password": {"NSE_PASSWORD", "NSE_PASSWORD"},
+		"no env":      {"EIPO_ENV", "EIPO_ENV"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := base()
+			delete(env, c.key)
+			mustFail(t, env, c.want)
+		})
+	}
+	t.Run("all nse missing", func(t *testing.T) {
+		env := base()
+		for _, k := range []string{"NSE_MEMBER", "NSE_LOGIN_ID", "NSE_PASSWORD", "EIPO_ENV"} {
+			delete(env, k)
+		}
+		mustFail(t, env, "NSE_MEMBER")
+	})
+	t.Run("base url without env", func(t *testing.T) {
+		env := base()
+		delete(env, "EIPO_ENV")
+		env["EIPO_BASE_URL"] = "https://eipo.example.com/v1"
+		mustFail(t, env, "APPLY_ALLOW_ALL=true")
+	})
+
+	// "*" abhi bhi production live me mana (sirf APPLY_ALLOW_ALL se khulta hai).
+	env := base()
+	env["APPLY_ALLOW_ALL"], env["APPLY_ALLOWED_EMAILS"] = "false", "*"
+	mustFail(t, env, "APPLY_ALLOW_ALL=true")
+}
+
 func TestDevTokenOnlyInDevelopment(t *testing.T) {
 	tok := strings.Repeat("t", 40)
 	s := mustLoad(t, map[string]string{"AUTH_DEV_TOKEN": tok, "AUTH_DEV_EMAIL": " Dev@Example.com "})
