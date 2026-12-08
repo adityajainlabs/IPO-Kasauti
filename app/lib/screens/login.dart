@@ -35,7 +35,11 @@ class SignInCard extends StatelessWidget {
               style: Fonts.body(size: 13, weight: FontWeight.w500, color: p.neg),
             ),
           ),
-        CtaBtn(label: s.signingIn ? s.l.signingIn : s.l.contGoogle, onTap: s.signingIn ? null : s.signIn),
+        CtaBtn(
+          label: s.signingIn ? s.l.signingIn : s.l.contGoogle,
+          onTap: s.signingIn ? null : s.signIn,
+          leading: const GoogleG(),
+        ),
       ]),
     );
   }
