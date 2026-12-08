@@ -313,3 +313,20 @@ select r.role,
 select count(*) filter (where email_confirmed_at is not null) as confirmed_users, count(*) as users
   from auth.users
  where to_regprocedure('public.access_token_email_verified(jsonb)') is not null;
+
+-- V17 admin ipo_settings + admin_audit_log (20261212000000) -------------------------------------
+-- Ummeed: public/anon/authenticated/ipo_api sab false; ipo_app: settings_write true, audit_insert
+-- true, audit_change false; service_role audit_change false; dono RLS true; har table ke 2 triggers.
+select r.role,
+       has_table_privilege(r.role, 'public.ipo_settings', 'SELECT')                    as settings_select,
+       has_table_privilege(r.role, 'public.ipo_settings', 'INSERT,UPDATE')             as settings_write,
+       has_table_privilege(r.role, 'public.admin_audit_log', 'INSERT')                 as audit_insert,
+       has_table_privilege(r.role, 'public.admin_audit_log', 'UPDATE,DELETE,TRUNCATE') as audit_change
+  from (values ('public'), ('anon'), ('authenticated'), ('ipo_api'), ('ipo_app'), ('service_role')) as r(role)
+ where to_regclass('public.ipo_settings') is not null
+   and (r.role = 'public' or exists (select 1 from pg_roles where rolname = r.role));
+select c.relname, c.relrowsecurity as rls,
+       (select count(*) from pg_trigger t where t.tgrelid = c.oid and not t.tgisinternal) as triggers
+  from pg_class c
+ where c.oid in (select to_regclass(n) from unnest(array['public.ipo_settings', 'public.admin_audit_log']) n
+                 where to_regclass(n) is not null);
