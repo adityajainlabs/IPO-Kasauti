@@ -58,3 +58,10 @@ scrapers/eipo_samples/
 
 # Supabase CLI ki local temp files
 supabase/.temp/
+
+# PDFs aur database dumps: repo me kabhi nahi
+*.pdf
+*.PDF
+*.dump
+migrate_data.sql
+*_dump.sql
