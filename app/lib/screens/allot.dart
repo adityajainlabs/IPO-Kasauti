@@ -61,11 +61,11 @@ class AllotScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  s.t('privT'),
+                  s.l.privT,
                   style: Fonts.body(weight: FontWeight.w700, color: p.acc),
                 ),
                 const SizedBox(height: 2),
-                Text(s.t('privB'), style: Fonts.body(size: 12, color: p.tx)),
+                Text(s.l.privB, style: Fonts.body(size: 12, color: p.tx)),
               ],
             ),
           ),
@@ -84,7 +84,7 @@ class AllotScreen extends StatelessWidget {
               textBaseline: TextBaseline.alphabetic,
               children: [
                 Expanded(
-                  child: Text(s.t('savedPans'), style: Fonts.head(size: 15, color: p.tx)),
+                  child: Text(s.l.savedPans, style: Fonts.head(size: 15, color: p.tx)),
                 ),
                 Text(
                   '${s.pans.length} PAN',
@@ -119,7 +119,7 @@ class AllotScreen extends StatelessWidget {
                     ),
                   ),
                   Btn(
-                    label: '${s.t('remove')} ${pn.name}',
+                    label: '${s.l.remove} ${pn.name}',
                     onTap: () => s.set(() => s.pans.remove(pn)),
                     child: SizedBox(
                       width: 44,
@@ -139,13 +139,13 @@ class AllotScreen extends StatelessWidget {
                   const IconTile('profile', size: 56, radius: 18),
                   const SizedBox(height: 8),
                   Text(
-                    s.t('noPanT'),
+                    s.l.noPanT,
                     textAlign: TextAlign.center,
                     style: Fonts.head(size: 16, color: p.tx),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    s.t('noPanB'),
+                    s.l.noPanB,
                     textAlign: TextAlign.center,
                     style: Fonts.body(size: 13, color: p.mut),
                   ),
@@ -166,7 +166,7 @@ class AllotScreen extends StatelessWidget {
                   children: [
                     Ico('plus', size: 16, color: p.acc),
                     const SizedBox(width: 12),
-                    Text(s.t('addPan'), style: Fonts.head(color: p.acc)),
+                    Text(s.l.addPan, style: Fonts.head(color: p.acc)),
                   ],
                 ),
               ),
@@ -178,17 +178,17 @@ class AllotScreen extends StatelessWidget {
                 decoration: topBorder,
                 child: Gap(12, [
                   Gap(6, [
-                    label(s.t('nameL')),
+                    label(s.l.nameL),
                     TextField(
                       controller: s.nName,
                       autocorrect: false,
                       cursorColor: p.acc,
                       style: Fonts.body(weight: FontWeight.w500, color: p.tx),
-                      decoration: field(s.t('namePh')),
+                      decoration: field(s.l.namePh),
                     ),
                   ]),
                   Gap(6, [
-                    label(s.t('panL')),
+                    label(s.l.panL),
                     TextField(
                       controller: s.nPan,
                       autocorrect: false,
@@ -218,14 +218,14 @@ class AllotScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: p.line),
                             ),
-                            child: Text(s.t('cancel'), style: Fonts.head(color: p.tx)),
+                            child: Text(s.l.cancel, style: Fonts.head(color: p.tx)),
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         flex: 14,
-                        child: CtaBtn(label: s.t('save'), onTap: s.savePan),
+                        child: CtaBtn(label: s.l.save, onTap: s.savePan),
                       ),
                     ],
                   ),
@@ -240,10 +240,10 @@ class AllotScreen extends StatelessWidget {
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: p.shadows),
       child: CtaBtn(
         label: busy
-            ? s.t('checking')
+            ? s.l.checking
             : s.ran
-            ? s.t('recheck')
-            : s.t('checkAll'),
+            ? s.l.recheck
+            : s.l.checkAll,
         onTap: busy || s.pans.isEmpty ? null : s.check,
         height: 56,
         radius: 16,
@@ -282,7 +282,7 @@ class AllotScreen extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: Text(s.t('readyT'), style: Fonts.head(size: 15, color: p.tx)),
+            child: Text(s.l.readyT, style: Fonts.head(size: 15, color: p.tx)),
           ),
           for (final ipo in ipos)
             Container(
@@ -303,8 +303,8 @@ class AllotScreen extends StatelessWidget {
                     ),
                   ),
                   ipo.id == 'nimbus'
-                      ? pill(s.t('pending'), p.tint, p.acc, pad: const EdgeInsets.symmetric(vertical: 3, horizontal: 10))
-                      : pill(s.t('declared'), p.posbg, p.pos, pad: const EdgeInsets.symmetric(vertical: 3, horizontal: 10)),
+                      ? pill(s.l.pending, p.tint, p.acc, pad: const EdgeInsets.symmetric(vertical: 3, horizontal: 10))
+                      : pill(s.l.declared, p.posbg, p.pos, pad: const EdgeInsets.symmetric(vertical: 3, horizontal: 10)),
                 ],
               ),
             ),
@@ -313,15 +313,15 @@ class AllotScreen extends StatelessWidget {
     );
 
     final meta = {
-      'a': (s.t('allotted'), 'check', p.posbg, p.pos),
-      'n': (s.t('notAllotted'), 'x', p.negbg, p.neg),
-      'x': (s.t('noApp'), 'minus', p.surf2, p.mut),
+      'a': (s.l.allotted, 'check', p.posbg, p.pos),
+      'n': (s.l.notAllotted, 'x', p.negbg, p.neg),
+      'x': (s.l.noApp, 'minus', p.surf2, p.mut),
     };
     final chips = {
-      'load': (s.t('loading'), p.surf2, p.tx),
-      'done': (s.t('fetched'), p.posbg, p.pos),
-      'err': (s.t('unavailable'), p.negbg, p.neg),
-      'pend': (s.t('pending'), p.tint, p.acc),
+      'load': (s.l.loading, p.surf2, p.tx),
+      'done': (s.l.fetched, p.posbg, p.pos),
+      'err': (s.l.unavailable, p.negbg, p.neg),
+      'pend': (s.l.pending, p.tint, p.acc),
     };
     final cards = <Widget>[];
     for (final ipo in ipos) {
@@ -389,7 +389,7 @@ class AllotScreen extends StatelessWidget {
                               else
                                 pill(m.$1, m.$3, m.$4, leading: Ico(m.$2, size: 12, stroke: 3, color: m.$4)),
                               if (r == 'a')
-                                Padding(padding: const EdgeInsets.only(top: 2), child: caption('${localeIn(ipo.lot)} ${s.t('shares')}', p)),
+                                Padding(padding: const EdgeInsets.only(top: 2), child: caption('${localeIn(ipo.lot)} ${s.l.shares}', p)),
                             ],
                           ),
                         ],
@@ -415,7 +415,7 @@ class AllotScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(s.t('regDown'), style: Fonts.body(size: 13, color: p.tx)),
+                    child: Text(s.l.regDown, style: Fonts.body(size: 13, color: p.tx)),
                   ),
                 ],
               ),
@@ -433,7 +433,7 @@ class AllotScreen extends StatelessWidget {
                     children: [
                       Ico('refresh', size: 16, color: p.tx),
                       const SizedBox(width: 8),
-                      Text(s.t('retry'), style: Fonts.head(color: p.tx)),
+                      Text(s.l.retry, style: Fonts.head(color: p.tx)),
                     ],
                   ),
                 ),
@@ -454,7 +454,7 @@ class AllotScreen extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('${s.t('pendB')} ${fd(ipo.allotDate, s.li)}.', style: Fonts.body(size: 13, color: p.mut)),
+                child: Text('${s.l.pendB} ${fd(ipo.allotDate, s.li)}.', style: Fonts.body(size: 13, color: p.mut)),
               ),
             ],
           ),
@@ -474,7 +474,7 @@ class AllotScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(ipo.name, style: Fonts.head(size: 15, color: p.tx)),
-                          caption('${s.t('registrar')}: ${ipo.registrar}', p),
+                          caption('${s.l.registrar}: ${ipo.registrar}', p),
                         ],
                       ),
                     ),
@@ -502,7 +502,7 @@ class AllotScreen extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       child: Gap(16, [
-        PageTitle(s.t('allotTitle')),
+        PageTitle(s.l.allotTitle),
         privacy,
         saved,
         checkBtn,
@@ -515,7 +515,7 @@ class AllotScreen extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Expanded(
-                    child: Text(s.t('results'), style: Fonts.head(size: 16, color: p.tx)),
+                    child: Text(s.l.results, style: Fonts.head(size: 16, color: p.tx)),
                   ),
                   if (!busy)
                     Text(
@@ -525,7 +525,7 @@ class AllotScreen extends StatelessWidget {
                 ],
               ),
               ...cards,
-              caption(s.t('demoRes'), p, align: TextAlign.center),
+              caption(s.l.demoRes, p, align: TextAlign.center),
             ]),
           ),
       ]),

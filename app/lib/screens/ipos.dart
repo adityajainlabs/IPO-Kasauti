@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../format.dart';
+import '../l10n/labels.dart';
 import '../logic.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -65,8 +66,8 @@ class IposScreen extends StatelessWidget {
             cols: 3,
             gap: 8,
             children: [
-              stat(s.t('priceBand'), v.band),
-              stat(s.t('issueSize'), v.sizeL),
+              stat(s.l.priceBand, v.band),
+              stat(s.l.issueSize, v.sizeL),
               stat(v.k3L, v.k3V, c: v.k3C, head: false),
             ],
           ),
@@ -90,11 +91,11 @@ class IposScreen extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       child: Gap(16, [
-        PageTitle(s.t('ipos')),
-        SearchField(controller: s.q, hint: s.t('searchPh'), weight: FontWeight.w500),
+        PageTitle(s.l.ipos),
+        SearchField(controller: s.q, hint: s.l.searchPh, weight: FontWeight.w500),
         SegTabs(
           items: [
-            for (final k in ['upcoming', 'open', 'closed', 'listed']) (k, s.t('st_$k')),
+            for (final k in ['upcoming', 'open', 'closed', 'listed']) (k, s.l.status(k)),
           ],
           cur: s.ltab,
           onPick: (k) => s.set(() => s.ltab = k),
@@ -118,7 +119,7 @@ class IposScreen extends StatelessWidget {
                   children: [
                     Ico('sort', size: 16, color: p.tx),
                     const SizedBox(width: 6),
-                    Text(s.t('s_${s.sort}'), style: Fonts.head(size: 13, color: p.tx)),
+                    Text(s.l.sortBy(s.sort), style: Fonts.head(size: 13, color: p.tx)),
                   ],
                 ),
               ),
@@ -151,10 +152,10 @@ class IposScreen extends StatelessWidget {
             if (lst.isEmpty) {
               return EmptyState(
                 icon: 'search',
-                title: s.t('emptyT'),
-                body: s.t('emptyB'),
+                title: s.l.emptyT,
+                body: s.l.emptyB,
                 action: CtaBtn(
-                  label: s.t('clear'),
+                  label: s.l.clear,
                   height: 44,
                   onTap: () => s.set(() {
                     s.q.clear();

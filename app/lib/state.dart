@@ -2,23 +2,38 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import 'config.dart';
 import 'data/models.dart';
 import 'data/sample_data.dart';
-import 'data/strings.dart';
+import 'l10n/app_localizations.dart';
 import 'logic.dart';
 import 'theme.dart';
 
 /// All UI state of the prototype, in one place like the original component.
 class AppState extends ChangeNotifier {
-  AppState({String theme = 'dark', String startScreen = 'home', this.ready = true})
+  AppState({this.cfg = AppConfig.sample, String theme = 'dark', String startScreen = 'home', this.ready = true})
     : themeN = ValueNotifier(theme),
       screen = startScreen == 'analysis' ? 'detail' : startScreen,
       dtab = startScreen == 'analysis' ? 'analysis' : 'overview';
 
+  /// dart-define wala config; tests aur MOCK me [AppConfig.sample].
+  final AppConfig cfg;
+
   // Navigation
   String screen;
   String back = 'home', nBack = 'home', ipoId = 'aarohan', dtab;
-  String lang = 'en';
+
+  /// UI ki bhasha. V1 sirf English; Hindi strings app_hi.arb me hain.
+  String get lang => _lang;
+  set lang(String v) {
+    _lang = v;
+    l = lookupAppLocalizations(Locale(v));
+  }
+
+  String _lang = 'en';
+
+  /// Saare UI strings (lib/l10n/app_en.arb).
+  AppLocalizations l = lookupAppLocalizations(const Locale('en'));
 
   /// Theme on its own notifier so only MaterialApp's theme listens to it, not to every state change.
   final ValueNotifier<String> themeN;
@@ -69,7 +84,6 @@ class AppState extends ChangeNotifier {
 
   // Helpers
   int get li => lang == 'hi' ? 1 : 0;
-  String t(String k) => kStrings[k]![li];
   String L(List<String> p) => p[li];
   Pal get pal => theme == 'dark' ? Pal.darkPal : Pal.lightPal;
   Ipo get ipo => kIpos.firstWhere((i) => i.id == ipoId, orElse: () => kIpos.first);
@@ -152,9 +166,9 @@ class AppState extends ChangeNotifier {
 
   void savePan() {
     final name = nName.text.trim(), pan = nPan.text;
-    if (name.isEmpty) return set(() => nErr = t('errName'));
-    if (!RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(pan)) return set(() => nErr = t('errPan'));
-    if (pans.any((p) => p.pan == pan)) return set(() => nErr = t('errDup'));
+    if (name.isEmpty) return set(() => nErr = l.errName);
+    if (!RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(pan)) return set(() => nErr = l.errPan);
+    if (pans.any((p) => p.pan == pan)) return set(() => nErr = l.errDup);
     set(() {
       pans.add(SavedPan('p${DateTime.now().millisecondsSinceEpoch}', name, pan));
       addOpen = false;

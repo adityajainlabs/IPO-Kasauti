@@ -207,14 +207,14 @@ void main() {
     s.nName.text = 'Mother';
     s.nPan.text = 'ABC123';
     s.savePan();
-    expect(s.nErr, s.t('errPan'));
+    expect(s.nErr, s.l.errPan);
     s.nPan.text = 'ABCPM1234K'; // already saved for Rohan
     s.savePan();
-    expect(s.nErr, s.t('errDup'));
+    expect(s.nErr, s.l.errDup);
     s.nName.text = '  ';
     s.nPan.text = 'QWERT5678Z';
     s.savePan();
-    expect(s.nErr, s.t('errName'));
+    expect(s.nErr, s.l.errName);
     s.nName.text = 'Mother';
     s.savePan();
     expect(s.nErr, '');

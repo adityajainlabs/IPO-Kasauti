@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../format.dart';
+import '../l10n/labels.dart';
 import '../logic.dart';
 import '../motion.dart';
 import '../state.dart';
@@ -55,7 +56,7 @@ class HomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${s.t('namasteName')}${s.userName.split(' ').first}',
+                '${s.l.namasteName}${s.userName.split(' ').first}',
                 style: Fonts.head(size: 22, weight: FontWeight.w700, spacing: -0.22, height: 1.25, color: p.tx),
               ),
               Text('${greeting(s)} · ${fd(today, s.li)}', style: Fonts.body(size: 13, color: p.mut)),
@@ -64,7 +65,7 @@ class HomeScreen extends StatelessWidget {
         ),
         squareBtn(
           'bell',
-          s.t('notifs'),
+          s.l.notifs,
           s.openNotifs,
           badge: unread > 0
               ? Positioned(
@@ -87,7 +88,7 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(width: 8),
         Btn(
           onTap: () => s.go('profile'),
-          label: s.t('profile'),
+          label: s.l.profile,
           child: Ini(initials(s.userName), size: 44, radius: 14, fontSize: 14, bg: Pal.lav, fg: Pal.brand),
         ),
       ],
@@ -100,12 +101,12 @@ class HomeScreen extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: SearchField(controller: s.hq, hint: s.t('searchIpos')),
+                child: SearchField(controller: s.hq, hint: s.l.searchIpos),
               ),
               const SizedBox(width: 8),
               squareBtn(
                 'filter',
-                s.t('filter'),
+                s.l.filter,
                 () => s.set(() => s.hf = !s.hf),
                 size: 48,
                 active: hfOn,
@@ -144,14 +145,14 @@ class HomeScreen extends StatelessWidget {
                         decoration: BoxDecoration(
                           border: Border(bottom: BorderSide(color: p.line)),
                         ),
-                        child: Text(s.t('results'), style: Fonts.head(color: p.tx)),
+                        child: Text(s.l.results, style: Fonts.head(color: p.tx)),
                       ),
                       ...hres.map(IpoRow.new),
                       if (hres.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
                           child: Text(
-                            s.t('emptyT'),
+                            s.l.emptyT,
                             textAlign: TextAlign.center,
                             style: Fonts.body(size: 13, color: p.mut),
                           ),
@@ -174,8 +175,11 @@ class HomeScreen extends StatelessWidget {
       decoration: BoxDecoration(color: Pal.nav, borderRadius: BorderRadius.circular(10)),
       child: Column(
         children: [
-          Text(pad2(v), style: Fonts.body(size: 18, weight: FontWeight.w700, height: 1.2, color: Pal.onhero)),
-          Text(s.t(unit), style: Fonts.body(size: 11, height: 1.2, color: Pal.heromut)),
+          Text(
+            pad2(v),
+            style: Fonts.body(size: 18, weight: FontWeight.w700, height: 1.2, color: Pal.onhero),
+          ),
+          Text(s.l.timeUnit(unit), style: Fonts.body(size: 11, height: 1.2, color: Pal.heromut)),
         ],
       ),
     );
@@ -192,11 +196,11 @@ class HomeScreen extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                s.t(upcomingHero ? 'opensIn' : 'closesIn'),
+                upcomingHero ? s.l.opensIn : s.l.closesIn,
                 style: Fonts.body(size: 12, weight: FontWeight.w500, color: Pal.heromut),
               ),
             ),
-            Bdg(upcomingHero ? f.stL : s.t('live'), bg: Pal.heroline, fg: Pal.lav),
+            Bdg(upcomingHero ? f.stL : s.l.live, bg: Pal.heroline, fg: Pal.lav),
           ],
         ),
         Column(
@@ -213,7 +217,7 @@ class HomeScreen extends StatelessWidget {
           children: [
             Countdown(
               target: upcomingHero ? biddingOpens(fx.openDate) : biddingCloses(fx.closeDate),
-              ended: s.t('biddingEnded'),
+              ended: s.l.biddingEnded,
               style: Fonts.body(size: 16, weight: FontWeight.w700, color: Pal.onhero),
               builder: (d) => Row(
                 mainAxisSize: MainAxisSize.min,
@@ -230,7 +234,7 @@ class HomeScreen extends StatelessWidget {
             const Spacer(),
             Btn(
               onTap: () => s.openIpo(fx.id, 'analysis'),
-              label: s.t('viewAnalysis'),
+              label: s.l.viewAnalysis,
               child: Container(
                 width: 48,
                 height: 48,
@@ -270,11 +274,16 @@ class HomeScreen extends StatelessWidget {
         Btn(
           onTap: () => s.openIpo(fx.id, 'analysis'),
           child: tile(
-            s.t('kScore'),
+            s.l.kScore,
             Text.rich(
               TextSpan(
                 text: '$passed',
-                children: [TextSpan(text: '/${kChecks.length}', style: Fonts.body(size: 14, color: p.mut))],
+                children: [
+                  TextSpan(
+                    text: '/${kChecks.length}',
+                    style: Fonts.body(size: 14, color: p.mut),
+                  ),
+                ],
               ),
               style: bigNum,
             ),
@@ -284,9 +293,15 @@ class HomeScreen extends StatelessWidget {
         Btn(
           onTap: () => s.openIpo(fx.id, 'demand'),
           child: tile(
-            s.t('subscription'),
-            fx.sub == null ? Text(f.subL, style: bigNum) : CountUp(tot(fx.sub!), format: mult, style: bigNum.copyWith(color: p.pos)),
-            Text('${s.t('minInv')} ${inr(fx.hi * fx.lot)}', maxLines: 2, style: footStyle()),
+            s.l.subscription,
+            fx.sub == null
+                ? Text(f.subL, style: bigNum)
+                : CountUp(
+                    tot(fx.sub!),
+                    format: mult,
+                    style: bigNum.copyWith(color: p.pos),
+                  ),
+            Text('${s.l.minInv} ${inr(fx.hi * fx.lot)}', maxLines: 2, style: footStyle()),
           ),
         ),
       ],
@@ -332,7 +347,7 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    caption(s.t('priceBand'), p),
+                    caption(s.l.priceBand, p),
                     Text(
                       o.band,
                       style: Fonts.body(size: 16, weight: FontWeight.w700, color: p.tx),
@@ -344,7 +359,7 @@ class HomeScreen extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  caption(s.t('subscription'), p),
+                  caption(s.l.subscription, p),
                   Text(
                     o.subL,
                     style: Fonts.body(size: 16, weight: FontWeight.w700, color: p.tx),
@@ -369,7 +384,7 @@ class HomeScreen extends StatelessWidget {
     );
 
     final openSection = Gap(12, [
-      SectionHead(s.t('openIpos'), onAll: () => s.toList('open')),
+      SectionHead(s.l.openIpos, onAll: () => s.toList('open')),
       Bleed(
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -387,7 +402,7 @@ class HomeScreen extends StatelessWidget {
     Widget emptySeg() => Padding(
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
       child: Text(
-        s.t('noneSeg'),
+        s.l.noneSeg,
         textAlign: TextAlign.center,
         style: Fonts.body(size: 13, color: p.mut),
       ),
@@ -429,15 +444,15 @@ class HomeScreen extends StatelessWidget {
     );
 
     final snapshot = Gap(12, [
-      Text(s.t('snapshot'), style: Fonts.head(size: 16, color: p.tx)),
+      Text(s.l.snapshot, style: Fonts.head(size: 16, color: p.tx)),
       Grid(
         cols: 2,
         equalHeight: true,
         children: [
-          snapCard(by('open', filter: false).length, whole, s.t('openNow'), p.tx),
-          snapCard(by('upcoming', filter: false).length, whole, s.t('upcoming'), p.tx),
-          snapCard(listed.length, whole, s.t('listed30'), p.tx),
-          snapCard(avg, gainL, s.t('avgGain'), gainColor(avg, p)),
+          snapCard(by('open', filter: false).length, whole, s.l.openNow, p.tx),
+          snapCard(by('upcoming', filter: false).length, whole, s.l.upcoming, p.tx),
+          snapCard(listed.length, whole, s.l.listed30, p.tx),
+          snapCard(avg, gainL, s.l.avgGain, gainColor(avg, p)),
         ],
       ),
     ]);
@@ -467,7 +482,7 @@ class HomeScreen extends StatelessWidget {
     );
 
     final week = weekCounts();
-    final weekL = week.isEmpty ? s.t('wkNone') : week.entries.map((e) => '${e.value} ${s.t('wk_${e.key}')}').join(' · ');
+    final weekL = week.isEmpty ? s.l.wkNone : week.entries.map((e) => '${e.value} ${s.l.weekKind(e.key)}').join(' · ');
     final day0 = DateTime.parse(today);
     final days = [for (var d = 0; d < 7; d++) day0.add(Duration(days: d))];
     final perDay = [for (final d in days) kEvents.where((e) => e.date == fdIso(d)).length];
@@ -477,7 +492,7 @@ class HomeScreen extends StatelessWidget {
         s.calView = 'list';
         s.go('calendar');
       }),
-      label: s.t('thisWeek'),
+      label: s.l.thisWeek,
       child: Box(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -486,7 +501,10 @@ class HomeScreen extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(s.t('thisWeek'), style: Fonts.head(weight: FontWeight.w700, color: p.tx)),
+                  child: Text(
+                    s.l.thisWeek,
+                    style: Fonts.head(weight: FontWeight.w700, color: p.tx),
+                  ),
                 ),
                 Ico('right', size: 16, color: p.mut),
               ],
@@ -504,10 +522,7 @@ class HomeScreen extends StatelessWidget {
                         children: [
                           Container(
                             height: 6 + 38 * perDay[i] / most,
-                            decoration: BoxDecoration(
-                              color: i == 0 ? Pal.lav : p.bar,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
+                            decoration: BoxDecoration(color: i == 0 ? Pal.lav : p.bar, borderRadius: BorderRadius.circular(4)),
                           ),
                           const SizedBox(height: 4),
                           Text(kWd[s.li][d.weekday - 1], style: Fonts.body(size: 11, height: 1.2, color: i == 0 ? p.acc : p.mut)),
@@ -535,20 +550,17 @@ class HomeScreen extends StatelessWidget {
         slide(thisWeek),
         slide(openSection),
         if (openList.isEmpty) DashedBox(padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16), child: emptySeg()),
-        slide(section(s.t('upIpos'), 'upcoming')),
-        slide(section(s.t('recent'), 'listed')),
+        slide(section(s.l.upIpos, 'upcoming')),
+        slide(section(s.l.recent, 'listed')),
         slide(snapshot),
         Grid(
           cols: 2,
           equalHeight: true,
-          children: [
-            quick('calendar', s.t('calTitle'), s.t('calSub'), 'calendar'),
-            quick('allot', s.t('allotTitle'), s.t('allotSub'), 'allot'),
-          ],
+          children: [quick('calendar', s.l.calTitle, s.l.calSub, 'calendar'), quick('allot', s.l.allotTitle, s.l.allotSub, 'allot')],
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: caption(s.t('disclaimer'), p, align: TextAlign.center),
+          child: caption(s.l.disclaimer, p, align: TextAlign.center),
         ),
       ]),
     );
@@ -599,13 +611,11 @@ String whole(double v) => '${v.round()}';
 /// Good morning / afternoon / evening on the app's clock.
 String greeting(AppState s) {
   final h = demoNow().hour;
-  return s.t(
-    h < 12
-        ? 'gMorning'
-        : h < 17
-        ? 'gAfternoon'
-        : 'gEvening',
-  );
+  return h < 12
+      ? s.l.gMorning
+      : h < 17
+      ? s.l.gAfternoon
+      : s.l.gEvening;
 }
 
 /// IPO events from today through the next 6 days, counted by kind (o, c, a, l), skipping kinds with none.

@@ -13,7 +13,7 @@ class CalendarScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal, li = s.li;
-    final labels = {'o': s.t('eOpen'), 'c': s.t('eClose'), 'a': s.t('eAllot'), 'l': s.t('eList')};
+    final labels = {'o': s.l.eOpen, 'c': s.l.eClose, 'a': s.l.eAllot, 'l': s.l.eList};
 
     Widget dot(String k, double size, {bool sel = false}) {
       final fill = switch (k) {
@@ -166,7 +166,7 @@ class CalendarScreen extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: Fonts.head(weight: FontWeight.w700, color: p.tx),
                   ),
-                  caption('${labels[e.k]} · ${e.ipo.isMainboard ? s.t('mainboard') : 'SME'}', p),
+                  caption('${labels[e.k]} · ${e.ipo.isMainboard ? s.l.mainboard : 'SME'}', p),
                 ],
               ),
             ),
@@ -193,14 +193,14 @@ class CalendarScreen extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       child: Gap(16, [
-        PageTitle(s.t('calTitle')),
-        SegTabs(items: [('month', s.t('month')), ('list', s.t('list'))], cur: s.calView, onPick: (k) => s.set(() => s.calView = k)),
+        PageTitle(s.l.calTitle),
+        SegTabs(items: [('month', s.l.month), ('list', s.l.list)], cur: s.calView, onPick: (k) => s.set(() => s.calView = k)),
         if (isMonth)
           FadeIn(
             child: Gap(16, [month, Text('${sp[2]} ${kMonFull[li][sp[1] - 1]} ${sp[0]}', style: Fonts.head(size: 15, color: p.tx))]),
           )
         else
-          Text(s.t('upcomingEv'), style: Fonts.head(size: 15, color: p.tx)),
+          Text(s.l.upcomingEv, style: Fonts.head(size: 15, color: p.tx)),
         for (final (date, ev) in groups)
           Box(
             child: Column(
@@ -223,7 +223,7 @@ class CalendarScreen extends StatelessWidget {
           DashedBox(
             padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
             child: Text(
-              s.t('noEvents'),
+              s.l.noEvents,
               textAlign: TextAlign.center,
               style: Fonts.body(size: 13, color: p.mut),
             ),

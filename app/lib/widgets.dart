@@ -373,7 +373,7 @@ class Chip2 extends StatelessWidget {
 
 /// All / Mainboard / SME chips.
 List<Widget> segChips(AppState s) => [
-  for (final (k, l) in [('all', s.t('all')), ('main', s.t('mainboard')), ('sme', 'SME')])
+  for (final (k, l) in [('all', s.l.all), ('main', s.l.mainboard), ('sme', 'SME')])
     Chip2(label: l, on: s.seg == k, onTap: () => s.set(() => s.seg = k)),
 ];
 
@@ -443,7 +443,7 @@ class SectionHead extends StatelessWidget {
         Expanded(
           child: Text(title, style: Fonts.head(size: 16, color: p.tx)),
         ),
-        if (onAll != null) LinkBtn(s.t('seeAll'), onAll!),
+        if (onAll != null) LinkBtn(s.l.seeAll, onAll!),
       ],
     );
   }
@@ -495,7 +495,7 @@ class BackHeader extends StatelessWidget {
         children: [
           Btn(
             onTap: onBack,
-            label: s.t('back'),
+            label: s.l.back,
             child: SizedBox(
               width: 44,
               height: 44,

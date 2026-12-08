@@ -46,3 +46,13 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Generated from lib/l10n/*.arb by `flutter pub get` / `flutter gen-l10n`
+/lib/l10n/app_localizations*.dart
+
+# Local run config with real keys (see env/example.json)
+/env/*.json
+!/env/example.json
+
+# iOS Google Sign-In config with real client ids (see ios/Flutter/Google.example.xcconfig)
+/ios/Flutter/Google.xcconfig

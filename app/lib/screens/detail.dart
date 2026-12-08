@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../format.dart';
+import '../l10n/labels.dart';
 import '../logic.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -20,7 +21,7 @@ class DetailScreen extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       child: Gap(16, [
-        BackHeader(title: s.t('details'), onBack: () => s.go(s.back)),
+        BackHeader(title: s.l.details, onBack: () => s.go(s.back)),
         Row(
           children: [
             Ini(v.ini, size: 56, radius: 16, fontSize: 18),
@@ -42,7 +43,7 @@ class DetailScreen extends StatelessWidget {
         ),
         SegTabs(
           items: [
-            for (final k in ['overview', 'analysis', 'demand']) (k, s.t(k)),
+            for (final k in ['overview', 'analysis', 'demand']) (k, s.l.detailTab(k)),
           ],
           cur: s.dtab,
           onPick: (k) => s.set(() => s.dtab = k),
@@ -120,10 +121,10 @@ class _Overview extends StatelessWidget {
         cols: 2,
         equalHeight: true,
         children: [
-          stat(s.t('priceBand'), v.band, s.t('perShare')),
-          stat(s.t('lotSize'), '${localeIn(x.lot)} ${s.t('shares')}', s.t('perLotS')),
-          stat(s.t('minInvest'), v.minL, s.t('perLot')),
-          stat(s.t('issueSize'), v.sizeL, s.t('totalIssue')),
+          stat(s.l.priceBand, v.band, s.l.perShare),
+          stat(s.l.lotSize, '${localeIn(x.lot)} ${s.l.shares}', s.l.perLotS),
+          stat(s.l.minInvest, v.minL, s.l.perLot),
+          stat(s.l.issueSize, v.sizeL, s.l.totalIssue),
         ],
       ),
       Box(
@@ -131,24 +132,24 @@ class _Overview extends StatelessWidget {
         child: Gap(4, [
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(s.t('timeline'), style: Fonts.head(size: 15, color: p.tx)),
+            child: Text(s.l.timeline, style: Fonts.head(size: 15, color: p.tx)),
           ),
-          step(s.t('tOpen'), x.openDate),
-          step(s.t('tClose'), x.closeDate),
-          step(s.t('tAllot'), x.allotDate),
-          step(s.t('tList'), x.listDate),
+          step(s.l.tOpen, x.openDate),
+          step(s.l.tClose, x.closeDate),
+          step(s.l.tAllot, x.allotDate),
+          step(s.l.tList, x.listDate),
         ]),
       ),
       Box(
         padding: const EdgeInsets.all(16),
         child: Gap(12, [
-          Text(s.t('fvo'), style: Fonts.head(size: 15, color: p.tx)),
+          Text(s.l.fvo, style: Fonts.head(size: 15, color: p.tx)),
           Bar(fp / 100, height: 12, track: p.bar),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _Legend(color: p.acc, label: s.t('fresh'), value: '${cr(x.fresh)} · ${pctS(fp)}'),
-              _Legend(color: p.bar, label: s.t('ofs'), value: '${cr(x.size - x.fresh)} · ${pctS(100 - fp)}', end: true),
+              _Legend(color: p.acc, label: s.l.fresh, value: '${cr(x.fresh)} · ${pctS(fp)}'),
+              _Legend(color: p.bar, label: s.l.ofs, value: '${cr(x.size - x.fresh)} · ${pctS(100 - fp)}', end: true),
             ],
           ),
         ]),
@@ -158,9 +159,9 @@ class _Overview extends StatelessWidget {
         child: Column(
           children: [
             for (final (l, val) in [
-              (s.t('registrar'), x.registrar),
-              (s.t('leadMgr'), 'Meridian Capital Advisors'),
-              (s.t('listingAt'), x.isMainboard ? 'NSE, BSE' : 'NSE Emerge'),
+              (s.l.registrar, x.registrar),
+              (s.l.leadMgr, 'Meridian Capital Advisors'),
+              (s.l.listingAt, x.isMainboard ? 'NSE, BSE' : 'NSE Emerge'),
             ])
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -184,7 +185,7 @@ class _Overview extends StatelessWidget {
           ],
         ),
       ),
-      caption(s.t('srcRhp'), p, align: TextAlign.center),
+      caption(s.l.srcRhp, p, align: TextAlign.center),
     ]);
   }
 }
@@ -309,7 +310,7 @@ class _Analysis extends StatelessWidget {
                   style: Fonts.body(size: 12, weight: FontWeight.w500, color: p.tx),
                 ),
                 const SizedBox(height: 6),
-                caption(s.t('notAdvice'), p),
+                caption(s.l.notAdvice, p),
               ],
             ),
           ),
@@ -324,7 +325,7 @@ class _Analysis extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            overline(s.t('whatDoes'), p),
+            overline(s.l.whatDoes, p),
             const SizedBox(height: 6),
             Text(s.L(x.about), style: Fonts.body(size: 15, height: 1.55, color: p.tx)),
           ],
@@ -332,8 +333,8 @@ class _Analysis extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            overline(s.t('useFunds'), p),
-            Padding(padding: const EdgeInsets.only(top: 2, bottom: 10), child: caption(s.t('useNote'), p)),
+            overline(s.l.useFunds, p),
+            Padding(padding: const EdgeInsets.only(top: 2, bottom: 10), child: caption(s.l.useNote, p)),
             Gap(12, [
               for (final (i, u) in kUses.indexed)
                 Column(
@@ -364,7 +365,7 @@ class _Analysis extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            overline(s.t('risks'), p),
+            overline(s.l.risks, p),
             const SizedBox(height: 10),
             Gap(10, [
               for (final (i, r) in risksFor(x, s).indexed)
@@ -423,7 +424,7 @@ class _Analysis extends StatelessWidget {
         Row(
           children: [
             Semantics(
-              label: '${s.t('fresh')} ${pctS(fp)}, ${s.t('ofs')} ${pctS(100 - fp)}',
+              label: '${s.l.fresh} ${pctS(fp)}, ${s.l.ofs} ${pctS(100 - fp)}',
               child: Ring(
                 frac: fp / 100,
                 size: 112,
@@ -432,7 +433,7 @@ class _Analysis extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    caption(s.t('issueSize'), p),
+                    caption(s.l.issueSize, p),
                     Text(
                       cr(x.size),
                       style: Fonts.body(size: 13, weight: FontWeight.w700, color: p.tx, height: 1.2),
@@ -444,8 +445,8 @@ class _Analysis extends StatelessWidget {
             const SizedBox(width: 20),
             Expanded(
               child: Gap(12, [
-                legendCol(p.acc, s.t('toCo'), cr(x.fresh), '${s.t('fresh')} · ${pctS(fp)}'),
-                legendCol(p.bar, s.t('toSh'), cr(x.size - x.fresh), '${s.t('ofs')} · ${pctS(100 - fp)}'),
+                legendCol(p.acc, s.l.toCo, cr(x.fresh), '${s.l.fresh} · ${pctS(fp)}'),
+                legendCol(p.bar, s.l.toSh, cr(x.size - x.fresh), '${s.l.ofs} · ${pctS(100 - fp)}'),
               ]),
             ),
           ],
@@ -454,8 +455,8 @@ class _Analysis extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
           decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(12)),
           child: Gap(8, [
-            Text(s.t('fvoExp1'), style: Fonts.body(size: 13, color: p.tx)),
-            Text(s.t('fvoExp2'), style: Fonts.body(size: 13, color: p.tx)),
+            Text(s.l.fvoExp1, style: Fonts.body(size: 13, color: p.tx)),
+            Text(s.l.fvoExp2, style: Fonts.body(size: 13, color: p.tx)),
           ]),
         ),
       ]),
@@ -477,7 +478,7 @@ class _Analysis extends StatelessWidget {
                 Expanded(
                   child: Text(title, style: Fonts.head(color: p.tx)),
                 ),
-                caption(s.t('crore'), p),
+                caption(s.l.crore, p),
               ],
             ),
             const SizedBox(height: 2),
@@ -545,26 +546,26 @@ class _Analysis extends StatelessWidget {
     final fin = Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       child: Gap(12, [
-        chart(s.t('revenue'), x.revenue),
-        chart(s.t('pat'), x.pat),
+        chart(s.l.revenue, x.revenue),
+        chart(s.l.pat, x.pat),
         Grid(
           cols: 3,
           equalHeight: true,
           gap: 8,
           children: [
-            finCard(s.t('debt'), cr(x.debt)),
-            finCard(s.t('de'), x.de == null ? '—' : '${jsNum(x.de!)}x'),
-            finCard(s.t('margin'), pctS(x.pat[2] / x.revenue[2] * 100)),
+            finCard(s.l.debt, cr(x.debt)),
+            finCard(s.l.de, x.de == null ? '—' : '${jsNum(x.de!)}x'),
+            finCard(s.l.margin, pctS(x.pat[2] / x.revenue[2] * 100)),
           ],
         ),
-        caption(s.t('finNote'), p),
+        caption(s.l.finNote, p),
       ]),
     );
 
     final meta = {
-      'pass': (s.t('passed'), 'check', p.posbg, p.pos),
-      'fail': (s.t('failed'), 'x', p.negbg, p.neg),
-      'na': (s.t('na'), 'minus', p.surf2, p.mut),
+      'pass': (s.l.passed, 'check', p.posbg, p.pos),
+      'fail': (s.l.failed, 'x', p.negbg, p.neg),
+      'na': (s.l.na, 'minus', p.surf2, p.mut),
     };
     final chk = Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -629,7 +630,7 @@ class _Analysis extends StatelessWidget {
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: p.line)),
             ),
-            child: caption(s.t('notAdvice'), p),
+            child: caption(s.l.notAdvice, p),
           ),
         ],
       ),
@@ -637,11 +638,11 @@ class _Analysis extends StatelessWidget {
 
     return Gap(12, [
       score,
-      _Acc(k: 'rhp', title: s.t('rhp'), sub: s.t('rhpSub'), child: rhp),
-      _Acc(k: 'ofs', title: s.t('fvo'), sub: s.t('fvoSub'), child: ofs),
-      _Acc(k: 'fin', title: s.t('fin'), sub: s.t('finSub'), child: fin),
-      _Acc(k: 'chk', title: s.t('chk'), sub: scoreLabel(passed, s), child: chk),
-      caption(s.t('srcRhp'), p, align: TextAlign.center),
+      _Acc(k: 'rhp', title: s.l.rhp, sub: s.l.rhpSub, child: rhp),
+      _Acc(k: 'ofs', title: s.l.fvo, sub: s.l.fvoSub, child: ofs),
+      _Acc(k: 'fin', title: s.l.fin, sub: s.l.finSub, child: fin),
+      _Acc(k: 'chk', title: s.l.chk, sub: scoreLabel(passed, s), child: chk),
+      caption(s.l.srcRhp, p, align: TextAlign.center),
     ]);
   }
 }
@@ -653,7 +654,7 @@ class _Demand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal, sub = x.sub;
-    if (sub == null) return EmptyState(icon: 'clock', title: s.t('noSubT'), body: s.t('noSubB'));
+    if (sub == null) return EmptyState(icon: 'clock', title: s.l.noSubT, body: s.l.noSubB);
     final mx3 = sub.reduce(math.max);
     final fr = x.days == 3
         ? [0.12, 0.4, 1.0]
@@ -701,7 +702,7 @@ class _Demand extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              s.t('totalSub'),
+              s.l.totalSub,
               style: Fonts.body(size: 12, weight: FontWeight.w500, color: Pal.heromut),
             ),
             Row(
@@ -714,7 +715,7 @@ class _Demand extends StatelessWidget {
                   style: Fonts.body(size: 40, weight: FontWeight.w700, spacing: -0.8, height: 1.15, color: Pal.onhero),
                 ),
                 const SizedBox(width: 8),
-                Text(s.t('times'), style: Fonts.body(color: Pal.heromut)),
+                Text(s.l.times, style: Fonts.body(color: Pal.heromut)),
               ],
             ),
             const SizedBox(height: 8),
@@ -723,7 +724,7 @@ class _Demand extends StatelessWidget {
                 const Ico('clock', size: 16, color: Pal.lav),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(s.t('updated'), style: Fonts.body(size: 12, color: Pal.heromut)),
+                  child: Text(s.l.updated, style: Fonts.body(size: 12, color: Pal.heromut)),
                 ),
               ],
             ),
@@ -733,8 +734,8 @@ class _Demand extends StatelessWidget {
       Box(
         padding: const EdgeInsets.all(16),
         child: Gap(16, [
-          Text(s.t('byCat'), style: Fonts.head(size: 15, color: p.tx)),
-          for (final (i, (k, desc)) in [('QIB', s.t('qib')), ('NII', s.t('nii')), ('Retail', s.t('retail'))].indexed)
+          Text(s.l.byCat, style: Fonts.head(size: 15, color: p.tx)),
+          for (final (i, (k, desc)) in [('QIB', s.l.qib), ('NII', s.l.nii), ('Retail', s.l.retail)].indexed)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -778,16 +779,12 @@ class _Demand extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(s.t('dayWise'), style: Fonts.head(size: 15, color: p.tx)),
+              child: Text(s.l.dayWise, style: Fonts.head(size: 15, color: p.tx)),
             ),
-            row(
-              [s.t('day'), 'QIB', 'NII', 'Retail', s.t('total')],
-              Fonts.body(size: 12, weight: FontWeight.w700, color: p.mut),
-              header: true,
-            ),
+            row([s.l.day, 'QIB', 'NII', 'Retail', s.l.total], Fonts.body(size: 12, weight: FontWeight.w700, color: p.mut), header: true),
             for (final (i, m) in fr.indexed)
               row([
-                '${s.t('day')} ${i + 1}',
+                '${s.l.day} ${i + 1}',
                 ...sub.map((n) => mult(n * m)),
                 mult(tot(sub.map((n) => n * m).toList())),
               ], Fonts.body(size: 13, weight: FontWeight.w500, color: p.tx)),
@@ -810,10 +807,10 @@ class _Demand extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    s.t('srcEx'),
+                    s.l.srcEx,
                     style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.tx),
                   ),
-                  caption(x.status == 'open' ? s.t('notLive') : s.t('finalFig'), p),
+                  caption(x.status == 'open' ? s.l.notLive : s.l.finalFig, p),
                 ],
               ),
             ),

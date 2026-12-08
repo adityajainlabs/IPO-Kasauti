@@ -1,18 +1,28 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'config.dart';
+import 'l10n/app_localizations.dart';
 import 'shell.dart';
 import 'state.dart';
+import 'theme.dart';
 
 /// Optional start state, e.g. `?theme=light&screen=analysis` on the web build,
 /// to open the same views as the prototype's artboards.
 void main() {
+  final cfg = AppConfig.fromEnvironment();
+  final problems = [...cfg.missing.map((k) => '$k is not set'), if (!cfg.mock && cfg.missing.isEmpty) ?cfg.apiBaseError];
+  if (problems.isNotEmpty) return runApp(ConfigErrorApp(problems));
+
   final q = Uri.base.queryParameters;
   runApp(
     IpoLagaoApp(
-      state: AppState(theme: q['theme'] ?? 'dark', startScreen: q['screen'] ?? 'home'),
+      state: AppState(cfg: cfg, theme: q['theme'] ?? 'dark', startScreen: q['screen'] ?? 'home'),
     ),
   );
 }
+
+/// material_ui ke apne Material/Cupertino/Widgets delegates (flutter_localizations wale nahi).
+const _delegates = [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates];
 
 class IpoLagaoApp extends StatelessWidget {
   const IpoLagaoApp({super.key, required this.state});
@@ -29,6 +39,9 @@ class IpoLagaoApp extends StatelessWidget {
         return MaterialApp(
           title: 'IPOLagao',
           debugShowCheckedModeBanner: false,
+          localizationsDelegates: _delegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
           theme: ThemeData(
             brightness: p.dark ? Brightness.dark : Brightness.light,
             scaffoldBackgroundColor: p.dark ? const Color(0xFF0B0A0C) : const Color(0xFFE9E3EB),
@@ -44,6 +57,42 @@ class IpoLagaoApp extends StatelessWidget {
           ),
         );
       },
+    ),
+  );
+}
+
+/// Asli mode me koi dart-define chhoota ho to sirf ye dikhta hai (koi network call nahi).
+class ConfigErrorApp extends StatelessWidget {
+  const ConfigErrorApp(this.problems, {super.key});
+  final List<String> problems;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    home: Scaffold(
+      backgroundColor: Pal.brand,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'App config missing',
+                style: Fonts.head(size: 22, weight: FontWeight.w700, color: Pal.onhero),
+              ),
+              const SizedBox(height: 12),
+              for (final p in problems) Text('• $p', style: Fonts.body(color: Pal.onhero)),
+              const SizedBox(height: 16),
+              Text(
+                'Run with --dart-define-from-file=env/dev.json, or with MOCK=true for sample data. See app/README.md.',
+                style: Fonts.body(size: 13, color: Pal.heromut),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }

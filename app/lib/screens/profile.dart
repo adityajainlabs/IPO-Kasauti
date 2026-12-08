@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/sample_data.dart';
 import '../format.dart';
+import '../l10n/labels.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -17,7 +18,7 @@ class ProfileScreen extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       child: Gap(16, [
-        PageTitle(s.t('profile')),
+        PageTitle(s.l.profile),
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -46,7 +47,7 @@ class ProfileScreen extends StatelessWidget {
                       s.userName,
                       style: Fonts.body(size: 17, weight: FontWeight.w700, color: Pal.onhero),
                     ),
-                    Text(s.t('guestB'), style: Fonts.body(size: 12, color: Pal.heromut)),
+                    Text(s.l.guestB, style: Fonts.body(size: 12, color: Pal.heromut)),
                   ],
                 ),
               ),
@@ -57,11 +58,11 @@ class ProfileScreen extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Gap(16, [
             group(
-              s.t('appearance'),
-              SegTabs(items: [('dark', s.t('dark')), ('light', s.t('light'))], cur: s.theme, onPick: (k) => s.set(() => s.theme = k)),
+              s.l.appearance,
+              SegTabs(items: [('dark', s.l.dark), ('light', s.l.light)], cur: s.theme, onPick: (k) => s.set(() => s.theme = k)),
             ),
             group(
-              s.t('language'),
+              s.l.language,
               SegTabs(items: const [('en', 'English'), ('hi', 'हिन्दी')], cur: s.lang, onPick: (k) => s.set(() => s.lang = k)),
             ),
           ]),
@@ -72,12 +73,12 @@ class ProfileScreen extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                child: Text(s.t('notifPrefs'), style: Fonts.head(size: 15, color: p.tx)),
+                child: Text(s.l.notifPrefs, style: Fonts.head(size: 15, color: p.tx)),
               ),
               for (final k in ['open', 'closing', 'allot', 'listing'])
                 Btn(
                   selected: s.prefs[k],
-                  label: s.t('c_$k'),
+                  label: s.l.notifCat(k),
                   onTap: () => s.set(() => s.prefs[k] = !s.prefs[k]!),
                   child: Container(
                     height: 56,
@@ -89,7 +90,7 @@ class ProfileScreen extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            s.t('c_$k'),
+                            s.l.notifCat(k),
                             style: Fonts.body(weight: FontWeight.w500, color: p.tx),
                           ),
                         ),
@@ -105,7 +106,7 @@ class ProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (k, title, icon, lines) in [('priv', s.t('privacy'), 'lock', kPrivacy), ('about', s.t('about'), 'info', kAbout)])
+              for (final (k, title, icon, lines) in [('priv', s.l.privacy, 'lock', kPrivacy), ('about', s.l.about, 'info', kAbout)])
                 Container(
                   decoration: BoxDecoration(
                     border: Border(bottom: BorderSide(color: p.line)),
@@ -167,9 +168,9 @@ class ProfileScreen extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: caption(s.t('disclaimer'), p, align: TextAlign.center),
+          child: caption(s.l.disclaimer, p, align: TextAlign.center),
         ),
-        caption(s.t('version'), p, align: TextAlign.center),
+        caption(s.l.version, p, align: TextAlign.center),
       ]),
     );
   }

@@ -1,0 +1,7 @@
+# Strings lib/l10n/*.arb me; English template. Hindi baad me (app_hi.arb me jo nahi, wo English me dikhega).
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false
+untranslated-messages-file: build/untranslated_messages.json

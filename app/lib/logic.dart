@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'data/models.dart';
 import 'data/sample_data.dart';
 import 'format.dart';
+import 'l10n/labels.dart';
 import 'state.dart';
 import 'theme.dart';
 
@@ -22,8 +23,8 @@ class IpoView {
   IpoView(this.x, AppState s) {
     final p = s.pal, li = s.li;
     final tt = x.sub != null ? tot(x.sub!) : null;
-    segL = x.isMainboard ? s.t('mainboard') : 'SME';
-    stL = s.t('st_${x.status}');
+    segL = x.isMainboard ? s.l.mainboard : 'SME';
+    stL = s.l.status(x.status);
     final (bg, fg) = statusColors(x.status, p);
     stBg = bg;
     stFg = fg;
@@ -31,21 +32,21 @@ class IpoView {
     dates = '${fd(x.openDate, li)} – ${fd(x.closeDate, li)}';
     sizeL = cr(x.size);
     minL = inr(x.hi * x.lot);
-    closeL = x.closeDate == today ? s.t('closesToday') : '${s.t('closesOn')} ${fd(x.closeDate, li)}';
+    closeL = x.closeDate == today ? s.l.closesToday : '${s.l.closesOn} ${fd(x.closeDate, li)}';
     subL = tt != null ? mult(tt) : '—';
     subFrac = tt != null ? math.max(6, math.min(100, tt / 6 * 100)) / 100 : 0;
     if (x.status == 'upcoming') {
-      k3L = s.t('opens');
+      k3L = s.l.opens;
       k3V = fd(x.openDate, li);
       r1 = band;
-      r2 = '${s.t('opens')} ${fd(x.openDate, li)}';
+      r2 = '${s.l.opens} ${fd(x.openDate, li)}';
     } else if (x.status == 'listed') {
-      k3L = s.t('listGain');
+      k3L = s.l.listGain;
       k3V = r1 = gainL(x.gain!);
       k3C = r1C = gainColor(x.gain!, p);
-      r2 = '${s.t('st_listed')} ${fd(x.listDate, li)}';
+      r2 = '${s.l.stListed} ${fd(x.listDate, li)}';
     } else {
-      k3L = r2 = s.t('subscription');
+      k3L = r2 = s.l.subscription;
       k3V = r1 = subL;
     }
   }
@@ -68,7 +69,7 @@ class CheckResult {
 /// The seven transparent IPO checks.
 List<CheckResult> runChecks(Ipo x, AppState s) {
   final m0 = x.pat[0] / x.revenue[0] * 100, m2 = x.pat[2] / x.revenue[2] * 100, fp = x.fresh / x.size * 100;
-  final naV = s.t('notDisc');
+  final naV = s.l.notDisc;
   final r = x.revenue;
   String pe() {
     if (x.pe == null) return naV;
@@ -84,7 +85,7 @@ List<CheckResult> runChecks(Ipo x, AppState s) {
     ),
     CheckResult(m2 > m0 ? 'pass' : 'fail', '${pctS(m0)} → ${pctS(m2)}'),
     CheckResult(x.de == null ? 'na' : (x.de! < 1 ? 'pass' : 'fail'), x.de == null ? naV : '${jsNum(x.de!)}x'),
-    CheckResult(fp >= 50 ? 'pass' : 'fail', '${pctS(fp)} ${s.t('fresh').toLowerCase()}'),
+    CheckResult(fp >= 50 ? 'pass' : 'fail', '${pctS(fp)} ${s.l.fresh.toLowerCase()}'),
     CheckResult(x.promoter >= 50 ? 'pass' : 'fail', pctS(x.promoter)),
     CheckResult(x.pe == null || x.peerPe == null ? 'na' : (x.pe! <= x.peerPe! ? 'pass' : 'fail'), pe()),
   ];

@@ -50,7 +50,7 @@ class Shell extends StatelessWidget {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          s.t('sample'),
+                          s.l.sample,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Fonts.body(size: 12, weight: FontWeight.w500, spacing: 0.24, color: p.mut),
@@ -186,9 +186,9 @@ class _DetailCta extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal, st = s.ipo.status;
     final (label, icon, VoidCallback onTap) = switch (st) {
-      'open' => (s.t('apply'), 'ext', () => s.set(() => s.sheet = true)),
-      'upcoming' => (s.t('remind'), 'bell', () => s.toast(s.t('remindSet'))),
-      _ => (s.t('checkAllot'), 'right', () => s.go('allot')),
+      'open' => (s.l.apply, 'ext', () => s.set(() => s.sheet = true)),
+      'upcoming' => (s.l.remind, 'bell', () => s.toast(s.l.remindSet)),
+      _ => (s.l.checkAllot, 'right', () => s.go('allot')),
     };
     return Container(
       width: double.infinity,
@@ -214,11 +214,11 @@ class _BottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = App.of(context);
     final tabs = [
-      ('home', s.t('home'), 'home'),
-      ('ipos', s.t('ipos'), 'trend'),
-      ('calendar', s.t('nCal'), 'calendar'),
-      ('allot', s.t('nAllot'), 'allot'),
-      ('profile', s.t('nProfile'), 'profile'),
+      ('home', s.l.home, 'home'),
+      ('ipos', s.l.ipos, 'trend'),
+      ('calendar', s.l.nCal, 'calendar'),
+      ('allot', s.l.nAllot, 'allot'),
+      ('profile', s.l.nProfile, 'profile'),
     ];
     return Container(
       height: 78,
@@ -279,7 +279,7 @@ class _BrokerSheet extends StatelessWidget {
           Positioned.fill(
             child: Semantics(
               button: true,
-              label: s.t('close'),
+              label: s.l.close,
               child: GestureDetector(
                 onTap: () => s.set(() => s.sheet = false),
                 child: const ColoredBox(color: Pal.scrim),
@@ -311,11 +311,11 @@ class _BrokerSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        s.t('sheetT'),
+                        s.l.sheetT,
                         style: Fonts.head(size: 18, weight: FontWeight.w700, color: p.tx),
                       ),
                       const SizedBox(height: 4),
-                      Text(s.t('sheetB'), style: Fonts.body(size: 13, color: p.mut)),
+                      Text(s.l.sheetB, style: Fonts.body(size: 13, color: p.mut)),
                     ],
                   ),
                   Box(
@@ -326,7 +326,7 @@ class _BrokerSheet extends StatelessWidget {
                           Btn(
                             onTap: () {
                               s.set(() => s.sheet = false);
-                              s.toast('${s.t('wouldOpen')} $n');
+                              s.toast('${s.l.wouldOpen} $n');
                             },
                             child: Container(
                               height: 56,
@@ -357,7 +357,7 @@ class _BrokerSheet extends StatelessWidget {
                     children: [
                       Ico('info', size: 16, color: p.mut),
                       const SizedBox(width: 6),
-                      caption(s.t('sheetDemo'), p),
+                      caption(s.l.sheetDemo, p),
                     ],
                   ),
                 ]),
