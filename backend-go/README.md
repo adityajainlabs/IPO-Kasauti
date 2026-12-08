@@ -1,0 +1,146 @@
+# IPO Kasauti backend (Go)
+
+Go port of the FastAPI backend in `../backend` (Phase 1: foundation only). The Flutter app
+talks only to this API, never to PostgreSQL or Supabase directly. The Python version stays in
+place until this one is reviewed; the HTTP behaviour of the two is meant to be identical.
+
+Stack: Go 1.26+, [chi](https://github.com/go-chi/chi) router, [Huma v2](https://huma.rocks)
+for typed handlers, validation and OpenAPI, [pgx v5](https://github.com/jackc/pgx) pool,
+`log/slog`. PostgreSQL is managed by Supabase. The schema lives in `../supabase/migrations`;
+this service never creates or migrates tables.
+
+## Layout
+
+```
+cmd/api/main.go            entry point: load config, serve, graceful shutdown
+internal/
+  config/                  settings from environment / ./.env, with validation
+  logging/                 slog (text or JSON) with request id on every record
+  apierr/                  {"data": ...} / {"error": {...}} envelopes and error constructors
+  db/                      pgx pool, SELECT 1 check
+  server/
+    server.go              App (New): router, Huma config, error mapping, /api/v1 group
+    middleware.go          request id, nosniff, access log, panic -> 500 envelope
+    cors.go                CORS for browser clients
+    health.go              GET /health, GET /health/ready (unversioned, for probes)
+```
+
+Feature modules added in later phases register on `App.V1` (the `/api/v1` group), with
+`internal/<module>/` holding handlers → services → repositories.
+
+## Local setup
+
+```bash
+cd backend-go
+cp .env.example .env     # fill in values locally; .env is git-ignored
+go run ./cmd/api
+```
+
+All variables are documented in `.env.example`; the names are the same as the Python version's,
+plus `HOST` / `PORT` (default `127.0.0.1:8000`). Without `DATABASE_URL` the app still starts:
+`/health` returns 200 and `/health/ready` returns 503 (`database_not_configured`).
+
+Build a binary: `go build -o bin/api ./cmd/api`.
+
+### Database credentials
+
+`DATABASE_URL` must point at a **dedicated, restricted PostgreSQL role** for the API. Never use
+the Supabase secret/service-role key or the `postgres` user. In `staging`/`production` the app
+refuses to start if the URL uses a privileged role (`postgres`, `service_role`,
+`supabase_admin`, `authenticator`, ...) or lacks `sslmode=require`.
+
+Prepared statements are off (`QueryExecModeExec`, no statement cache) so the Supabase
+transaction pooler (port 6543) works. The pool opens connections lazily and holds at most
+`DB_POOL_SIZE + DB_MAX_OVERFLOW` of them.
+
+- http://127.0.0.1:8000/health
+- http://127.0.0.1:8000/health/ready
+- http://127.0.0.1:8000/docs (disabled in production unless `DOCS_ENABLED=true`)
+
+## NSE eIPO client
+
+`internal/eipo` is a read-only client for the NSE eIPO member APIs (WEB API v1: login,
+heartbeat, logout, ipomaster; query server: demand, catwise). Bid APIs are deliberately absent.
+It is configured by `EIPO_ENV` (`uat` | `production`, no default), optional `EIPO_BASE_URL`,
+and `NSE_MEMBER` / `NSE_LOGIN_ID` / `NSE_PASSWORD`; with none of the `NSE_*` set it is off.
+Only the NSE commands read these, through `config.LoadEIPO()`. The API server (`config.Load()`)
+never does, so a missing or partial NSE config does not affect it.
+
+- A failed or expired-password login is `eipo.ErrAuth` and is never retried (5 wrong passwords
+  lock the account). One client logs in at most twice.
+- HTTP 401 on a WEB API call: one re-login, the call repeated once. HTTP 429: `eipo.ErrRateLimited`.
+- Calls are at least 600 ms apart. Redirects are not followed.
+- Passwords, tokens and auth headers never appear in errors or logs.
+
+Probe (run from `backend-go/`, needs a whitelisted IP):
+
+```bash
+go run ./cmd/eipo-probe                       # ipomaster summary
+go run ./cmd/eipo-probe --symbol XYZ --save   # + catwise/demand; raw JSON in eipo_samples/ (git-ignored)
+```
+
+Before logging in, the probe prints the server, environment, member code and a masked login id,
+then asks `Login karein? (yes/no)` (`--yes` skips it; without a terminal `--yes` is required).
+It refuses to log in when `.eipo_login_failures` (git-ignored) holds 2 or more failed logins from
+the last 24 hours. A successful login empties that file; `--reset-failures` empties it and exits
+without logging in.
+
+Exit codes: 0 ok, 1 eIPO error, 2 config/auth error or login not attempted.
+
+## Sync (`cmd/sync`)
+
+Reads NSE eIPO and writes `ipos`, `ipo_sources` and `ipo_subscription_snapshots` in one
+transaction (details: `../docs/database.md`, section 10). Needs `SYNC_DATABASE_URL` (writer role)
+plus the NSE variables; the API server reads neither.
+
+```bash
+go run ./cmd/sync --dry-run          # what would change; nothing is saved (ROLLBACK)
+go run ./cmd/sync --yes --skip-subscription   # real run (catwise abhi band: NSE se GET par status=error)
+```
+
+It has the probe's login guards (target shown first, `yes` or `--yes`, stop after 2 failed logins
+in 24 hours). It connects to the database and takes the advisory lock before it logs in to NSE.
+Exit codes: 0 ok, 1 sync/DB error (including "another sync is running"), 2 config/auth error.
+
+## Tests and checks
+
+```bash
+go test ./...        # integration tests skip without TEST_DATABASE_URL
+go vet ./...
+```
+
+Real-database tests (local or disposable database, never production):
+
+```bash
+TEST_DATABASE_URL=postgresql://user@127.0.0.1:5432/postgres go test ./...
+```
+
+The sync integration tests need all migrations applied in that database. Each test runs inside a
+transaction that is rolled back.
+
+## API conventions
+
+- Versioned routes live under `/api/v1`. Health probes are unversioned.
+- Success: `{"data": ...}`.
+- Error: `{"error": {"code", "message", "details", "request_id"}}`. Validation errors are 422
+  with `loc`/`message`/`type` only and never echo submitted values.
+- Handlers return `*apierr.Error` for client-visible failures. Any other error becomes a generic
+  500 and only its Go type is logged.
+- Every response carries `X-Request-ID`. A valid incoming value (`[A-Za-z0-9._-]{1,64}`) is
+  kept; otherwise one is generated.
+
+## Data-handling rules
+
+- Never log query strings, headers or request bodies. The access log records method, path,
+  status and duration only.
+- Database failures log the error type only: driver messages can contain host and user names.
+- PANs never reach this backend.
+
+## Differences from the Python version
+
+- Logs use slog's `key=value` text form (or JSON with keys `ts`, `level`, `logger`, `message`,
+  `request_id`) instead of Python's `asctime level name [request_id] message` line.
+- Validation `type` is always `value_error` (Pydantic used finer-grained types).
+- The pool has one hard cap (`DB_POOL_SIZE + DB_MAX_OVERFLOW`) instead of a base pool plus overflow.
+- `/docs` uses Stoplight Elements instead of Swagger UI. `/openapi.json` is OpenAPI 3.1.
+- The panic stack trace is logged, but not the panic value or a plain error's message.

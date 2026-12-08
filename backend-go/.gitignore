@@ -1,0 +1,7 @@
+# Built binaries
+/bin/
+*.exe
+# eipo-probe --save ke raw jawab (NSE data: repo me nahi)
+/eipo_samples/
+# eipo-probe ka failed-login counter (local hifazat)
+/.eipo_login_failures
