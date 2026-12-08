@@ -1,0 +1,17 @@
+# Sync: Mon-Fri 09:00-18:00 har 30 min, aur roz 08:00, 20:00 (IST).
+# Pichhla run chal raha ho to naya shuru nahi hota (oneshot); DB advisory lock bhi.
+[Unit]
+Description=IPO Kasauti NSE sync schedule
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 09..17:00,30:00 Asia/Kolkata
+OnCalendar=Mon..Fri *-*-* 18:00:00 Asia/Kolkata
+OnCalendar=*-*-* 08:00:00 Asia/Kolkata
+OnCalendar=*-*-* 20:00:00 Asia/Kolkata
+# Server band tha to chalu hote hi ek chhoota hua run.
+Persistent=true
+AccuracySec=1min
+Unit=ipo-sync.service
+
+[Install]
+WantedBy=timers.target

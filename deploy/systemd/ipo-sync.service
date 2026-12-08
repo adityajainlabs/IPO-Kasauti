@@ -1,0 +1,36 @@
+# NSE eIPO -> Supabase sync (ipo-sync.timer chalata hai). oneshot: ek waqt me ek hi.
+[Unit]
+Description=IPO Kasauti NSE sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ipokasauti
+Group=ipokasauti
+WorkingDirectory=/var/lib/ipo-kasauti
+EnvironmentFile=/etc/ipo-kasauti/sync.env
+ExecStart=/opt/ipo-kasauti/current/bin/sync --yes --skip-subscription
+TimeoutStartSec=25min
+# Hardening: sirf /var/lib/ipo-kasauti me likh sakta hai.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/ipo-kasauti
+UMask=0077

@@ -1,0 +1,44 @@
+# IPO Kasauti API (deploy/install.sh lagata hai). Sirf 127.0.0.1:8000; bahar Nginx.
+[Unit]
+Description=IPO Kasauti API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ipokasauti
+Group=ipokasauti
+# Login failure counter (.eipo_login_failures) yahin: sync/allotment ke saath ek hi.
+WorkingDirectory=/var/lib/ipo-kasauti
+EnvironmentFile=/etc/ipo-kasauti/api.env
+ExecStart=/opt/ipo-kasauti/current/bin/api
+Restart=on-failure
+RestartSec=5
+# SIGTERM: http 15s me band, phir queue sender aur reconciler ruk-te hain; chalti NSE add poori hoti hai.
+KillSignal=SIGTERM
+TimeoutStopSec=90
+# Hardening: sirf /var/lib/ipo-kasauti me likh sakta hai.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/ipo-kasauti
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
