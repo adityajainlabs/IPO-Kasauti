@@ -84,6 +84,7 @@ select r.role,
        has_any_column_privilege(r.role, 'public.ipo_sources', 'SELECT,INSERT,UPDATE')     as sources_columns,
        has_function_privilege(r.role, 'public.ipos_guard_review()', 'EXECUTE')            as guard_execute
   from (values ('public'), ('anon'), ('authenticated'), ('service_role')) as r(role);
+-- (ipo_api aur ipo_app ki jaanch V13 me.)
 
 -- V9 ipo_public contract and protection (26 columns; 27 after 20261208000100) ------------------
 select string_agg(format('%s %s', attname, format_type(atttypid, atttypmod)), ', ' order by attnum) as columns,
@@ -241,8 +242,29 @@ begin
       left join pg_catalog.pg_roles r on r.oid = a.grantee
      where c.oid = 'public.ipo_public'::regclass
        and a.grantee <> c.relowner
-       and (a.privilege_type <> 'SELECT' or coalesce(r.rolname, 'PUBLIC') not in ('ipo_api', 'service_role'));
+       and (a.privilege_type <> 'SELECT' or coalesce(r.rolname, 'PUBLIC') not in ('ipo_api', 'ipo_app', 'service_role'));  -- ipo_app: 20261209000100
     if found is not null then
         raise exception 'unexpected privileges on ipo_public: %', found;
     end if;
 end $$;
+
+-- V13 applications (20261209000000 / 20261209000100): kaun kya kar sakta hai --------------------
+-- Ummeed: public/anon/authenticated/ipo_api sab false; ipo_app: select/insert/update true,
+-- delete false, events_update false, ipos false; RLS true; policies sirf ipo_app ki.
+select r.role,
+       has_table_privilege(r.role, 'public.applications', 'SELECT')                       as app_select,
+       has_table_privilege(r.role, 'public.applications', 'INSERT')                       as app_insert,
+       has_table_privilege(r.role, 'public.applications', 'UPDATE')                       as app_update,
+       has_table_privilege(r.role, 'public.applications', 'DELETE,TRUNCATE')              as app_delete,
+       has_table_privilege(r.role, 'public.application_events', 'UPDATE,DELETE,TRUNCATE') as events_update,
+       has_table_privilege(r.role, 'public.ipos', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') as ipos_any
+  from (values ('public'), ('anon'), ('authenticated'), ('ipo_api'), ('ipo_app')) as r(role)
+ where r.role = 'public' or exists (select 1 from pg_roles where rolname = r.role);
+select c.relname, c.relrowsecurity as rls, c.relforcerowsecurity as force_rls,
+       (select string_agg(format('%s:%s:%s', p.polname, p.polcmd,
+               (select string_agg(coalesce(pr.rolname, 'PUBLIC'), '+') from unnest(p.polroles) u(o)
+                  left join pg_roles pr on pr.oid = u.o)), ', ' order by p.polname)
+          from pg_policy p where p.polrelid = c.oid) as policies
+  from pg_class c
+ where c.oid in (select to_regclass(n) from unnest(array['public.applications', 'public.application_bids',
+                 'public.application_events', 'public.eipo_job_state']) n where to_regclass(n) is not null);

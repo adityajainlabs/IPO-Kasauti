@@ -10,6 +10,8 @@ the FastAPI backend (`backend/`) use it.
 | `20261204000100_harden_ipo_public.sql` | `ipo_public` hides flagged rows, gets `security_barrier`, loses `anon`/`authenticated` |
 | `20261208000000_create_ipo_subscriptions.sql` | Table `ipo_subscription_snapshots`, view `ipo_subscription_latest` (section 10) |
 | `20261208000100_add_min_bid_quantity.sql` | Column `ipos.min_bid_quantity`, appended to `ipo_public` as column 27 (section 10) |
+| `20261209000000_create_applications.sql` | Tables `applications`, `application_bids`, `application_events`, `eipo_job_state`, sequence; RLS on, no policy (section 11) |
+| `20261209000100_create_ipo_app_role.sql` | Writer login role `ipo_app` (apply features), policies for `ipo_app` only (section 11) |
 
 Rollbacks and read-only checks live in `supabase/scripts/` (`rollback_*.sql`,
 `verify_access.sql`). `supabase/scripts/replace_ipos.sql` is obsolete and must not be run.
@@ -448,4 +450,79 @@ The migration is not re-runnable (`add column` fails the second time) and record
 Rollback: `supabase/scripts/rollback_20261208000100_add_min_bid_quantity.sql`. It drops and
 recreates `ipo_subscription_latest` and `ipo_public` (26 columns, same options and grants),
 then drops the column (its data is lost; snapshots are kept). Checked on a local PostgreSQL 18:
-apply, rollback, apply again, and a second apply fails cleanly.
+apply, rollback, apply again, and a second apply fails cleanly.Since `20261209000100` the rollback refuses to run while role `ipo_app` exists (it would recreate
+`ipo_public` without `ipo_app`'s SELECT): roll back the two `20261209*` migrations first.
+
+## 11. IPO applications (`20261209000000`, `20261209000100`)
+
+Phase 4 (apply through NSE eIPO). Two migrations, applied by hand in the SQL Editor, in this order.
+
+### `20261209000000_create_applications.sql`
+
+| Object | What it holds |
+|---|---|
+| `applications` | one user's UPI application for one IPO: status (`pending` / `submitted` / `failed` / `cancelled`), NSE answer (status, reason code/text, DP verification, UPI payment flag, amount blocked, `nse_timestamp` for cancel), allotment result, idempotency key + request hash |
+| `application_bids` | 1-3 bids per application (`bid_no`), NSE `bid_reference_number`, per-bid status/reason |
+| `application_events` | append-only audit: masked NSE requests/responses and callbacks |
+| `eipo_job_state` | checkpoint of `cmd/allotment` (last window, last call: NSE allows one per 15 min) |
+| `application_number_seq` | sequence behind the application number (prefix from app config, at most 16 characters) |
+
+Investor data: PAN, depository, DP id, BO id, UPI id and name exist **only** inside
+`investor_enc` (AES-256-GCM in the Go app; the key `APP_ENCRYPTION_KEY` never reaches the
+database, so it is not in SQL text or Postgres logs). In clear there is only `pan_last4`
+(e.g. `234F`, shown as `XXXXXX234F`), `pan_hmac` (keyed hash, for "one active application per PAN
+per IPO") and `upi_masked`. There is deliberately no `pan`/`upi`/`dp_id` column.
+
+Constraints that protect money: `application_number` unique; `(user_id, idempotency_key)` unique;
+one `pending`/`submitted` application per `(user_id, ipo_id)` and per `(pan_hmac, ipo_id)`;
+cut-off or a price on every bid; `ipo_id` must exist in `ipos`.
+
+RLS is on for all four tables and this migration adds **no** policy. `PUBLIC`, `anon`,
+`authenticated` and `ipo_api` have no table, column or sequence privilege (checked in the
+migration). `service_role` has all.
+
+### `20261209000100_create_ipo_app_role.sql`
+
+Creates the login role **`ipo_app`** for the API's apply features (`DATABASE_APP_URL`). Like
+`ipo_api` it is created or the migration fails (never adopted), has no password (set it out of
+band: `\password ipo_app`), is `noinherit nobypassrls`, connection limit 20, `statement_timeout`
+10s.
+
+| Object | `ipo_app` may |
+|---|---|
+| `applications`, `application_bids`, `eipo_job_state` | SELECT, INSERT, UPDATE (no DELETE/TRUNCATE) |
+| `application_events` | SELECT, INSERT only (append-only) |
+| sequences of these tables | USAGE (`nextval`), no `setval` |
+| `ipo_public` | SELECT |
+| `ipos`, `ipo_sources`, snapshots, everything else | nothing |
+
+Because `ipo_app` does not bypass RLS, the migration adds policies `USING (true)` **for `ipo_app`
+only** (select/insert/update; select/insert on events). No other role gets a policy. The
+foreign key to `ipos` still works without any privilege on `ipos` (PostgreSQL runs FK checks as
+the table owner). `ipo_api` stays read-only and cannot see the new tables.
+
+### Deploy order
+
+1. `20261209000000_create_applications.sql`, then `20261209000100_create_ipo_app_role.sql`.
+2. Set the `ipo_app` password; build `DATABASE_APP_URL` (pooler, `sslmode=require`).
+3. Run `verify_access.sql`: V13 shows the matrix (`ipo_app`: select/insert/update true, delete
+   false; everyone else false) and the policies (only `ipo_app`).
+4. Only then deploy API code that uses the tables, with `APPLY_ENABLED=false` first.
+
+### Rollback (reverse order)
+
+1. `rollback_20261209000100_create_ipo_app_role.sql`: drops the policies, grants and role
+   (terminates `ipo_app` sessions; turn the apply feature off first).
+2. `rollback_20261209000000_create_applications.sql`: refuses while `ipo_app` exists, and refuses
+   while `applications` has any row, because those are real NSE orders. To drop anyway, take a
+   backup and run `set ipo_kasauti.drop_applications = 'yes';` in the same session first.
+
+Any future migration that recreates `ipo_public` must grant SELECT back to `ipo_app` as well as
+`ipo_api` and `service_role`; the drift check in `verify_access.sql` now accepts `ipo_app`.
+
+Checked on a throwaway local PostgreSQL 18: both migrations apply after the earlier five; as
+`ipo_app` inserts/updates work and delete, events update, `setval`, `create table`, reading
+`ipos`/`ipo_sources`/snapshots are refused; `anon`, `authenticated`, `ipo_api` are refused; the
+partial unique indexes, checks and FK refuse bad rows; rollback in the wrong order and rollback
+with rows are refused; rollback then re-apply works; a second apply fails cleanly; the existing
+integration tests pass with both migrations applied.

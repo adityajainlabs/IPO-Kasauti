@@ -4,8 +4,16 @@
 -- Views se column CREATE OR REPLACE se nahi hat sakta, isliye ipo_subscription_latest aur
 -- ipo_public drop karke 20261204000100 / 20261208000000 wale roop me dobara bante hain, grants
 -- samet (ipo_api + service_role SELECT; PUBLIC/anon/authenticated kuch nahi).
+-- 20261209* lagi hon to pehle unke rollback (ipo_app ka ipo_public SELECT yahan wapas nahi banta).
 -- Ek transaction: koi bhi jaanch fail ho to kuch nahi badalta.
 begin;
+
+do $$
+begin
+    if exists (select 1 from pg_catalog.pg_roles where rolname = 'ipo_app') then
+        raise exception 'ipo_app maujood hai: pehle rollback_20261209000100 aur rollback_20261209000000 chalao';
+    end if;
+end $$;
 
 drop view public.ipo_subscription_latest;
 drop view public.ipo_public;
