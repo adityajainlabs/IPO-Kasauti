@@ -142,6 +142,14 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 	case err != nil:
 		return nil, s.dbErr(ctx, "ipo lookup", err)
 	}
+	// IPO ka override prefix, warna default. Galat ho to NSE/DB se pehle hi saaf 500.
+	prefix := s.Prefix
+	if ipo.Prefix != nil {
+		prefix = *ipo.Prefix
+	}
+	if !ValidPrefix(prefix) {
+		return nil, s.numberErr(ctx, ipo.ID, prefix)
+	}
 	m, err := s.Masters.Get(ctx, ipo.Symbol)
 	if err != nil {
 		return nil, apierr.ServiceUnavailable("NSE IPO data is unavailable right now. Try again shortly.", nil)
@@ -170,7 +178,7 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 		ID: id, UserID: u.ID, IPOID: ipo.ID, Symbol: plan.Symbol, CaCode: plan.CaCode, AmountPaise: plan.AmountPaise,
 		IdemKey: key, RequestHash: hash, InvestorEnc: enc, PANLast4: body.Investor.PAN[6:],
 		PANHMAC: s.Keys.PANHash(body.Investor.PAN), UPIMasked: maskUPI(body.Investor.UPI), DryRun: s.DryRun,
-		Prefix: s.Prefix, Bids: plan.Bids,
+		Prefix: prefix, Bids: plan.Bids,
 		Event: map[string]any{"symbol": plan.Symbol, "ca_code": plan.CaCode, "amount": paiseRupees(plan.AmountPaise),
 			"bids": planEvent(plan.Bids), "dry_run": s.DryRun},
 	}
@@ -184,6 +192,8 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 	case errors.Is(err, ErrActiveExists):
 		return nil, apierr.New(http.StatusConflict, "application_exists",
 			"An application for this IPO (this account or this PAN) is already active.", nil)
+	case errors.Is(err, ErrNumberUnavailable):
+		return nil, s.numberErr(ctx, ipo.ID, prefix)
 	case err != nil:
 		return nil, s.dbErr(ctx, "create", err)
 	}
@@ -378,6 +388,13 @@ func (s *Service) event(ctx context.Context, appID, kind string, status int, pay
 func (s *Service) dbErr(ctx context.Context, op string, err error) error {
 	s.log().ErrorContext(ctx, "applications db error", "op", op, "error_type", errType(err))
 	return apierr.DatabaseUnavailable()
+}
+
+// numberErr: application number nahi ban saka (prefix galat ya 16 se lamba). Order NSE ko nahi gaya.
+func (s *Service) numberErr(ctx context.Context, ipoID, prefix string) error {
+	s.log().ErrorContext(ctx, "application number unavailable", "ipo_id", ipoID, "prefix_len", len(prefix))
+	return apierr.New(http.StatusInternalServerError, "application_number_unavailable",
+		"An application number could not be created for this IPO. Nothing was sent to NSE. Contact support.", nil)
 }
 
 func errType(err error) string { return fmt.Sprintf("%T", err) }

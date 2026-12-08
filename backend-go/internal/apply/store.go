@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -16,12 +17,16 @@ var (
 	ErrNotFound     = errors.New("not found")
 	ErrDuplicateKey = errors.New("idempotency key already used")
 	ErrActiveExists = errors.New("active application exists")
+	// ErrNumberUnavailable: prefix galat, ya prefix + sequence 16 se lamba (NSE String(16)).
+	// Create transaction rollback hota hai; NSE tak kuch nahi jaata.
+	ErrNumberUnavailable = errors.New("application number unavailable")
 )
 
-// IPORef: ipo_public se (API sirf view padhta hai).
+// IPORef: ipo_public se (API sirf view padhta hai). Prefix: ipo_settings ka override, nil = default.
 type IPORef struct {
 	ID     string
 	Symbol string
+	Prefix *string
 }
 
 // StoredBid: application_bids ki row.
@@ -158,8 +163,9 @@ func (s *PGStore) IPO(ctx context.Context, id string) (*IPORef, error) {
 	ctx, cancel := s.ctx(ctx)
 	defer cancel()
 	var r IPORef
-	err := s.Pool.QueryRow(ctx, `select id::text, coalesce(symbol, '') from public.ipo_public where id = $1`, id).
-		Scan(&r.ID, &r.Symbol)
+	err := s.Pool.QueryRow(ctx, `select p.id::text, coalesce(p.symbol, ''), st.application_number_prefix
+		from public.ipo_public p left join public.ipo_settings st on st.ipo_id = p.id where p.id = $1`, id).
+		Scan(&r.ID, &r.Symbol, &r.Prefix)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -283,10 +289,19 @@ func (s *PGStore) List(ctx context.Context, userID string, limit int) ([]Applica
 // NumberWidth: NSE applicationNumber ki lambai (prefix samet).
 const NumberWidth = 16
 
+var prefixRe = regexp.MustCompile(`^[A-Z]{1,4}$`)
+
+// ValidPrefix: application number ka prefix, 1-4 capital letters.
+func ValidPrefix(p string) bool { return prefixRe.MatchString(p) }
+
+// applicationNumber: prefix + zero-padded sequence, theek 16. Zyada lamba = ErrNumberUnavailable.
 func applicationNumber(prefix string, seq int64) (string, error) {
+	if !ValidPrefix(prefix) || seq <= 0 {
+		return "", ErrNumberUnavailable
+	}
 	n := fmt.Sprintf("%s%0*d", prefix, NumberWidth-len(prefix), seq)
-	if len(n) != NumberWidth || seq <= 0 {
-		return "", errors.New("application number sequence exhausted")
+	if len(n) != NumberWidth {
+		return "", ErrNumberUnavailable
 	}
 	return n, nil
 }

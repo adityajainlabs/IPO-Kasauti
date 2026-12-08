@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// TEST_DATABASE_URL: sab migrations (20261209000200 tak) lagi hon, aur user ko SET ROLE ipo_app ka
+// TEST_DATABASE_URL: sab migrations (20261212000000 tak: IPO() ipo_settings join karta hai) lagi hon, aur user ko SET ROLE ipo_app ka
 // haq ho (local superuser). Seed admin se; store ki saari queries ipo_app ke roop me.
 func integrationStore(t *testing.T) (*PGStore, *pgxpool.Pool) {
 	t.Helper()
@@ -26,9 +26,9 @@ func integrationStore(t *testing.T) (*PGStore, *pgxpool.Pool) {
 	}
 	t.Cleanup(admin.Close)
 	var ok bool
-	if err := admin.QueryRow(ctx, `select to_regclass('public.applications') is not null and exists
+	if err := admin.QueryRow(ctx, `select to_regclass('public.ipo_settings') is not null and exists
 		(select 1 from information_schema.columns where table_name = 'applications' and column_name = 'dry_run')`).Scan(&ok); err != nil || !ok {
-		t.Skip("applications migrations not applied")
+		t.Skip("applications/ipo_settings migrations not applied")
 	}
 	cfg, _ := pgxpool.ParseConfig(url)
 	cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {

@@ -14,6 +14,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/admin"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apply"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
@@ -53,6 +54,8 @@ type App struct {
 	Apply *apply.Service
 	// Callbacks: NSE eIPO callbacks. Nil = EIPO_CALLBACK_PASSWORD nahi (404).
 	Callbacks http.Handler
+	// Admin backs /api/v1/admin. Nil = ADMIN_EMAILS nahi (sab 403 admin_only).
+	Admin *admin.Service
 
 	appDB *db.DB
 	nse   io.Closer
@@ -112,6 +115,14 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 		if err := a.setupApply(s, root); err != nil {
 			return nil, err
 		}
+	}
+	if s.Admin.Enabled() {
+		pool, timeout, err := a.appPool(s, root)
+		if err != nil {
+			return nil, err
+		}
+		a.Admin = &admin.Service{Store: &admin.PGStore{Pool: pool, Timeout: timeout},
+			DefaultPrefix: s.Apply.NumberPrefix, Log: logging.Named(root, "app.admin")}
 	}
 
 	installHumaErrors(a.errorLog)
@@ -185,6 +196,7 @@ func registerV1(a *App) {
 	apply.Register(a.Protected, func() *apply.Service { return a.Apply })
 	apply.RegisterCancel(a.Protected, func() *apply.Service { return a.Apply })
 	apply.RegisterAllotment(a.Protected, func() *apply.Service { return a.Apply })
+	admin.Register(a.Protected, func() *admin.Service { return a.Admin }, a.Settings.Admin.IsAdmin)
 }
 
 // addRequestIDToErrors fills request_id on every error envelope Huma writes.

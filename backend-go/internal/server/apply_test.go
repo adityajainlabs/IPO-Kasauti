@@ -63,3 +63,24 @@ func TestApplyDisabledIs403(t *testing.T) {
 		t.Fatal("callbacks without password:", rec.Code)
 	}
 }
+
+// Apply + admin: ipo_app ka ek hi pool; admin ko default prefix apply se.
+func TestApplyAndAdminShareAppDB(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "ipomaster.json")
+	if err := os.WriteFile(f, []byte(`{"data":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(t, map[string]string{
+		"APP_ENV": "development", "APPLY_ENABLED": "true", "APPLY_ALLOWED_EMAILS": "dev@example.com",
+		"APPLY_MAX_AMOUNT": "200000", "APPLICATION_NUMBER_PREFIX": "KAS", "APPLY_IPOMASTER_FILE": f,
+		"APP_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))),
+		"DATABASE_APP_URL":   "postgresql://ipo_app:not-a-real-password@127.0.0.1:1/postgres",
+		"ADMIN_EMAILS":       "dev@example.com",
+	})
+	if a.Apply == nil || a.Admin == nil || a.appDB == nil || a.Admin.DefaultPrefix != "KAS" {
+		t.Fatal("wiring")
+	}
+	if strings.Contains(a.logs.String(), "not-a-real-password") {
+		t.Fatal("log leaks password")
+	}
+}

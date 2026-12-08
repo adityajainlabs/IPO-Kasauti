@@ -5,6 +5,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apply"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
@@ -16,23 +18,35 @@ import (
 
 // setupApply: APPLY_ENABLED=true. Koi connection/NSE call yahan nahi: pool lazy, eIPO login pehli
 // zaroorat par. Dry run me eIPO client banta hi nahi.
+// appPool: ipo_app (DATABASE_APP_URL) ka ek hi pool, apply aur admin dono ke liye. Lazy: yahan
+// connection nahi banta.
+func (a *App) appPool(s *config.Settings, root *slog.Logger) (*pgxpool.Pool, time.Duration, error) {
+	if a.appDB == nil {
+		appSettings := *s
+		appSettings.DatabaseURL = s.AppDBURL
+		appDB, err := db.Open(&appSettings, logging.Named(root, "app.ipo_app.db"))
+		if err != nil {
+			return nil, 0, err
+		}
+		a.appDB = appDB
+	}
+	pool, err := a.appDB.Pool()
+	if err != nil {
+		return nil, 0, err
+	}
+	return pool, a.appDB.QueryTimeout(), nil
+}
+
 func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 	keys, err := apply.NewKeys(s.Apply.EncryptionKey.Reveal())
 	if err != nil {
 		return err
 	}
-	appSettings := *s
-	appSettings.DatabaseURL = s.Apply.AppDBURL
-	appDB, err := db.Open(&appSettings, logging.Named(root, "app.apply.db"))
+	pool, timeout, err := a.appPool(s, root)
 	if err != nil {
 		return err
 	}
-	a.appDB = appDB
-	pool, err := appDB.Pool()
-	if err != nil {
-		return err
-	}
-	store := &apply.PGStore{Pool: pool, Timeout: appDB.QueryTimeout()}
+	store := &apply.PGStore{Pool: pool, Timeout: timeout}
 	svc := &apply.Service{
 		Store: store, Keys: keys, DryRun: s.Apply.DryRun,
 		Prefix: s.Apply.NumberPrefix, MaxAmountPaise: s.Apply.MaxAmountPaise, CancelEnabled: s.Apply.CancelEnabled, Allowed: s.Apply.EmailAllowed,

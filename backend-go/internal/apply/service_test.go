@@ -79,7 +79,10 @@ func (f *fakeStore) Create(_ context.Context, n NewApplication) (*Application, e
 		}
 	}
 	f.seq++
-	num, _ := applicationNumber(n.Prefix, f.seq)
+	num, err := applicationNumber(n.Prefix, f.seq)
+	if err != nil {
+		return nil, err
+	}
 	a := &Application{ID: n.ID, UserID: n.UserID, IPOID: n.IPOID, Symbol: n.Symbol, Number: num, CaCode: n.CaCode,
 		Status: "pending", DryRun: n.DryRun, AmountPaise: n.AmountPaise, PANLast4: n.PANLast4, UPIMasked: n.UPIMasked,
 		RequestHash: n.RequestHash, CreatedAt: time.Now(), UpdatedAt: time.Now()}

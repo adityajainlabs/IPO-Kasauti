@@ -136,7 +136,7 @@ func Register(g huma.API, svc func() *Service) {
 		OperationID: "create-application", Method: http.MethodPost, Path: "/applications",
 		Summary: "Apply for an IPO (UPI)", Tags: []string{"applications"}, MaxBodyBytes: 16 * 1024,
 		DefaultStatus: http.StatusCreated,
-		Errors:        append(errs, http.StatusConflict, http.StatusTooManyRequests),
+		Errors:        append(errs, http.StatusConflict, http.StatusTooManyRequests, http.StatusInternalServerError),
 	}, func(ctx context.Context, in *submitInput) (*submitOutput, error) {
 		u, err := user(ctx)
 		if err != nil {
