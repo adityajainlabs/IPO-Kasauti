@@ -49,19 +49,20 @@ func TestDefaultsWithoutAnyEnvironment(t *testing.T) {
 		t.Fatalf("unexpected defaults: %+v", s)
 	}
 	if s.DBPoolSize != 5 || s.DBMaxOverflow != 5 || s.DBPoolTimeout != 10*time.Second ||
-		s.DBConnectTimeout != 5*time.Second || s.Addr() != "127.0.0.1:8000" {
+		s.DBConnectTimeout != 5*time.Second || s.DBQueryTimeout != 5*time.Second || s.Addr() != "127.0.0.1:8000" {
 		t.Fatalf("unexpected pool/listen defaults: %+v", s)
 	}
 }
 
 func TestReadsEnvironment(t *testing.T) {
 	s := mustLoad(t, map[string]string{
-		"APP_ENV":            "test",
-		"LOG_LEVEL":          "DEBUG",
-		"CORS_ALLOW_ORIGINS": "https://a.example.com, http://localhost:3000",
-		"DB_POOL_SIZE":       "7",
+		"APP_ENV":                  "test",
+		"LOG_LEVEL":                "DEBUG",
+		"CORS_ALLOW_ORIGINS":       "https://a.example.com, http://localhost:3000",
+		"DB_POOL_SIZE":             "7",
+		"DB_QUERY_TIMEOUT_SECONDS": "3",
 	})
-	if s.AppEnv != Test || s.LogLevel != "DEBUG" || s.DBPoolSize != 7 {
+	if s.AppEnv != Test || s.LogLevel != "DEBUG" || s.DBPoolSize != 7 || s.DBQueryTimeout != 3*time.Second {
 		t.Fatalf("unexpected settings: %+v", s)
 	}
 	if got := strings.Join(s.CORSAllowOrigins, "|"); got != "https://a.example.com|http://localhost:3000" {
@@ -86,7 +87,7 @@ func TestRejectsOutOfRangeNumbersAndBadEnums(t *testing.T) {
 	for _, env := range []map[string]string{
 		{"DB_POOL_SIZE": "0"}, {"DB_POOL_SIZE": "51"}, {"DB_MAX_OVERFLOW": "-1"},
 		{"DB_POOL_TIMEOUT_SECONDS": "0"}, {"DB_POOL_TIMEOUT_SECONDS": "61"},
-		{"DB_CONNECT_TIMEOUT_SECONDS": "0"}, {"APP_ENV": "prod"}, {"LOG_LEVEL": "TRACE"},
+		{"DB_CONNECT_TIMEOUT_SECONDS": "0"}, {"DB_QUERY_TIMEOUT_SECONDS": "0"}, {"DB_QUERY_TIMEOUT_SECONDS": "61"}, {"APP_ENV": "prod"}, {"LOG_LEVEL": "TRACE"},
 		{"LOG_FORMAT": "xml"}, {"DOCS_ENABLED": "maybe"}, {"PORT": "70000"},
 	} {
 		mustFail(t, env, "")

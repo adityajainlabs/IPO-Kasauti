@@ -16,6 +16,7 @@ import (
 
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/db"
 )
 
 // Nothing listens on port 1: connections are refused quickly. Fake credentials.
@@ -436,7 +437,7 @@ func TestReadinessWhenDatabaseNotConfigured(t *testing.T) {
 	if rec.Code != 503 || e.Error.Code != "service_unavailable" {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	jsonEqual(t, e.Error.Details, `{"checks":{"database":"database_not_configured"}}`)
+	jsonEqual(t, e.Error.Details, `{"checks":{"database":"database_not_configured","ipo_public":"not_checked"}}`)
 }
 
 func TestReadinessWhenDatabaseUnreachable(t *testing.T) {
@@ -445,7 +446,7 @@ func TestReadinessWhenDatabaseUnreachable(t *testing.T) {
 	if rec.Code != 503 {
 		t.Fatalf("status %d", rec.Code)
 	}
-	jsonEqual(t, decodeError(t, rec).Error.Details, `{"checks":{"database":"database_unavailable"}}`)
+	jsonEqual(t, decodeError(t, rec).Error.Details, `{"checks":{"database":"database_unavailable","ipo_public":"not_checked"}}`)
 	for _, text := range []string{rec.Body.String(), a.logs.String()} {
 		for _, leak := range []string{"not-a-real-password", "api_reader", "127.0.0.1"} {
 			if strings.Contains(text, leak) {
@@ -455,20 +456,39 @@ func TestReadinessWhenDatabaseUnreachable(t *testing.T) {
 	}
 }
 
-// fakeChecker stands in for a healthy database. Not a real PostgreSQL check.
-type fakeChecker struct{ calls int }
+// fakeChecker stands in for the database. Not a real PostgreSQL check.
+type fakeChecker struct {
+	calls, viewCalls int
+	viewErr          error
+}
 
 func (f *fakeChecker) Check(context.Context) error { f.calls++; return nil }
+
+func (f *fakeChecker) CheckIPOPublic(context.Context) error { f.viewCalls++; return f.viewErr }
 
 func TestReadinessOKWithFakeHealthyDatabase(t *testing.T) {
 	a := newApp(t, nil)
 	fake := &fakeChecker{}
 	a.Ready = fake
 	rec := a.get(t, "/health/ready")
-	if rec.Code != 200 || fake.calls != 1 {
-		t.Fatalf("%d calls=%d", rec.Code, fake.calls)
+	if rec.Code != 200 || fake.calls != 1 || fake.viewCalls != 1 {
+		t.Fatalf("%d calls=%d view=%d", rec.Code, fake.calls, fake.viewCalls)
 	}
-	jsonEqual(t, rec.Body.Bytes(), `{"data":{"status":"ready","checks":{"database":"ok"}}}`)
+	jsonEqual(t, rec.Body.Bytes(), `{"data":{"status":"ready","checks":{"database":"ok","ipo_public":"ok"}}}`)
+}
+
+func TestReadinessFailsWhenIPOPublicUnreadable(t *testing.T) {
+	a := newApp(t, nil)
+	a.Ready = &fakeChecker{viewErr: apierr.New(503, db.IPOPublicUnreadable, "x", nil)}
+	rec := a.get(t, "/health/ready")
+	if rec.Code != 503 {
+		t.Fatalf("status %d", rec.Code)
+	}
+	jsonEqual(t, decodeError(t, rec).Error.Details, `{"checks":{"database":"ok","ipo_public":"ipo_public_unreadable"}}`)
+
+	a.Ready = &fakeChecker{viewErr: errors.New("boom")}
+	rec = a.get(t, "/health/ready")
+	jsonEqual(t, decodeError(t, rec).Error.Details, `{"checks":{"database":"ok","ipo_public":"database_unavailable"}}`)
 }
 
 // Real PostgreSQL. Skipped unless TEST_DATABASE_URL is set; never point it at production.
@@ -481,5 +501,5 @@ func TestIntegrationReadiness(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	jsonEqual(t, rec.Body.Bytes(), `{"data":{"status":"ready","checks":{"database":"ok"}}}`)
+	jsonEqual(t, rec.Body.Bytes(), `{"data":{"status":"ready","checks":{"database":"ok","ipo_public":"ok"}}}`)
 }

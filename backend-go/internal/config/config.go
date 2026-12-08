@@ -44,6 +44,7 @@ var (
 var Names = []string{
 	"APP_ENV", "LOG_LEVEL", "LOG_FORMAT", "DOCS_ENABLED", "CORS_ALLOW_ORIGINS", "DATABASE_URL",
 	"DB_POOL_SIZE", "DB_MAX_OVERFLOW", "DB_POOL_TIMEOUT_SECONDS", "DB_CONNECT_TIMEOUT_SECONDS",
+	"DB_QUERY_TIMEOUT_SECONDS",
 	"HOST", "PORT",
 }
 
@@ -73,8 +74,10 @@ type Settings struct {
 	DBMaxOverflow    int
 	DBPoolTimeout    time.Duration
 	DBConnectTimeout time.Duration
-	Host             string
-	Port             int
+	// DBQueryTimeout: ek API DB call ka poora budget (connection lena bhi shaamil).
+	DBQueryTimeout time.Duration
+	Host           string
+	Port           int
 }
 
 // Lookup reads one variable; ok is false when it is not set.
@@ -119,6 +122,7 @@ func FromLookup(lookup Lookup) (*Settings, error) {
 		DBMaxOverflow:    5,
 		DBPoolTimeout:    10 * time.Second,
 		DBConnectTimeout: 5 * time.Second,
+		DBQueryTimeout:   5 * time.Second,
 		Host:             "127.0.0.1",
 		Port:             8000,
 	}
@@ -183,6 +187,11 @@ func FromLookup(lookup Lookup) (*Settings, error) {
 		return nil, err
 	}
 	s.DBConnectTimeout = time.Duration(connect) * time.Second
+	query, err := intIn(get("DB_QUERY_TIMEOUT_SECONDS"), 5, 1, 60, "DB_QUERY_TIMEOUT_SECONDS")
+	if err != nil {
+		return nil, err
+	}
+	s.DBQueryTimeout = time.Duration(query) * time.Second
 
 	if v := get("HOST"); v != "" {
 		s.Host = v

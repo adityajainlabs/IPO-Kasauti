@@ -46,27 +46,38 @@ func registerHealth(api huma.API, a *App) {
 		Method:      http.MethodGet,
 		Path:        "/health/ready",
 		Summary:     "Readiness",
-		Description: "Ready to serve traffic: the database is configured and answers SELECT 1.",
+		Description: "Ready to serve traffic: the database answers SELECT 1 and this role can read ipo_public.",
 		Tags:        []string{"health"},
 		Errors:      []int{http.StatusServiceUnavailable},
 	}, func(ctx context.Context, _ *struct{}) (*readinessOutput, error) {
 		if a.Ready == nil {
-			return nil, notReady(apierr.DatabaseNotConfigured().Code())
+			return nil, notReady(apierr.DatabaseNotConfigured().Code(), notChecked)
 		}
 		if err := a.Ready.Check(ctx); err != nil {
-			code := apierr.DatabaseUnavailable().Code()
-			var e *apierr.Error
-			if errors.As(err, &e) {
-				code = e.Code()
-			}
-			return nil, notReady(code)
+			return nil, notReady(failureCode(err), notChecked)
+		}
+		if err := a.Ready.CheckIPOPublic(ctx); err != nil {
+			return nil, notReady("ok", failureCode(err))
 		}
 		return &readinessOutput{Body: apierr.Envelope[ReadinessData]{
-			Data: ReadinessData{Status: "ready", Checks: map[string]string{"database": "ok"}},
+			Data: ReadinessData{Status: "ready", Checks: map[string]string{"database": "ok", "ipo_public": "ok"}},
 		}}, nil
 	})
 }
 
-func notReady(databaseCode string) error {
-	return apierr.ServiceUnavailable("Not ready.", map[string]any{"checks": map[string]string{"database": databaseCode}})
+// notChecked: pehla check fail hua to ipo_public jaancha hi nahi.
+const notChecked = "not_checked"
+
+func failureCode(err error) string {
+	var e *apierr.Error
+	if errors.As(err, &e) {
+		return e.Code()
+	}
+	return apierr.DatabaseUnavailable().Code()
+}
+
+func notReady(database, ipoPublic string) error {
+	return apierr.ServiceUnavailable("Not ready.", map[string]any{
+		"checks": map[string]string{"database": database, "ipo_public": ipoPublic},
+	})
 }

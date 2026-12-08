@@ -1,0 +1,274 @@
+# IPO Kasauti API (v1)
+
+Flutter app ke liye. App sirf is API se baat karta hai, kabhi seedhe database se nahi.
+Saare examples ka data **nakli** hai; shape asli jaisa hai.
+
+- Base URL (local): `http://127.0.0.1:8000`
+- Saare versioned routes `/api/v1` ke neeche hain. Abhi sirf padhne wale (GET) endpoints hain;
+  login ya token nahi chahiye.
+- Poori machine-readable spec: `GET /openapi.json` (aur browser me `/docs`). Production me ye
+  dono band rehte hain jab tak server par `DOCS_ENABLED=true` na ho.
+
+## Har response ka dhaancha
+
+Kamyaab (2xx):
+
+```json
+{"data": ...}
+```
+
+Galti (4xx/5xx):
+
+```json
+{
+  "error": {
+    "code": "not_found",
+    "message": "IPO not found.",
+    "details": null,
+    "request_id": "9f1c2e7a0b3d4c5e8f6a7b8c9d0e1f2a"
+  }
+}
+```
+
+- `code` par logic likhein, `message` par nahi (message badal sakta hai).
+- Har response me header `X-Request-ID` aata hai, error body ke `request_id` jaisa hi. Bug report
+  me yahi bhejein. App chahe to apna `X-Request-ID` (`A-Z a-z 0-9 . _ -`, 64 tak) bhej sakta hai.
+
+## Values ke niyam
+
+| Kism | Kaise aata hai | Example |
+|---|---|---|
+| Tareekh (date) | string `YYYY-MM-DD` | `"2026-12-10"` |
+| Samay (timestamp) | ISO 8601, IST offset | `"2026-12-08T16:00:00+05:30"` |
+| Paisa / price | JSON number (string nahi), rupaye me | `100.50`, `15000` |
+| Ginti (shares, lot) | JSON number (integer) | `148` |
+| Value nahi pata | `null` (field hamesha maujood rehta hai) | `"listing_date": null` |
+| id | UUID string, lowercase | `"7c9e6679-7425-40de-944b-e07fc1f90ae7"` |
+
+Price ke decimals waise hi aate hain jaise database me hain (`100.50`, `100.5` nahi). Dart me
+`num` padhein aur `toDouble()` karein.
+
+`status` ki values: `upcoming` (abhi khula nahi), `open` (bid chal rahi), `closed` (bid band,
+allotment/listing baaki), `listed`, `archived` (band hue 30+ din, listing date nahi mili).
+`board`: `mainboard` ya `sme`.
+
+## Caching
+
+200 responses par `Cache-Control` aata hai. App isse zyada der tak data na rakhe:
+
+| Endpoint | Cache-Control |
+|---|---|
+| `GET /api/v1/ipos` | `public, max-age=60` |
+| `GET /api/v1/ipos/{id}` | `public, max-age=60` |
+| `GET /api/v1/ipos/{id}/subscription` | `public, max-age=30` |
+
+Errors par `Cache-Control` nahi hota; unhe cache na karein.
+
+---
+
+## 1. `GET /api/v1/ipos` — IPO list
+
+### Query params
+
+| Param | Default | Matlab |
+|---|---|---|
+| `status` | `open,upcoming,closed` | Ek ya zyada status, comma se (bina space): `status=open,upcoming`. Values: `open`, `upcoming`, `closed`, `listed`, `archived`. |
+| `board` | dono | `mainboard` ya `sme`. |
+| `limit` | `20` | Ek page me kitne item, 1 se 100. |
+| `cursor` | — | Pichhle page ka `next_cursor`. Pehle page par mat bhejein. |
+
+### Kram (order)
+
+1. Status: `open` pehle, phir `upcoming`, phir `closed`, phir `listed`, phir `archived`.
+2. Status ke andar `open_date`:
+   - `open` aur `upcoming`: jo pehle khula/khulega woh upar (purani tareekh pehle).
+   - `closed`, `listed`, `archived`: sabse taaza upar (nayi tareekh pehle).
+3. Ek hi tareekh par `id` se (sirf kram pakka rakhne ke liye).
+
+### Example
+
+```bash
+curl -s "http://127.0.0.1:8000/api/v1/ipos?status=open,upcoming&limit=2"
+```
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "company_name": "Saffron Tiles Ltd",
+        "symbol": "SAFFTILE",
+        "board": "mainboard",
+        "status": "open",
+        "price_min": 95,
+        "price_max": 100.50,
+        "lot_size": 148,
+        "open_date": "2026-12-07",
+        "close_date": "2026-12-09",
+        "issue_size_shares": 12500000,
+        "min_investment": 14874.00
+      },
+      {
+        "id": "a3f1b2c4-1d2e-4f50-8a9b-0c1d2e3f4a5b",
+        "company_name": "Neelgiri Agro Foods Ltd",
+        "symbol": "NEELAGRO",
+        "board": "sme",
+        "status": "upcoming",
+        "price_min": null,
+        "price_max": null,
+        "lot_size": null,
+        "open_date": "2026-12-12",
+        "close_date": "2026-12-16",
+        "issue_size_shares": null,
+        "min_investment": null
+      }
+    ],
+    "next_cursor": "eyJ2IjoxLCJyIjoxLCJrIjoyMDgwMCwiaSI6ImEzZjFi..."
+  }
+}
+```
+
+`min_investment` = `price_max × lot_size` (ek lot ki keemat, upper price par). Dono me se koi bhi
+`null` ho to `min_investment` bhi `null`.
+
+### Agla page kaise laayein
+
+```
+cursor = null
+do {
+  GET /api/v1/ipos?status=open,upcoming&limit=20[&cursor=<cursor>]
+  items dikhao
+  cursor = data.next_cursor
+} while (cursor != null)
+```
+
+- `next_cursor` ek band (opaque) string hai: use padhne ya badalne ki koshish na karein, bas URL
+  me waise hi wapas bhejein (URL-encode karke).
+- `next_cursor` usi `status` aur `board` ke saath chalta hai jisse woh bana tha. Filter badle to
+  pehle page se shuru karein (cursor ke bina); purana cursor bhejne par 422 milega.
+- `limit` pages ke beech badal sakta hai.
+- Aakhri page par `next_cursor: null`. Khaali nateeja: `{"data":{"items":[],"next_cursor":null}}`.
+
+---
+
+## 2. `GET /api/v1/ipos/{id}` — ek IPO ki poori jaankari
+
+`id` UUID hona chahiye (`8-4-4-4-12` hex). Galat id par 422, na mile to 404.
+
+```bash
+curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7"
+```
+
+```json
+{
+  "data": {
+    "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "company_name": "Saffron Tiles Ltd",
+    "symbol": "SAFFTILE",
+    "isin": "INE0ABC01012",
+    "board": "mainboard",
+    "issue_type": "ipo",
+    "status": "open",
+    "price_min": 95,
+    "price_max": 100.50,
+    "issue_price": null,
+    "face_value": 10,
+    "lot_size": 148,
+    "issue_size_shares": 12500000,
+    "fresh_issue_shares": 10000000,
+    "ofs_shares": 2500000,
+    "fresh_issue_amount": null,
+    "ofs_amount": null,
+    "pricing_method": "Book Building",
+    "open_date": "2026-12-07",
+    "close_date": "2026-12-09",
+    "allotment_date": "2026-12-10",
+    "listing_date": null,
+    "registrar": "Example Registrar Pvt Ltd",
+    "lead_managers": "Example Capital Ltd",
+    "rhp_url": "https://example.com/rhp/safftile.pdf",
+    "updated_at": "2026-12-08T11:45:00+05:30",
+    "min_investment": 14874.00
+  }
+}
+```
+
+| Field | Matlab |
+|---|---|
+| `issue_type` | `ipo`, `fpo` ya `unknown` |
+| `issue_price` | final price (allotment ke baad); tab tak `null` |
+| `fresh_issue_shares` / `ofs_shares` | naye shares / Offer For Sale shares |
+| `fresh_issue_amount` / `ofs_amount` | rupaye me, jab NSE shares ki jagah amount de |
+| `updated_at` | humare paas ye record aakhri baar kab badla |
+
+---
+
+## 3. `GET /api/v1/ipos/{id}/subscription` — category-wise demand
+
+NSE ka sabse taaza category / sub-category wise data: kitne shares ke liye bid aayi (`quantity`)
+aur kitni bids (`bid_count`).
+
+```bash
+curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7/subscription"
+```
+
+```json
+{
+  "data": {
+    "ipo_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "captured_at": "2026-12-08T16:00:00+05:30",
+    "categories": [
+      {"category": "QIB", "sub_category": null, "quantity": 1250000, "bid_count": 34, "captured_at": "2026-12-08T16:00:00+05:30"},
+      {"category": "RETAIL", "sub_category": "IND", "quantity": 5480000, "bid_count": 41200, "captured_at": "2026-12-08T16:00:00+05:30"}
+    ]
+  }
+}
+```
+
+- `categories` category, phir sub_category ke kram me. `sub_category` na ho to `null`.
+- Upar wala `captured_at` = categories me sabse naya samay ("last updated" dikhane ke liye).
+- **IPO hai par abhi data nahi** (jaise upcoming IPO): `200` aur khaali list. App "abhi data
+  nahi" dikhaye:
+
+```json
+{"data": {"ipo_id": "a3f1b2c4-1d2e-4f50-8a9b-0c1d2e3f4a5b", "captured_at": null, "categories": []}}
+```
+
+- **IPO hi nahi mila**: `404 not_found`. Galat id: `422`.
+
+---
+
+## Error codes
+
+| HTTP | `code` | Kab | App kya kare |
+|---|---|---|---|
+| 422 | `validation_error` | galat query param / id / cursor | request theek karein; `details` me `loc` batata hai kaunsa (jaise `["query","status[1]"]`, `["path","id"]`, `["query","cursor"]`) |
+| 404 | `not_found` | IPO nahi mila, ya galat URL | "IPO nahi mila" dikhaayein |
+| 405 | `method_not_allowed` | GET ke alawa koi method | — |
+| 503 | `database_unavailable` | database abhi jawab nahi de raha (timeout/down) | thodi der baad dobara (retry with backoff) |
+| 503 | `database_not_configured` | server ka database set nahi | server team ko batayein |
+| 500 | `internal_error` | server ki galti | `request_id` ke saath report karein |
+
+422 ka example (submitted value kabhi wapas nahi bheji jaati):
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "The request is invalid.",
+    "details": [
+      {"loc": ["query", "status[0]"], "message": "expected value to be one of \"open, upcoming, closed, listed, archived\"", "type": "value_error"}
+    ],
+    "request_id": "0a1b2c3d4e5f60718293a4b5c6d7e8f9"
+  }
+}
+```
+
+## Health (app ke liye nahi, server monitoring ke liye)
+
+- `GET /health` — process zinda hai: `{"data":{"status":"ok"}}`
+- `GET /health/ready` — database jawab de raha hai aur API ka role `ipo_public` padh sakta hai:
+  `{"data":{"status":"ready","checks":{"database":"ok","ipo_public":"ok"}}}`. Warna `503` aur
+  `details.checks` me kaunsa check fail hua (`database_unavailable`, `ipo_public_unreadable`,
+  `not_checked` ...).

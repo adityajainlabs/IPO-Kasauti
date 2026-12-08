@@ -17,6 +17,7 @@ import (
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/db"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/ipos"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/logging"
 )
 
@@ -29,6 +30,7 @@ const APIV1Prefix = "/api/v1"
 // ReadinessChecker is what /health/ready needs from the database. *db.DB implements it.
 type ReadinessChecker interface {
 	Check(ctx context.Context) error
+	CheckIPOPublic(ctx context.Context) error
 }
 
 // App is the assembled application.
@@ -39,6 +41,8 @@ type App struct {
 	DB *db.DB
 	// Ready backs /health/ready. Nil = database not configured.
 	Ready ReadinessChecker
+	// IPOs backs /api/v1/ipos. Nil = database not configured (503). Tests may replace it.
+	IPOs ipos.Repository
 
 	Router chi.Router
 	// API is the root Huma API; V1 is the /api/v1 group that feature modules register on.
@@ -68,6 +72,7 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 		}
 		a.DB = database
 		a.Ready = database
+		a.IPOs = ipos.FromDB(database, logging.Named(root, "app.ipos"))
 	}
 
 	installHumaErrors(a.errorLog)
@@ -98,7 +103,7 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 	a.API = api
 	a.V1 = huma.NewGroup(api, APIV1Prefix)
 	registerHealth(api, a)
-	registerV1(a.V1)
+	registerV1(a)
 
 	// CORS is outermost so even 500 responses carry CORS headers.
 	var h http.Handler = requestContext(router, logging.Named(root, "app.access"), a.errorLog)
@@ -114,9 +119,10 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 // Close releases the database pool.
 func (a *App) Close() { a.DB.Close() }
 
-// registerV1 mounts every /api/v1 module (ipos, calendar, analysis, subscriptions, allotment,
-// notifications, brokers) as later phases add them. Nothing is mounted yet in Phase 1.
-func registerV1(v1 huma.API) {}
+// registerV1 mounts every /api/v1 module. Later phases add calendar, analysis, allotment ...
+func registerV1(a *App) {
+	ipos.Register(a.V1, func() ipos.Repository { return a.IPOs })
+}
 
 // addRequestIDToErrors fills request_id on every error envelope Huma writes.
 func addRequestIDToErrors(ctx huma.Context, _ string, v any) (any, error) {

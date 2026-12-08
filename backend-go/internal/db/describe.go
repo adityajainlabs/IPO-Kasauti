@@ -28,6 +28,35 @@ var sqlstateHints = map[string]string{
 // windowsConnRefused: WSAECONNREFUSED.
 const windowsConnRefused = syscall.Errno(10061)
 
+// unavailableClasses: SQLSTATE classes jo "DB abhi nahi mil raha" hain, query ki galti nahi:
+// 08 connection, 53 resources (too many connections), 57 operator intervention (statement
+// timeout, shutdown), 58 system error.
+var unavailableClasses = map[string]bool{"08": true, "53": true, "57": true, "58": true}
+
+// IsUnavailable: kya err ka matlab hai ki database abhi pahunch se bahar hai (timeout, connection
+// fail, server down/busy)? Tab API 503 deta hai. SQL ki galti ya permission jaise errors par false.
+func IsUnavailable(err error) bool {
+	if err == nil {
+		return false
+	}
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		return len(pg.Code) == 5 && unavailableClasses[pg.Code[:2]]
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || pgconn.Timeout(err) {
+		return true
+	}
+	var connect *pgconn.ConnectError
+	if errors.As(err, &connect) {
+		return true
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) {
+		return true
+	}
+	var ne net.Error
+	return errors.As(err, &ne)
+}
+
 // DescribeError: DB / connect error ka secret-free bayaan, logs aur CLI ke liye. Host, user,
 // password, URL ya Postgres ka message (usme user ka naam hota hai) kabhi nahi; sirf SQLSTATE,
 // timeout, DNS, refused, TLS jaisi kism.

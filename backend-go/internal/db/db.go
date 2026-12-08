@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
@@ -24,6 +26,7 @@ const ApplicationName = "ipo-kasauti-api"
 type DB struct {
 	pool           *pgxpool.Pool
 	acquireTimeout time.Duration
+	queryTimeout   time.Duration
 	log            *slog.Logger
 }
 
@@ -63,7 +66,7 @@ func Open(s *config.Settings, log *slog.Logger) (*DB, error) {
 	if err != nil {
 		return nil, errors.New("database pool could not be created")
 	}
-	return &DB{pool: pool, acquireTimeout: s.DBPoolTimeout + s.DBConnectTimeout, log: log}, nil
+	return &DB{pool: pool, acquireTimeout: s.DBPoolTimeout + s.DBConnectTimeout, queryTimeout: s.DBQueryTimeout, log: log}, nil
 }
 
 // Pool returns the pool for repositories. It fails with database_not_configured on a nil DB.
@@ -94,6 +97,39 @@ func (d *DB) Check(ctx context.Context) error {
 	if err := d.pool.QueryRow(ctx, "SELECT 1").Scan(&one); err != nil {
 		if d.log != nil {
 			d.log.WarnContext(ctx, "database check failed", "error", DescribeError(err), "error_type", fmt.Sprintf("%T", err))
+		}
+		return apierr.DatabaseUnavailable()
+	}
+	return nil
+}
+
+// QueryTimeout is the budget for one API database call (getting a connection included).
+func (d *DB) QueryTimeout() time.Duration {
+	if d == nil {
+		return 0
+	}
+	return d.queryTimeout
+}
+
+// IPOPublicUnreadable: ipo_public nahi mila ya role ko SELECT ka haq nahi (42P01 / 42501).
+const IPOPublicUnreadable = "ipo_public_unreadable"
+
+// CheckIPOPublic checks that this role can read public.ipo_public (an empty view is fine).
+// Failure: database_unavailable, or ipo_public_unreadable when the view is missing or the
+// role lacks SELECT. Logs only DescribeError, like Check.
+func (d *DB) CheckIPOPublic(ctx context.Context) error {
+	if d == nil {
+		return apierr.DatabaseNotConfigured()
+	}
+	ctx, cancel := context.WithTimeout(ctx, d.acquireTimeout)
+	defer cancel()
+	if _, err := d.pool.Exec(ctx, "select 1 from public.ipo_public limit 1"); err != nil {
+		if d.log != nil {
+			d.log.WarnContext(ctx, "ipo_public check failed", "error", DescribeError(err), "error_type", fmt.Sprintf("%T", err))
+		}
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && (pg.Code == "42501" || pg.Code == "42P01") {
+			return apierr.New(http.StatusServiceUnavailable, IPOPublicUnreadable, "ipo_public cannot be read.", nil)
 		}
 		return apierr.DatabaseUnavailable()
 	}

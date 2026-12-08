@@ -17,7 +17,8 @@ internal/
   config/                  settings from environment / ./.env, with validation
   logging/                 slog (text or JSON) with request id on every record
   apierr/                  {"data": ...} / {"error": {...}} envelopes and error constructors
-  db/                      pgx pool, SELECT 1 check
+  db/                      pgx pool, SELECT 1 + ipo_public readiness checks, error classification
+  ipos/                    GET /api/v1/ipos, /ipos/{id}, /ipos/{id}/subscription (views only)
   server/
     server.go              App (New): router, Huma config, error mapping, /api/v1 group
     middleware.go          request id, nosniff, access log, panic -> 500 envelope
@@ -26,7 +27,7 @@ internal/
 ```
 
 Feature modules added in later phases register on `App.V1` (the `/api/v1` group), with
-`internal/<module>/` holding handlers → services → repositories.
+`internal/<module>/` holding handlers â†’ services â†’ repositories.
 
 ## Local setup
 
@@ -56,6 +57,24 @@ transaction pooler (port 6543) works. The pool opens connections lazily and hold
 - http://127.0.0.1:8000/health
 - http://127.0.0.1:8000/health/ready
 - http://127.0.0.1:8000/docs (disabled in production unless `DOCS_ENABLED=true`)
+
+`/health/ready` checks `SELECT 1` and that the role can read `ipo_public`
+(`select 1 from ipo_public limit 1`); either failing is a 503 with `details.checks`.
+
+## IPO endpoints (Phase 3)
+
+Full client docs: `../docs/api.md`. OpenAPI: `/openapi.json`.
+
+- `GET /api/v1/ipos` – `status` (comma list, default `open,upcoming,closed`), `board`,
+  `limit` (1–100, default 20), `cursor`. Opaque keyset cursor tied to the filters.
+- `GET /api/v1/ipos/{id}` – every `ipo_public` column plus `min_investment`.
+- `GET /api/v1/ipos/{id}/subscription` – `ipo_subscription_latest`; 404 if the IPO is not in
+  `ipo_public`, 200 with an empty list if it has no data yet.
+
+The API reads only the views `ipo_public` and `ipo_subscription_latest` (role `ipo_api`),
+never tables. Every query runs under `DB_QUERY_TIMEOUT_SECONDS` (default 5). Connection
+failures and timeouts are 503 `database_unavailable`; other database errors (missing grant, SQL
+bug) are a generic 500 and only the SQLSTATE / error type is logged.
 
 ## NSE eIPO client
 
@@ -115,7 +134,8 @@ Real-database tests (local or disposable database, never production):
 TEST_DATABASE_URL=postgresql://user@127.0.0.1:5432/postgres go test ./...
 ```
 
-The sync integration tests need all migrations applied in that database. Each test runs inside a
+The sync and ipos integration tests need all migrations applied in that database; the ipos tests
+also need a role that can insert seed rows and `SET ROLE ipo_api` (a local superuser). Each test runs inside a
 transaction that is rolled back.
 
 ## API conventions
