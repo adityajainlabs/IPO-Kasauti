@@ -1,0 +1,179 @@
+package config
+
+import (
+	"encoding/base64"
+	"errors"
+	"net/url"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// DevUserID: AUTH_DEV_TOKEN wala nakli user (sirf development).
+const DevUserID = "00000000-0000-4000-8000-00000000dead"
+
+// ApplySettings: IPO apply. Enabled false = baaki sab khaali, NSE kabhi nahi.
+type ApplySettings struct {
+	Enabled bool
+	// DryRun (default true): NSE ko ek bhi call nahi. transactions/add ka jawab nakli, ipomaster
+	// MasterFile se. False par hi NSE (EIPO) chahiye.
+	DryRun bool
+	// AllowedPhones: E.164. AllowAll = "*". Khaali = koi nahi.
+	AllowedPhones map[string]bool
+	AllowAll      bool
+	// MaxAmountPaise: ek application (sabse badi bid) ki upper seema, paise me.
+	MaxAmountPaise int64
+	// NumberPrefix: application number ka shuru ([A-Z]{1,4}); baaki sequence, kul 16.
+	NumberPrefix  string
+	EncryptionKey *Secret // base64 32 byte
+	AppDBURL      *Secret // ipo_app role
+	CancelEnabled bool
+	// MasterFile: dry run me ipomaster JSON (NSE ka saved jawab, list ya {"data": [...]}).
+	MasterFile string
+	// EIPO: sirf DryRun=false par (NSE_* + EIPO_ENV).
+	EIPO *EIPOSettings
+}
+
+// DevAuth: sirf APP_ENV=development. Is token se DevUserID login hota hai.
+type DevAuth struct {
+	Token Secret
+	Phone string // E.164, khaali ho sakta hai
+}
+
+var (
+	prefixRe = regexp.MustCompile(`^[A-Z]{1,4}$`)
+	e164Re   = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
+)
+
+// maxApplyRupees: individual UPI bid ki NSE/SEBI seema (5 lakh) se zyada kabhi nahi.
+const maxApplyRupees = 500000
+
+func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
+	if tok := get("AUTH_DEV_TOKEN"); tok != "" {
+		if s.AppEnv != Development {
+			return errors.New("AUTH_DEV_TOKEN is allowed only with APP_ENV=development")
+		}
+		if len(tok) < 32 || strings.ContainsAny(tok, " <>") {
+			return errors.New("AUTH_DEV_TOKEN must be at least 32 characters, no spaces or placeholders")
+		}
+		phone := get("AUTH_DEV_PHONE")
+		if phone != "" && !e164Re.MatchString(phone) {
+			return errors.New("AUTH_DEV_PHONE must be E.164 like +919876543210")
+		}
+		s.DevAuth = &DevAuth{Token: Secret{tok}, Phone: phone}
+	}
+
+	a := ApplySettings{DryRun: true}
+	var err error
+	if a.Enabled, err = boolVar(get("APPLY_ENABLED"), false, "APPLY_ENABLED"); err != nil {
+		return err
+	}
+	if a.DryRun, err = boolVar(get("APPLY_DRY_RUN"), true, "APPLY_DRY_RUN"); err != nil {
+		return err
+	}
+	if a.CancelEnabled, err = boolVar(get("CANCEL_ENABLED"), false, "CANCEL_ENABLED"); err != nil {
+		return err
+	}
+	if !a.Enabled {
+		s.Apply = a
+		return nil
+	}
+
+	a.AllowedPhones = map[string]bool{}
+	for _, p := range strings.Split(get("APPLY_ALLOWED_PHONES"), ",") {
+		p = strings.TrimSpace(p)
+		switch {
+		case p == "":
+		case p == "*":
+			a.AllowAll = true
+		case e164Re.MatchString(p):
+			a.AllowedPhones[p] = true
+		case regexp.MustCompile(`^[1-9][0-9]{10,14}$`).MatchString(p): // 919876543210 (Supabase jaisa)
+			a.AllowedPhones["+"+p] = true
+		default:
+			return errors.New("APPLY_ALLOWED_PHONES: comma list of E.164 numbers like +919876543210 (or *)")
+		}
+	}
+	if a.AllowAll && s.IsDeployed() && !a.DryRun {
+		return errors.New("APPLY_ALLOWED_PHONES=* with real NSE orders is not allowed in staging/production yet")
+	}
+
+	max := get("APPLY_MAX_AMOUNT")
+	rupees, err := strconv.Atoi(max)
+	if max == "" || err != nil || rupees < 1 || rupees > maxApplyRupees {
+		return errors.New("APPLY_MAX_AMOUNT (rupees, 1 to 500000) is required when APPLY_ENABLED=true")
+	}
+	a.MaxAmountPaise = int64(rupees) * 100
+
+	a.NumberPrefix = get("APPLICATION_NUMBER_PREFIX")
+	if !prefixRe.MatchString(a.NumberPrefix) {
+		return errors.New("APPLICATION_NUMBER_PREFIX (1-4 capital letters) is required when APPLY_ENABLED=true")
+	}
+
+	key := get("APP_ENCRYPTION_KEY")
+	raw, err := base64.StdEncoding.DecodeString(key)
+	if key == "" || err != nil || len(raw) != 32 {
+		return errors.New("APP_ENCRYPTION_KEY (base64 of 32 random bytes) is required when APPLY_ENABLED=true")
+	}
+	a.EncryptionKey = &Secret{key}
+
+	dbURL := get("DATABASE_APP_URL")
+	if dbURL == "" {
+		return errors.New("DATABASE_APP_URL (role ipo_app) is required when APPLY_ENABLED=true")
+	}
+	normalised, err := NormaliseDatabaseURL(dbURL)
+	if err != nil {
+		return errors.New(strings.Replace(err.Error(), "DATABASE_URL", "DATABASE_APP_URL", 1))
+	}
+	if s.IsDeployed() {
+		if PrivilegedDBRoles[DBRoleName(normalised)] {
+			return errors.New("DATABASE_APP_URL must use the ipo_app role, not a privileged role")
+		}
+		u, _ := url.Parse(normalised)
+		if !secureSSLModes[u.Query().Get("sslmode")] {
+			return errors.New("DATABASE_APP_URL must set sslmode=require (or verify-ca/verify-full)")
+		}
+	}
+	a.AppDBURL = &Secret{normalised}
+
+	if a.DryRun {
+		a.MasterFile = get("APPLY_IPOMASTER_FILE")
+		if a.MasterFile == "" {
+			return errors.New("APPLY_IPOMASTER_FILE (saved ipomaster JSON) is required with APPLY_DRY_RUN=true: dry run never calls NSE")
+		}
+		if _, err := os.Stat(a.MasterFile); err != nil {
+			return errors.New("APPLY_IPOMASTER_FILE could not be read")
+		}
+	} else {
+		eipo, err := EIPOFromLookup(lookup)
+		if err != nil {
+			return err
+		}
+		if eipo == nil {
+			return errors.New("APPLY_DRY_RUN=false needs NSE_MEMBER, NSE_LOGIN_ID, NSE_PASSWORD and EIPO_ENV")
+		}
+		a.EIPO = eipo
+	}
+	s.Apply = a
+	return nil
+}
+
+func boolVar(v string, def bool, name string) (bool, error) {
+	if v == "" {
+		return def, nil
+	}
+	b, err := parseBool(v)
+	if err != nil {
+		return false, errors.New(name + " must be true or false")
+	}
+	return b, nil
+}
+
+// PhoneAllowed: apply ki ijazat (Enabled + allowlist).
+func (a *ApplySettings) PhoneAllowed(phone string) bool {
+	if !a.Enabled || phone == "" {
+		return false
+	}
+	return a.AllowAll || a.AllowedPhones[phone]
+}

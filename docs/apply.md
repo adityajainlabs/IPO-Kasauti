@@ -94,7 +94,72 @@ number, auth key, secret, aur MSG91 ka URL (usme OTP hota hai) kabhi nahi.
 **Seemayein memory me hain:** ek API process ke liye sahi. Kai instances chalein to har instance
 ki alag ginti hogi (tab DB ya Redis me le jaana hoga).
 
-## 3. Abhi baaki (aage ke commits)
+## 3. Applications (`/api/v1/applications`)
 
-Applications (`/api/v1/applications`), NSE status codes, callbacks, allotment job: apply ke
-commits ke saath yahan judenge.
+### Switches
+
+| Variable | Default | Matlab |
+|---|---|---|
+| `APPLY_ENABLED` | `false` | band = har applications endpoint 403 `apply_disabled`, `/me` me `can_apply: false` |
+| `APPLY_DRY_RUN` | `true` | NSE ko **koi** call nahi. ipomaster `APPLY_IPOMASTER_FILE` se, `transactions/add` ka jawab nakli ("DRY RUN"), rows `dry_run = true`. `false` par hi `NSE_*` padhe jaate hain |
+| `APPLY_ALLOWED_PHONES` | khaali | sirf in E.164 numbers ko apply; `*` = sab (staging/production me asli orders ke saath mana) |
+| `APPLY_MAX_AMOUNT` | — | rupee, 1 se 500000; sabse badi bid par |
+| `APPLICATION_NUMBER_PREFIX` | — | `[A-Z]{1,4}`; number = prefix + sequence, kul 16 (`KAS0000000000042`) |
+| `APP_ENCRYPTION_KEY` | — | base64 32 byte. HKDF se do keys: AES-256-GCM (investor data) aur HMAC (PAN, request). Kabhi badalna mat |
+| `DATABASE_APP_URL` | — | role `ipo_app` |
+| `AUTH_DEV_TOKEN`, `AUTH_DEV_PHONE` | — | sirf `APP_ENV=development`: Supabase ke bina ek dev user |
+
+Live mode (`APPLY_DRY_RUN=false`): eIPO client API ke saath banta hai par login pehli zaroorat par;
+ghante me max 6 login; har login se pehle `.eipo_login_failures` (24 ghante me 2 failed = band).
+
+### `POST /api/v1/applications` ka kram
+
+1. Login + switch + allowlist (403). Header `Idempotency-Key` (8-64 `[A-Za-z0-9_-]`).
+2. Wahi key pehle aa chuki: body same = wahi application (200, `Idempotent-Replayed: true`, naya
+   order nahi, window band ho to bhi); body alag = 422 `idempotency_key_reused`.
+3. Per user 10 nayi koshish ghante me (429; process ke andar, ek instance ke liye).
+4. Validation, NSE se pehle (422; `details` me sirf field aur code, value kabhi nahi):
+   - investor: PAN `[A-Z]{5}[0-9]{4}[A-Z]` aur 4th akshar `P`; NSDL: `dp_id` `IN` + 6 ank,
+     `client_ben_id` 8 ank; CDSL: `client_ben_id` 16 ank, `dp_id` nahi; UPI `naam@handle` (45 tak);
+     naam optional (50 tak, sirf akshar).
+   - IPO `ipo_public` me ho aur ipomaster me (sirf `EQUITY`; rights aur discount abhi nahi).
+   - har bid: quantity ≥ `minBidQuantity` aur `lotSize` ka multiple; price band ke andar, tick par,
+     2 decimal tak; cut-off par price nahi, amount = quantity × `cutOffPrice`; 1-3 bids, duplicate nahi.
+   - **sabse badi bid** ka amount jis IND + UPI band (`minValue`..`maxValue`) me aaye wahi `ca_code`
+     (RETAIL / INDIV / NIB). Us band ke `allowCutOff`, `maxQuantity`, `maxUpiLimit` aur
+     `APPLY_MAX_AMOUNT` laagu.
+   - samay IST: bidding dates ke beech, us category ke `startTime`..`endTime`; aakhri din
+     `lastDayEndTime` (SME me 16:00).
+5. DB me `pending` row (investor data encrypted, `pan_hmac`, bids, `application.created` event),
+   **commit**. Ek user ya ek PAN ki ek IPO me pehle se chalti application = 409 `application_exists`
+   (dry run rows nahi gini jaati).
+6. NSE `transactions/add` **ek baar** (15 s). App ka connection toot jaaye to bhi nateeja save hota hai.
+
+| NSE ka nateeja | Row | HTTP |
+|---|---|---|
+| application success, saari bids success | `submitted` | 201 |
+| application failed, koi bid success nahi | `failed` | 201 |
+| adhura (kuch bids success, kuch failed) | `pending` | 202 |
+| request NSE tak nahi gayi, ya NSE ne 4xx diya | `failed` | 201 |
+| timeout, 5xx, 401, samajh na aaya jawab | `pending` (dobara add **kabhi nahi**) | 202 |
+
+### Pending kaise pakka hota hai
+
+`GET /api/v1/applications/{id}` par, agar row `pending` ya `submitted` hai (dry run nahi) aur
+pichhli jaanch 30 s se purani hai, to `transactions/fetch`. Mila = NSE ke jawab se update
+(`submitted` wapas nahi girta, sirf DP/UPI flags badalte hain). `pending` aur 10 min baad bhi NSE
+par nahi = `failed` ("NSE par application nahi mili"); tab user dobara apply kar sakta hai.
+Background loop abhi nahi: jaanch tab hoti hai jab app detail kholta hai.
+
+### Kya kahan jaata hai
+
+- `investor_enc`: PAN, depository, DP id, BO id, UPI, naam (AES-256-GCM, AAD = application id).
+- saaf: `pan_last4`, `pan_hmac` (keyed), `upi_masked` (`in***@okhdfc`).
+- `application_events`: request ka saar (symbol, ca_code, bids, amount) aur NSE jawab (status,
+  reason codes, bid reference). Reason text `RedactPII` ke baad. Investor values kabhi nahi.
+- Logs: application id aur error type. PAN, UPI, token kabhi nahi.
+
+### Abhi baaki
+
+Cancel (`CANCEL_ENABLED`, NSE ke asli samples ke baad), `GET /applications/{id}/allotment`,
+callbacks (`appdpstatus`, `apppaystatus`), `cmd/allotment`.

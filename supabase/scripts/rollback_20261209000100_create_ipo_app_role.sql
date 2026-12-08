@@ -1,4 +1,5 @@
 -- Rollback for supabase/migrations/20261209000100_create_ipo_app_role.sql. Haath se chalao,
+-- rollback_20261209000200 ke BAAD,
 -- rollback_20261209000000 se PEHLE.
 --
 -- Pehle API ka apply band karo (APPLY_ENABLED=false) aur DATABASE_APP_URL hatao.
@@ -7,6 +8,14 @@
 -- pg_terminate_backend transactional nahi: DROP ROLE fail ho to bhi sessions band ho chuke honge.
 -- Koi table data nahi badalta.
 begin;
+
+do $$
+begin
+    if exists (select 1 from information_schema.columns
+                where table_schema = 'public' and table_name = 'applications' and column_name = 'dry_run') then
+        raise exception 'pehle rollback_20261209000200_applications_dry_run.sql chalao';
+    end if;
+end $$;
 
 alter role ipo_app nologin;                          -- naye sessions band
 

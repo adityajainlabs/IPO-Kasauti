@@ -322,6 +322,114 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7/
 
 ---
 
+## 4. Applications (IPO apply, login zaroori)
+
+Sab par `Authorization: Bearer <accessToken>`. Pehle `GET /api/v1/me` dekhein: `can_apply: false` ho
+to apply ka button na dikhaayein (server 403 `apply_disabled` dega). `dry_run: true` wali
+application NSE ko nahi gayi (testing); app me "TEST" jaisa saaf likhein.
+
+### `POST /api/v1/applications` — apply
+
+Header `Idempotency-Key`: har naye apply par nayi random value (8-64 akshar `A-Z a-z 0-9 _ -`,
+jaise UUID). Network toot jaaye to **usi key** aur usi body se dobara bhejein: naya order nahi
+banta, wahi application milti hai (`200`, header `Idempotent-Replayed: true`). Key ko apply screen
+par ek baar banayein, har tap par nahi.
+
+```json
+{
+  "ipo_id": "0f6c1d0e-3b0a-4b8e-9a3f-2c7d9e1f4a55",
+  "bids": [
+    {"quantity": 98, "at_cut_off": true},
+    {"quantity": 196, "at_cut_off": false, "price": 150}
+  ],
+  "investor": {
+    "pan": "ABCPE1234F",
+    "depository": "NSDL",
+    "dp_id": "IN301234",
+    "client_ben_id": "12345678",
+    "upi": "name@okhdfc",
+    "client_name": "Asha Verma"
+  }
+}
+```
+
+- `bids`: 1 se 3. Cut-off par `price` mat bhejein. Price rupee me, 2 decimal tak.
+- CDSL: `"depository": "CDSL"`, `client_ben_id` 16 ank, `dp_id` mat bhejein.
+- Category server tay karta hai: sabse badi bid ka amount jis band me aaye (2 lakh tak RETAIL,
+  SME me INDIV, upar NIB). Jawab ke `ca_code` me.
+
+Jawab (`201` = NSE ne jawab de diya, `202` = abhi pakka nahi):
+
+```json
+{
+  "data": {
+    "id": "6b0e2f43-9a51-4c1e-8f1d-0b9c1a2d3e4f",
+    "application_number": "KAS0000000000042",
+    "ipo_id": "0f6c1d0e-3b0a-4b8e-9a3f-2c7d9e1f4a55",
+    "symbol": "GUJVICTORY",
+    "status": "submitted",
+    "dry_run": false,
+    "category": "IND",
+    "ca_code": "RETAIL",
+    "amount": 29400,
+    "pan_masked": "XXXXXX234F",
+    "upi_masked": "na***@okhdfc",
+    "nse": {
+      "status": "success", "reason_code": 0, "reason": null,
+      "dp_verification": "pending", "dp_ver_fail_code": null, "dp_ver_reason": null,
+      "upi_payment_status": null, "upi_amount_blocked": null,
+      "checked_at": "2026-12-09T05:30:02Z"
+    },
+    "bids": [
+      {"bid_no": 1, "quantity": 98, "at_cut_off": true, "price": null, "amount": 14896,
+       "bid_reference_number": "2026120900000011", "status": "success", "reason_code": null, "reason": null},
+      {"bid_no": 2, "quantity": 196, "at_cut_off": false, "price": 150, "amount": 29400,
+       "bid_reference_number": "2026120900000012", "status": "success", "reason_code": null, "reason": null}
+    ],
+    "created_at": "2026-12-09T05:30:00Z",
+    "updated_at": "2026-12-09T05:30:02Z"
+  }
+}
+```
+
+| `status` | Matlab | App kya kare |
+|---|---|---|
+| `submitted` | NSE ne application le li | "UPI app me mandate approve karein" dikhaayein |
+| `pending` | NSE ka pakka jawab nahi aaya | "Pakka ho raha hai" + thodi der baad `GET /applications/{id}`; **dobara apply mat karayein** |
+| `failed` | NSE ne nahi li / NSE tak nahi gayi | `nse.reason` dikhaayein; naye `Idempotency-Key` se dobara apply ho sakta hai |
+| `cancelled` | (cancel abhi band) | — |
+
+`bid_reference_number` string hai (16 ank, JS number me na toote). PAN/UPI jawab me kabhi poore nahi.
+
+### `GET /api/v1/applications` — meri applications
+
+Aakhri 50, nayi pehle. Har item upar jaisa.
+
+### `GET /api/v1/applications/{id}` — ek application
+
+`pending`/`submitted` par server NSE se taaza haal le aata hai (30 s me ek baar). Doosre user ki
+application = 404.
+
+### Apply ke error
+
+| HTTP | `code` | Kab |
+|---|---|---|
+| 403 | `apply_disabled` | is account ke liye apply band |
+| 409 | `application_exists` | is IPO me is account ya is PAN ki application pehle se chal rahi hai |
+| 422 | `validation_error` | galat field; `details`: `[{"field": "bids[0].price", "code": "outside_price_band"}]` |
+| 422 | `idempotency_key_reused` | wahi key, alag body |
+| 429 | `rate_limited` | ek ghante me 10 se zyada koshish |
+| 503 | `service_unavailable` | NSE ka IPO data abhi nahi mila; thodi der baad |
+
+`validation_error` ke `code`: `invalid_pan`, `pan_not_individual`, `invalid_depository`,
+`invalid_dp_id`, `not_allowed_for_cdsl`, `invalid_client_ben_id`, `invalid_upi`,
+`invalid_client_name`, `unknown_ipo`, `not_open_on_nse`, `issue_type_not_supported`,
+`bidding_not_started`, `bidding_closed`, `outside_bidding_hours`, `one_to_three_bids`,
+`must_be_positive`, `below_min_bid_quantity`, `not_multiple_of_lot`, `invalid_price`,
+`outside_price_band`, `not_on_tick`, `not_allowed_with_cut_off`, `cut_off_not_allowed`,
+`duplicate_bid`, `amount_outside_category_bands`, `above_upi_limit`, `above_apply_max_amount`,
+`above_max_quantity`, `discount_not_supported`, `ipo_master_incomplete`, `invalid_idempotency_key`.
+
 ## Error codes
 
 | HTTP | `code` | Kab | App kya kare |
@@ -333,6 +441,7 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7/
 | 503 | `database_unavailable` | database abhi jawab nahi de raha (timeout/down) | thodi der baad dobara (retry with backoff) |
 | 503 | `database_not_configured` | server ka database set nahi | server team ko batayein |
 | 503 | `auth_not_configured` | server par login (Supabase) set nahi | server team ko batayein |
+| 403/409/429 | apply ke codes | `POST /applications` | section 4 dekhein |
 | 500 | `internal_error` | server ki galti | `request_id` ke saath report karein |
 
 422 ka example (submitted value kabhi wapas nahi bheji jaati):

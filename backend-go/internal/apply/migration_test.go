@@ -173,3 +173,27 @@ func TestMinBidRollbackGuardsIPOApp(t *testing.T) {
 		t.Fatal("ipo_app guard missing or after drop view")
 	}
 }
+
+func TestDryRunMigrationText(t *testing.T) {
+	sql := sqlText(t, "../../../supabase/migrations/20261209000200_applications_dry_run.sql")
+	for _, w := range []string{
+		"add column dry_run boolean not null default false",
+		"where status in ('pending', 'submitted') and not dry_run;",
+		"values ('20261209000200', 'applications_dry_run') on conflict do nothing",
+	} {
+		if !strings.Contains(sql, w) {
+			t.Fatalf("migration me nahi: %s", w)
+		}
+	}
+	if strings.Count(sql, "and not dry_run") != 2 || strings.Contains(sql, "grant ") || strings.Contains(sql, "policy") {
+		t.Fatal("dono index, koi grant/policy nahi")
+	}
+	rb := sqlText(t, "../../../supabase/scripts/rollback_20261209000200_applications_dry_run.sql")
+	if !strings.Contains(rb, "delete from public.applications where dry_run;") || strings.Contains(rb, "cascade") {
+		t.Fatal("rollback sirf dry run rows mitaye")
+	}
+	role := sqlText(t, rbRole)
+	if g, d := strings.Index(role, "pehle rollback_20261209000200"), strings.Index(role, "drop role ipo_app;"); g < 0 || g > d {
+		t.Fatal("role rollback dry_run guard")
+	}
+}

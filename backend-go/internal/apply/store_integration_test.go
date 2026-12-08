@@ -1,0 +1,155 @@
+package apply
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// TEST_DATABASE_URL: sab migrations (20261209000200 tak) lagi hon, aur user ko SET ROLE ipo_app ka
+// haq ho (local superuser). Seed admin se; store ki saari queries ipo_app ke roop me.
+func integrationStore(t *testing.T) (*PGStore, *pgxpool.Pool) {
+	t.Helper()
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	admin, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(admin.Close)
+	var ok bool
+	if err := admin.QueryRow(ctx, `select to_regclass('public.applications') is not null and exists
+		(select 1 from information_schema.columns where table_name = 'applications' and column_name = 'dry_run')`).Scan(&ok); err != nil || !ok {
+		t.Skip("applications migrations not applied")
+	}
+	cfg, _ := pgxpool.ParseConfig(url)
+	cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
+		_, err := c.Exec(ctx, "set role ipo_app")
+		return err
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := pool.Ping(ctx); err != nil {
+		t.Skip("cannot SET ROLE ipo_app: ", err)
+	}
+	_, err = admin.Exec(ctx, `insert into public.ipos (id, company_name, name_key, symbol, board, status, primary_source,
+		open_date, close_date, needs_review) values ('11111111-1111-4111-8111-111111111111', 'Guj Victory', 'guj victory',
+		'GUJVICTORY', 'mainboard', 'open', 'nse', current_date, current_date + 2, false) on conflict (id) do nothing`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx := context.Background()
+		admin.Exec(ctx, `delete from public.application_events where application_id in (select id from public.applications where ipo_id = '11111111-1111-4111-8111-111111111111')`)
+		admin.Exec(ctx, `delete from public.application_bids where application_id in (select id from public.applications where ipo_id = '11111111-1111-4111-8111-111111111111')`)
+		admin.Exec(ctx, `delete from public.applications where ipo_id = '11111111-1111-4111-8111-111111111111'`)
+		admin.Exec(ctx, `delete from public.ipos where id = '11111111-1111-4111-8111-111111111111'`)
+	})
+	return &PGStore{Pool: pool, Timeout: 5 * time.Second}, admin
+}
+
+func TestIntegrationStoreLifecycle(t *testing.T) {
+	st, admin := integrationStore(t)
+	ctx := context.Background()
+	k, _ := NewKeys(testKey)
+
+	ipo, err := st.IPO(ctx, ipoID)
+	if err != nil || ipo.Symbol != "GUJVICTORY" {
+		t.Fatal(err)
+	}
+	if _, err := st.IPO(ctx, "22222222-1111-4111-8111-111111111111"); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+
+	newApp := func(user, key string, dry bool, pan string) NewApplication {
+		id, _ := newUUID()
+		enc, _ := k.Seal(id, []byte(`{"pan":"`+pan+`"}`))
+		return NewApplication{ID: id, UserID: user, IPOID: ipoID, Symbol: "GUJVICTORY", CaCode: "RETAIL",
+			AmountPaise: 2940000, IdemKey: key, RequestHash: k.RequestHash([]byte(key)), InvestorEnc: enc,
+			PANLast4: pan[6:], PANHMAC: k.PANHash(pan), UPIMasked: "in***@okhdfc", DryRun: dry, Prefix: "TST",
+			Bids: []PlanBid{{No: 1, Quantity: 98, AtCutOff: true, EffPaise: 15200, AmountPaise: 1489600},
+				{No: 2, Quantity: 196, PricePaise: 15000, EffPaise: 15000, AmountPaise: 2940000}},
+			Event: map[string]any{"symbol": "GUJVICTORY"}}
+	}
+
+	a, err := st.Create(ctx, newApp(alice.ID, "key-int-0001", false, "ABCPE1234F"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Status != "pending" || a.AmountPaise != 2940000 || len(a.Number) != 16 || a.Number[:3] != "TST" ||
+		len(a.Bids) != 2 || a.Bids[0].PricePaise != nil || *a.Bids[1].PricePaise != 15000 {
+		t.Fatalf("%+v", a)
+	}
+	if _, err := st.Create(ctx, newApp(alice.ID, "key-int-0001", false, "ABCPE9999F")); !errors.Is(err, ErrDuplicateKey) {
+		t.Fatal("dup key:", err)
+	}
+	if _, err := st.Create(ctx, newApp(alice.ID, "key-int-0002", false, "ABCPE9999F")); !errors.Is(err, ErrActiveExists) {
+		t.Fatal("same user:", err)
+	}
+	if _, err := st.Create(ctx, newApp(bob.ID, "key-int-0003", false, "ABCPE1234F")); !errors.Is(err, ErrActiveExists) {
+		t.Fatal("same PAN:", err)
+	}
+	// Dry run row asli ko nahi rokti.
+	if _, err := st.Create(ctx, newApp(alice.ID, "key-int-0004", true, "ABCPE1234F")); err != nil {
+		t.Fatal("dry run blocked:", err)
+	}
+
+	got, err := st.FindByKey(ctx, alice.ID, "key-int-0001")
+	if err != nil || got.ID != a.ID || string(got.RequestHash) != string(k.RequestHash([]byte("key-int-0001"))) {
+		t.Fatal(err)
+	}
+	if none, err := st.FindByKey(ctx, bob.ID, "key-int-0001"); none != nil || err != nil {
+		t.Fatal("other user's key")
+	}
+
+	ok, ref, code, reason, flag, blocked := "success", int64(2026120900000011), int32(0), "theek", "S", int64(2940000)
+	upi := int32(100)
+	ts := "09-12-2026 11:00:00"
+	now := time.Now().Truncate(time.Microsecond)
+	if err := st.SaveOutcome(ctx, a.ID, Outcome{Status: "submitted", NSEStatus: &ok, NSEReasonCode: &code, NSEReason: &reason,
+		DPVerStatus: &flag, UPIPaymentStatus: &upi, UPIAmtBlockedPaise: &blocked, NSETimestamp: &ts,
+		Bids: []BidOutcome{{No: 2, RefNo: &ref, Status: &ok}}}, now); err != nil {
+		t.Fatal(err)
+	}
+	got, err = st.Get(ctx, alice.ID, a.ID)
+	if err != nil || got.Status != "submitted" || *got.DPVerStatus != "S" || *got.UPIAmtBlockedPaise != 2940000 ||
+		*got.Bids[1].RefNo != ref || *got.Bids[1].Status != "success" || got.Bids[0].Status != nil || !got.NSECheckedAt.Equal(now) {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if _, err := st.Get(ctx, bob.ID, a.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatal("other user")
+	}
+	list, err := st.List(ctx, alice.ID, 50)
+	if err != nil || len(list) != 2 || len(list[0].Bids) != 2 {
+		t.Fatalf("%v %d", err, len(list))
+	}
+	if err := st.Touch(ctx, a.ID, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddEvent(ctx, a.ID, "nse.add.response", 200, map[string]any{"status": "success"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddEvent(ctx, "", "callback.unknown", 0, map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+
+	// investor_enc saaf PAN nahi; events me bhi nahi.
+	var blob []byte
+	var events int
+	admin.QueryRow(ctx, `select investor_enc from public.applications where id = $1`, a.ID).Scan(&blob)
+	admin.QueryRow(ctx, `select count(*) from public.application_events where application_id = $1 and payload::text like '%ABCPE%'`, a.ID).Scan(&events)
+	if p, err := k.Open(a.ID, blob); err != nil || string(p) != `{"pan":"ABCPE1234F"}` || events != 0 {
+		t.Fatal("encryption/events")
+	}
+}

@@ -1,0 +1,478 @@
+package apply
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/humatest"
+
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
+)
+
+// --- nakli store (DB constraints jaisa) ---
+
+type fakeStore struct {
+	mu     sync.Mutex
+	apps   map[string]*Application
+	keys   map[string]string // user|key -> id
+	pans   map[string][]byte
+	ipos   map[string]IPORef
+	events []string
+	blobs  [][]byte
+	seq    int64
+}
+
+func newFakeStore() *fakeStore {
+	return &fakeStore{apps: map[string]*Application{}, keys: map[string]string{}, pans: map[string][]byte{},
+		ipos: map[string]IPORef{"11111111-1111-4111-8111-111111111111": {ID: "11111111-1111-4111-8111-111111111111", Symbol: "GUJVICTORY"}}}
+}
+
+func (f *fakeStore) IPO(_ context.Context, id string) (*IPORef, error) {
+	if r, ok := f.ipos[id]; ok {
+		return &r, nil
+	}
+	return nil, ErrNotFound
+}
+
+func (f *fakeStore) copy(a *Application) *Application {
+	c := *a
+	c.Bids = append([]StoredBid(nil), a.Bids...)
+	return &c
+}
+
+func (f *fakeStore) FindByKey(_ context.Context, user, key string) (*Application, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if id, ok := f.keys[user+"|"+key]; ok {
+		return f.copy(f.apps[id]), nil
+	}
+	return nil, nil
+}
+
+func active(a *Application) bool {
+	return !a.DryRun && (a.Status == "pending" || a.Status == "submitted")
+}
+
+func (f *fakeStore) Create(_ context.Context, n NewApplication) (*Application, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.keys[n.UserID+"|"+n.IdemKey]; ok {
+		return nil, ErrDuplicateKey
+	}
+	for id, a := range f.apps {
+		if active(a) && !n.DryRun && a.IPOID == n.IPOID && (a.UserID == n.UserID || bytes.Equal(f.pans[id], n.PANHMAC)) {
+			return nil, ErrActiveExists
+		}
+	}
+	f.seq++
+	num, _ := applicationNumber(n.Prefix, f.seq)
+	a := &Application{ID: n.ID, UserID: n.UserID, IPOID: n.IPOID, Symbol: n.Symbol, Number: num, CaCode: n.CaCode,
+		Status: "pending", DryRun: n.DryRun, AmountPaise: n.AmountPaise, PANLast4: n.PANLast4, UPIMasked: n.UPIMasked,
+		RequestHash: n.RequestHash, CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	for _, b := range n.Bids {
+		sb := StoredBid{No: int16(b.No), Quantity: b.Quantity, AtCutOff: b.AtCutOff, AmountPaise: b.AmountPaise}
+		if !b.AtCutOff {
+			p := b.PricePaise
+			sb.PricePaise = &p
+		}
+		a.Bids = append(a.Bids, sb)
+	}
+	f.apps[n.ID], f.keys[n.UserID+"|"+n.IdemKey], f.pans[n.ID] = a, n.ID, n.PANHMAC
+	f.blobs = append(f.blobs, n.InvestorEnc)
+	ev, _ := json.Marshal(n.Event)
+	f.events = append(f.events, "application.created "+string(ev))
+	return f.copy(a), nil
+}
+
+func (f *fakeStore) SaveOutcome(_ context.Context, id string, o Outcome, at time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a := f.apps[id]
+	a.Status, a.NSEStatus, a.NSEReason, a.DPVerStatus, a.NSECheckedAt = o.Status, o.NSEStatus, o.NSEReason, o.DPVerStatus, &at
+	for _, b := range o.Bids {
+		for i := range a.Bids {
+			if a.Bids[i].No == b.No {
+				a.Bids[i].RefNo, a.Bids[i].Status = b.RefNo, b.Status
+			}
+		}
+	}
+	return nil
+}
+
+func (f *fakeStore) Touch(_ context.Context, id string, at time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.apps[id].NSECheckedAt = &at
+	return nil
+}
+
+func (f *fakeStore) Get(_ context.Context, user, id string) (*Application, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if a, ok := f.apps[id]; ok && a.UserID == user {
+		return f.copy(a), nil
+	}
+	return nil, ErrNotFound
+}
+
+func (f *fakeStore) List(_ context.Context, user string, _ int) ([]Application, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []Application
+	for _, a := range f.apps {
+		if a.UserID == user {
+			out = append(out, *f.copy(a))
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) AddEvent(_ context.Context, _ string, kind string, _ int, p map[string]any) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, _ := json.Marshal(p)
+	f.events = append(f.events, kind+" "+string(b))
+	return nil
+}
+
+// --- nakli NSE ---
+
+type fakeNSE struct {
+	adds    atomic.Int32
+	fetches atomic.Int32
+	addFn   func(*eipo.AddRequest) (*eipo.Transaction, error)
+	fetchFn func() ([]eipo.Transaction, error)
+	last    *eipo.AddRequest
+	gate    chan struct{}
+}
+
+func (n *fakeNSE) AddTransaction(_ context.Context, r *eipo.AddRequest) (*eipo.Transaction, error) {
+	n.adds.Add(1)
+	n.last = r
+	if n.gate != nil {
+		<-n.gate
+	}
+	return n.addFn(r)
+}
+
+func (n *fakeNSE) FetchTransactions(context.Context, string, string) ([]eipo.Transaction, error) {
+	n.fetches.Add(1)
+	if n.fetchFn == nil {
+		return nil, nil
+	}
+	return n.fetchFn()
+}
+
+func success(r *eipo.AddRequest) (*eipo.Transaction, error) {
+	t := &eipo.Transaction{ApplicationNumber: eipo.Text(r.ApplicationNumber), Status: "success", DPVerStatusFlag: "P"}
+	for i, b := range r.Bids {
+		t.Bids = append(t.Bids, eipo.Bid{Remark: eipo.Text(b.Remark), Status: "success",
+			BidReferenceNumber: eipo.NewNumber(float64(2026120900000011 + i))})
+	}
+	return t, nil
+}
+
+type fileLike map[string]*eipo.IPOMaster
+
+func (m fileLike) Get(_ context.Context, s string) (*eipo.IPOMaster, error) { return m[s], nil }
+
+const ipoID = "11111111-1111-4111-8111-111111111111"
+
+var (
+	alice = auth.User{ID: "aaaaaaaa-0000-4000-8000-000000000001", Phone: "+919876543210"}
+	bob   = auth.User{ID: "bbbbbbbb-0000-4000-8000-000000000002", Phone: "+919812345678"}
+)
+
+func newService(t *testing.T, nse *fakeNSE) (*Service, *fakeStore, *bytes.Buffer) {
+	t.Helper()
+	k, _ := NewKeys(testKey)
+	st := newFakeStore()
+	logs := &bytes.Buffer{}
+	now := openTime
+	return &Service{Store: st, NSE: nse, Masters: fileLike{"GUJVICTORY": master(t, gujJSON)}, Keys: k,
+		Prefix: "KAS", MaxAmountPaise: 500000 * 100, Allowed: func(p string) bool { return p == alice.Phone || p == bob.Phone },
+		Log: slog.New(slog.NewTextHandler(logs, nil)), Now: func() time.Time { return now }}, st, logs
+}
+
+func body() ApplyBody {
+	return ApplyBody{IPOID: ipoID, Bids: []BidInput{{Quantity: 98, AtCutOff: true}, {Quantity: 196, Price: price(150)}},
+		Investor: goodInvestor()}
+}
+
+func apiCode(err error) string {
+	var e *apierr.Error
+	if errors.As(err, &e) {
+		return e.Code()
+	}
+	return "?"
+}
+
+func TestSubmitSuccessSendsOnceAndMasks(t *testing.T) {
+	nse := &fakeNSE{addFn: success}
+	s, st, logs := newService(t, nse)
+	r, err := s.Submit(context.Background(), alice, "key-00000001", body())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.App.Status != "submitted" || r.Replayed || nse.adds.Load() != 1 || r.App.CaCode != "RETAIL" {
+		t.Fatalf("%+v adds=%d", r.App, nse.adds.Load())
+	}
+	if r.App.Number != "KAS0000000000001" || nse.last.ApplicationNumber != r.App.Number || nse.last.PAN.Reveal() != "ABCPE1234F" {
+		t.Fatal("request")
+	}
+	if b := nse.last.Bids; b[0].Price != "" || b[0].Amount != "14896" || b[1].Price != "150" || b[1].Remark != "b2" {
+		t.Fatalf("bids %+v", b)
+	}
+	if *r.App.Bids[1].RefNo != 2026120900000012 {
+		t.Fatal("ref")
+	}
+	v, _ := json.Marshal(View(r.App))
+	all := string(v) + strings.Join(st.events, "\n") + logs.String() + string(bytes.Join(st.blobs, nil))
+	for _, secret := range []string{"ABCPE1234F", "investor.name@okhdfc", "12345678", "IN301234", "Test Investor"} {
+		if strings.Contains(all, secret) {
+			t.Fatalf("%q leaked", secret)
+		}
+	}
+	if !strings.Contains(string(v), `"pan_masked":"XXXXXX234F"`) || !strings.Contains(string(v), `"bid_reference_number":"2026120900000012"`) {
+		t.Fatal(string(v))
+	}
+}
+
+func TestSubmitIdempotency(t *testing.T) {
+	nse := &fakeNSE{addFn: success}
+	s, _, _ := newService(t, nse)
+	ctx := context.Background()
+	first, _ := s.Submit(ctx, alice, "key-00000001", body())
+	// Baad me window band ho jaaye tab bhi replay.
+	s.Now = func() time.Time { return openTime.Add(72 * time.Hour) }
+	again, err := s.Submit(ctx, alice, "key-00000001", body())
+	if err != nil || !again.Replayed || again.App.ID != first.App.ID || nse.adds.Load() != 1 {
+		t.Fatalf("%v %+v", err, again)
+	}
+	changed := body()
+	changed.Bids[1].Quantity = 294
+	if _, err := s.Submit(ctx, alice, "key-00000001", changed); apiCode(err) != "idempotency_key_reused" {
+		t.Fatal(err)
+	}
+	if _, err := s.Submit(ctx, alice, "bad key", body()); apiCode(err) != "validation_error" {
+		t.Fatal(err)
+	}
+}
+
+func TestSubmitConcurrentSameKeyOneAdd(t *testing.T) {
+	nse := &fakeNSE{addFn: success, gate: make(chan struct{})}
+	s, _, _ := newService(t, nse)
+	var wg sync.WaitGroup
+	results := make([]*SubmitResult, 5)
+	for i := range results {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i], _ = s.Submit(context.Background(), alice, "key-00000009", body())
+		}()
+	}
+	time.Sleep(50 * time.Millisecond)
+	close(nse.gate)
+	wg.Wait()
+	if nse.adds.Load() != 1 {
+		t.Fatalf("adds = %d", nse.adds.Load())
+	}
+	for _, r := range results {
+		if r == nil || r.App.Number != "KAS0000000000001" {
+			t.Fatal("all callers get the same application")
+		}
+	}
+}
+
+func TestSubmitUnknownOutcomeStaysPendingThenFetch(t *testing.T) {
+	nse := &fakeNSE{addFn: func(*eipo.AddRequest) (*eipo.Transaction, error) {
+		return nil, &eipo.Error{Op: "add", Msg: "timeout", Kind: eipo.ErrUnknownOutcome}
+	}}
+	s, st, _ := newService(t, nse)
+	r, err := s.Submit(context.Background(), alice, "key-00000002", body())
+	if err != nil || r.App.Status != "pending" || nse.adds.Load() != 1 {
+		t.Fatalf("%v %+v", err, r)
+	}
+	// 10s baad: 30s ka gap nahi hua, fetch nahi.
+	s.Now = func() time.Time { return openTime.Add(10 * time.Second) }
+	if a, _ := s.Get(context.Background(), alice, r.App.ID); a.Status != "pending" || nse.fetches.Load() != 0 {
+		t.Fatal("fetched too early")
+	}
+	nse.fetchFn = func() ([]eipo.Transaction, error) {
+		t, _ := success(&eipo.AddRequest{ApplicationNumber: r.App.Number,
+			Bids: []eipo.BidRequest{{Remark: "b1"}, {Remark: "b2"}}})
+		return []eipo.Transaction{*t}, nil
+	}
+	s.Now = func() time.Time { return openTime.Add(time.Minute) }
+	a, _ := s.Get(context.Background(), alice, r.App.ID)
+	if a.Status != "submitted" || nse.fetches.Load() != 1 || nse.adds.Load() != 1 {
+		t.Fatalf("%s fetches=%d adds=%d", a.Status, nse.fetches.Load(), nse.adds.Load())
+	}
+	if !strings.Contains(strings.Join(st.events, "\n"), "nse.add.unknown") {
+		t.Fatal("event")
+	}
+}
+
+func TestPendingNotFoundOnNSEFailsAfterTenMinutes(t *testing.T) {
+	nse := &fakeNSE{addFn: func(*eipo.AddRequest) (*eipo.Transaction, error) {
+		return nil, &eipo.Error{Op: "add", Kind: eipo.ErrUnknownOutcome}
+	}}
+	s, st, _ := newService(t, nse)
+	r, _ := s.Submit(context.Background(), alice, "key-00000003", body())
+	st.apps[r.App.ID].CreatedAt = openTime
+	s.Now = func() time.Time { return openTime.Add(5 * time.Minute) }
+	if a, _ := s.Get(context.Background(), alice, r.App.ID); a.Status != "pending" {
+		t.Fatal(a.Status)
+	}
+	s.Now = func() time.Time { return openTime.Add(11 * time.Minute) }
+	if a, _ := s.Get(context.Background(), alice, r.App.ID); a.Status != "failed" {
+		t.Fatal(a.Status)
+	}
+	// failed ke baad naya apply ho sakta hai.
+	nse.addFn = success
+	if r2, err := s.Submit(context.Background(), alice, "key-00000004", body()); err != nil || r2.App.Status != "submitted" {
+		t.Fatal(err)
+	}
+}
+
+func TestSubmitRejectedAndPartial(t *testing.T) {
+	nse := &fakeNSE{addFn: func(*eipo.AddRequest) (*eipo.Transaction, error) {
+		return nil, &eipo.Error{Op: "add", Msg: "HTTP 403", Kind: eipo.ErrRejected}
+	}}
+	s, _, _ := newService(t, nse)
+	r, _ := s.Submit(context.Background(), alice, "key-00000005", body())
+	if r.App.Status != "failed" {
+		t.Fatal(r.App.Status)
+	}
+	nse.addFn = func(req *eipo.AddRequest) (*eipo.Transaction, error) {
+		t, _ := success(req)
+		t.Status, t.Bids[1].Status, t.Reason = "failed", "failed", "Bid rejected for PAN ABCPE1234F"
+		return t, nil
+	}
+	r, _ = s.Submit(context.Background(), alice, "key-00000006", body())
+	if r.App.Status != "pending" || strings.Contains(*r.App.NSEReason, "ABCPE1234F") {
+		t.Fatalf("%s %s", r.App.Status, *r.App.NSEReason)
+	}
+	nse.addFn = func(req *eipo.AddRequest) (*eipo.Transaction, error) {
+		t, _ := success(req)
+		t.Status, t.Bids[0].Status, t.Bids[1].Status = "failed", "failed", "failed"
+		return t, nil
+	}
+	// pending wali active hai: 409.
+	if _, err := s.Submit(context.Background(), alice, "key-00000007", body()); apiCode(err) != "application_exists" {
+		t.Fatal(err)
+	}
+}
+
+func TestSubmitActivePerPANAndAccess(t *testing.T) {
+	nse := &fakeNSE{addFn: success}
+	s, _, _ := newService(t, nse)
+	ctx := context.Background()
+	r, _ := s.Submit(ctx, alice, "key-00000001", body())
+	if _, err := s.Submit(ctx, bob, "key-00000001", body()); apiCode(err) != "application_exists" {
+		t.Fatal("same PAN, other user", err)
+	}
+	if _, err := s.Get(ctx, bob, r.App.ID); apiCode(err) != "not_found" {
+		t.Fatal("other user's application visible")
+	}
+	if _, err := s.Submit(ctx, auth.User{ID: "x", Phone: "+910000000000"}, "key-00000001", body()); apiCode(err) != "apply_disabled" {
+		t.Fatal(err)
+	}
+	var off *Service
+	if _, err := off.Submit(ctx, alice, "key-00000001", body()); apiCode(err) != "apply_disabled" {
+		t.Fatal(err)
+	}
+	b := body()
+	b.Investor.PAN = "bad"
+	if _, err := s.Submit(ctx, alice, "key-00000011", b); apiCode(err) != "validation_error" || nse.adds.Load() != 1 {
+		t.Fatal(err)
+	}
+	b = body()
+	b.IPOID = "22222222-1111-4111-8111-111111111111"
+	if _, err := s.Submit(ctx, alice, "key-00000012", b); apiCode(err) != "validation_error" {
+		t.Fatal(err)
+	}
+}
+
+func TestSubmitRateLimit(t *testing.T) {
+	nse := &fakeNSE{addFn: func(*eipo.AddRequest) (*eipo.Transaction, error) {
+		return nil, &eipo.Error{Op: "add", Kind: eipo.ErrRejected}
+	}}
+	s, _, _ := newService(t, nse)
+	for i := range 10 {
+		if _, err := s.Submit(context.Background(), alice, "key-1000000"+string(rune('a'+i)), body()); err != nil {
+			t.Fatal(i, err)
+		}
+	}
+	if _, err := s.Submit(context.Background(), alice, "key-20000000", body()); apiCode(err) != "rate_limited" {
+		t.Fatal(err)
+	}
+}
+
+func TestDryRunNeverCallsNSE(t *testing.T) {
+	s, _, _ := newService(t, nil)
+	s.NSE, s.DryRun = &DryRunNSE{Now: func() time.Time { return openTime }}, true
+	r, err := s.Submit(context.Background(), alice, "key-00000001", body())
+	if err != nil || r.App.Status != "submitted" || !r.App.DryRun || r.App.Bids[0].RefNo == nil {
+		t.Fatalf("%v %+v", err, r)
+	}
+	// Dry run row asli application ko nahi rokti, aur reconcile nahi hoti.
+	s.Now = func() time.Time { return openTime.Add(time.Hour) }
+	if a, _ := s.Get(context.Background(), alice, r.App.ID); a.NSECheckedAt == nil || a.Status != "submitted" {
+		t.Fatal("dry run")
+	}
+	// Galat field (lambi remark jaisi) Check se pakdi jaati hai.
+	if _, err := (&DryRunNSE{}).AddTransaction(context.Background(), &eipo.AddRequest{Symbol: "x"}); err == nil {
+		t.Fatal("check skipped")
+	}
+}
+
+// HTTP: auth (dev login), status codes, headers.
+func TestHTTPEndpoints(t *testing.T) {
+	nse := &fakeNSE{addFn: success}
+	s, _, _ := newService(t, nse)
+	_, api := humatest.New(t)
+	g := huma.NewGroup(api, "/api/v1")
+	auth.Protect(api, g, func() *auth.Verifier { return nil }, &auth.DevLogin{Token: strings.Repeat("d", 40), User: alice})
+	Register(g, func() *Service { return s })
+	authz := "Authorization: Bearer " + strings.Repeat("d", 40)
+
+	resp := api.Post("/api/v1/applications", authz, "Idempotency-Key: key-00000001", body())
+	if resp.Code != http.StatusCreated || !strings.Contains(resp.Body.String(), `"status":"submitted"`) {
+		t.Fatal(resp.Code, resp.Body.String())
+	}
+	resp = api.Post("/api/v1/applications", authz, "Idempotency-Key: key-00000001", body())
+	if resp.Code != http.StatusOK || resp.Header().Get("Idempotent-Replayed") != "true" {
+		t.Fatal(resp.Code)
+	}
+	if resp := api.Post("/api/v1/applications", "Idempotency-Key: key-00000001", body()); resp.Code != 503 {
+		t.Fatal("no token, no verifier:", resp.Code)
+	}
+	if resp := api.Post("/api/v1/applications", "Authorization: Bearer "+strings.Repeat("e", 40), "Idempotency-Key: key-00000001", body()); resp.Code != 503 {
+		t.Fatal("wrong dev token must not log in:", resp.Code)
+	}
+	if resp := api.Get("/api/v1/applications", authz); resp.Code != 200 || !strings.Contains(resp.Body.String(), "KAS0000000000001") {
+		t.Fatal(resp.Code)
+	}
+	if resp := api.Get("/api/v1/applications/"+ipoID, authz); resp.Code != 404 {
+		t.Fatal(resp.Code)
+	}
+	b := body()
+	b.Investor.PAN = "ABCCE1234F"
+	resp = api.Post("/api/v1/applications", authz, "Idempotency-Key: key-00000002", b)
+	if resp.Code != 422 || strings.Contains(resp.Body.String(), "ABCCE") {
+		t.Fatal(resp.Code, resp.Body.String())
+	}
+}

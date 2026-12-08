@@ -6,6 +6,7 @@ package auth
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -156,7 +157,17 @@ const SecurityScheme = "bearer"
 
 // Protect makes every operation registered on g require a valid Bearer token. verifier is read
 // per request; nil = auth not configured (503 auth_not_configured).
-func Protect(api huma.API, g *huma.Group, verifier func() *Verifier) {
+// DevLogin: AUTH_DEV_TOKEN (sirf APP_ENV=development; config baaki jagah mana karta hai). Is token
+// se User milta hai, JWKS ke bina.
+type DevLogin struct {
+	Token string
+	User  User
+}
+
+func (DevLogin) String() string { return "****" }
+
+// Protect: g par Bearer token zaroori. dev nil = dev login band.
+func Protect(api huma.API, g *huma.Group, verifier func() *Verifier, dev *DevLogin) {
 	oa := api.OpenAPI()
 	if oa.Components.SecuritySchemes == nil {
 		oa.Components.SecuritySchemes = map[string]*huma.SecurityScheme{}
@@ -171,6 +182,13 @@ func Protect(api huma.API, g *huma.Group, verifier func() *Verifier) {
 		next(o)
 	})
 	g.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
+		if dev != nil && dev.Token != "" {
+			if raw, ok := bearer(ctx.Header("Authorization")); ok &&
+				subtle.ConstantTimeCompare([]byte(raw), []byte(dev.Token)) == 1 {
+				next(huma.WithContext(ctx, WithUser(ctx.Context(), dev.User)))
+				return
+			}
+		}
 		v := verifier()
 		if v == nil {
 			writeErr(ctx, apierr.New(http.StatusServiceUnavailable, "auth_not_configured", "Sign-in is not configured.", nil))

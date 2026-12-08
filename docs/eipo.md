@@ -66,4 +66,6 @@ python -m ipo_scrapers.sync_ipos --dry-run
 2. Go API (Phase 2): `/api/v1/ipos`, `/api/v1/ipos/{id}`, baad me subscription. Sirf database.
 3. Allotment: `allotment/fetch` sirf hamare member code se lagi applications batata hai. Public
    tracker ke liye registrar (Bigshare / KFin / MUFG Intime) wala raasta rakho. Apne broker ke
-   clients ke liye eIPO allotment baad me, live call se, PAN database me store kiye bina.
+   clients ke liye eIPO allotment `allotment/fetch` se application number par (PAN se nahi).
+4. Apply (Phase 4): PAN aur investor data ab backend tak aata hai (`transactions/add` ke liye) par
+   sirf encrypted store hota hai: `docs/apply.md` section 3.

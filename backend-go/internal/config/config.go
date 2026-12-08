@@ -47,6 +47,8 @@ var Names = []string{
 	"DB_POOL_SIZE", "DB_MAX_OVERFLOW", "DB_POOL_TIMEOUT_SECONDS", "DB_CONNECT_TIMEOUT_SECONDS",
 	"DB_QUERY_TIMEOUT_SECONDS",
 	"HOST", "PORT",
+	"APPLY_ENABLED", "APPLY_DRY_RUN", "APPLY_ALLOWED_PHONES", "APPLY_MAX_AMOUNT", "APPLICATION_NUMBER_PREFIX",
+	"APP_ENCRYPTION_KEY", "DATABASE_APP_URL", "CANCEL_ENABLED", "APPLY_IPOMASTER_FILE", "AUTH_DEV_TOKEN", "AUTH_DEV_PHONE",
 	"AUTH_JWKS_URL", "AUTH_ISSUER", "AUTH_AUDIENCE",
 	"SUPABASE_SMS_HOOK_SECRET", "MSG91_AUTH_KEY", "MSG91_TEMPLATE_ID", "SMS_HOOK_MAX_PER_HOUR",
 }
@@ -95,6 +97,10 @@ type Settings struct {
 	MSG91TemplateID *Secret
 	// SMSHookMaxPerHour: saare numbers mila kar ek ghante me kitne OTP SMS (kharcha/spam ki chhat).
 	SMSHookMaxPerHour int
+
+	// Apply: IPO apply (Phase 4). DevAuth: sirf development ka nakli login.
+	Apply   ApplySettings
+	DevAuth *DevAuth
 }
 
 // SMSHookConfigured: hook ke teeno values set hain.
@@ -227,6 +233,9 @@ func FromLookup(lookup Lookup) (*Settings, error) {
 		return nil, err
 	}
 	if err := s.loadSMSHook(get); err != nil {
+		return nil, err
+	}
+	if err := s.loadApply(get, lookup); err != nil {
 		return nil, err
 	}
 

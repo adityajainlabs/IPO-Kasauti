@@ -1,0 +1,54 @@
+package server
+
+import (
+	"encoding/base64"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestApplyDryRunWiringAndDevLogin(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "ipomaster.json")
+	if err := os.WriteFile(f, []byte(`{"data":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tok := strings.Repeat("d", 40)
+	a := newApp(t, map[string]string{
+		"APP_ENV": "development", "AUTH_DEV_TOKEN": tok, "AUTH_DEV_PHONE": "+919876543210",
+		"APPLY_ENABLED": "true", "APPLY_ALLOWED_PHONES": "+919876543210", "APPLY_MAX_AMOUNT": "200000",
+		"APPLICATION_NUMBER_PREFIX": "KAS", "APPLY_IPOMASTER_FILE": f,
+		"APP_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))),
+		"DATABASE_APP_URL":   "postgresql://ipo_app:not-a-real-password@127.0.0.1:1/postgres",
+	})
+	if a.Apply == nil || !a.Apply.DryRun || a.nse != nil {
+		t.Fatal("dry run must not build an eIPO client")
+	}
+	rec := a.do(t, "GET", "/api/v1/me", map[string]string{"Authorization": "Bearer " + tok})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"can_apply":true`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := a.get(t, "/api/v1/me"); rec.Code != 503 {
+		t.Fatal("no token, no AUTH_*:", rec.Code)
+	}
+	for _, s := range []string{tok, "not-a-real-password", "+919876543210"} {
+		if strings.Contains(a.logs.String(), s) {
+			t.Fatalf("log leaks %q", s)
+		}
+	}
+	if !strings.Contains(a.logs.String(), "AUTH_DEV_TOKEN is set") || !strings.Contains(a.logs.String(), "APPLY_DRY_RUN=true") {
+		t.Fatal(a.logs.String())
+	}
+}
+
+func TestApplyDisabledIs403(t *testing.T) {
+	tok := strings.Repeat("d", 40)
+	a := newApp(t, map[string]string{"APP_ENV": "development", "AUTH_DEV_TOKEN": tok})
+	rec := a.do(t, "GET", "/api/v1/applications", map[string]string{"Authorization": "Bearer " + tok})
+	if rec.Code != 403 || decodeError(t, rec).Error.Code != "apply_disabled" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := a.do(t, "GET", "/api/v1/me", map[string]string{"Authorization": "Bearer " + tok}); !strings.Contains(rec.Body.String(), `"can_apply":false`) {
+		t.Fatal(rec.Body.String())
+	}
+}

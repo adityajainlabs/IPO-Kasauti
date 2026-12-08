@@ -122,6 +122,9 @@ func (r *AddRequest) check() error {
 	return nil
 }
 
+// Check: wahi jaanch jo AddTransaction bhejne se pehle karta hai (dry run ke liye).
+func (r *AddRequest) Check() error { return r.check() }
+
 func allDigits(s string) bool {
 	for _, c := range s {
 		if c < '0' || c > '9' {

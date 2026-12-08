@@ -1,0 +1,381 @@
+package apply
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
+)
+
+const (
+	addTimeout       = 15 * time.Second
+	fetchTimeout     = 10 * time.Second
+	recheckEvery     = 30 * time.Second // ek application par fetch: 30s me ek
+	notFoundFailedIn = 10 * time.Minute // pending + itni der NSE par nahi = failed
+	perUserPerHour   = 10
+	listLimit        = 50
+)
+
+var idemKeyRe = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
+
+// ApplyBody: POST /applications.
+type ApplyBody struct {
+	IPOID    string     `json:"ipo_id" format:"uuid" doc:"ipo_public ka id"`
+	Bids     []BidInput `json:"bids" minItems:"1" maxItems:"3"`
+	Investor Investor   `json:"investor"`
+}
+
+// Service: apply ka saara kaam. Nil = apply band.
+type Service struct {
+	Store          Store
+	NSE            NSE
+	Masters        Masters
+	Keys           *Keys
+	DryRun         bool
+	Prefix         string
+	MaxAmountPaise int64
+	Allowed        func(phone string) bool
+	Log            *slog.Logger
+	Now            func() time.Time
+
+	mu    sync.Mutex
+	tries map[string][]time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+func (s *Service) log() *slog.Logger {
+	if s.Log != nil {
+		return s.Log
+	}
+	return slog.New(slog.DiscardHandler)
+}
+
+// CanApply: /me can_apply.
+func (s *Service) CanApply(u auth.User) bool {
+	return s != nil && s.Allowed != nil && s.Allowed(u.Phone)
+}
+
+func errDisabled() *apierr.Error {
+	return apierr.New(http.StatusForbidden, "apply_disabled", "IPO apply is not enabled for this account.", nil)
+}
+
+func errValidation(details []FieldError) *apierr.Error {
+	return apierr.New(http.StatusUnprocessableEntity, "validation_error", "The request is invalid.", details)
+}
+
+// allow: per user 10 nayi koshish ghante me (replay nahi gine jaate).
+func (s *Service) allow(userID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.tries == nil {
+		s.tries = map[string][]time.Time{}
+	}
+	now := s.now()
+	kept := s.tries[userID][:0]
+	for _, t := range s.tries[userID] {
+		if now.Sub(t) < time.Hour {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) >= perUserPerHour {
+		s.tries[userID] = kept
+		return false
+	}
+	s.tries[userID] = append(kept, now)
+	return true
+}
+
+// SubmitResult: Replayed = wahi Idempotency-Key pehle aa chuki thi (naya order nahi).
+type SubmitResult struct {
+	App      *Application
+	Replayed bool
+}
+
+// Submit: validate -> DB me pending (commit) -> NSE add EK baar -> nateeja save.
+func (s *Service) Submit(ctx context.Context, u auth.User, key string, body ApplyBody) (*SubmitResult, error) {
+	if s == nil || !s.CanApply(u) {
+		return nil, errDisabled()
+	}
+	if !idemKeyRe.MatchString(key) {
+		return nil, errValidation([]FieldError{{Field: "Idempotency-Key", Code: "invalid_idempotency_key"}})
+	}
+	body.Investor = body.Investor.normalise()
+	body.IPOID = strings.ToLower(strings.TrimSpace(body.IPOID))
+	canonical, err := json.Marshal(body)
+	if err != nil {
+		return nil, apierr.Internal()
+	}
+	hash := s.Keys.RequestHash(canonical)
+
+	// Pehle se ho to wahi (body alag = 422). Validation se pehle: window band hone par bhi replay chale.
+	if r, err := s.replay(ctx, u.ID, key, hash); r != nil || err != nil {
+		return r, err
+	}
+	if !s.allow(u.ID) {
+		return nil, apierr.New(http.StatusTooManyRequests, "rate_limited", "Too many applications. Try again later.", nil)
+	}
+	if errs := body.Investor.validate(); len(errs) > 0 {
+		return nil, errValidation(errs)
+	}
+	ipo, err := s.Store.IPO(ctx, body.IPOID)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return nil, errValidation([]FieldError{{Field: "ipo_id", Code: "unknown_ipo"}})
+	case err != nil:
+		return nil, s.dbErr(ctx, "ipo lookup", err)
+	}
+	m, err := s.Masters.Get(ctx, ipo.Symbol)
+	if err != nil {
+		return nil, apierr.ServiceUnavailable("NSE IPO data is unavailable right now. Try again shortly.", nil)
+	}
+	if m == nil || ipo.Symbol == "" {
+		return nil, errValidation([]FieldError{{Field: "ipo_id", Code: "not_open_on_nse"}})
+	}
+	plan, errs := Validate(m, body.Bids, s.now(), Rules{MaxAmountPaise: s.MaxAmountPaise})
+	if len(errs) > 0 {
+		return nil, errValidation(errs)
+	}
+
+	id, err := newUUID()
+	if err != nil {
+		return nil, apierr.Internal()
+	}
+	invJSON, err := json.Marshal(body.Investor)
+	if err != nil {
+		return nil, apierr.Internal()
+	}
+	enc, err := s.Keys.Seal(id, invJSON)
+	if err != nil {
+		return nil, apierr.Internal()
+	}
+	n := NewApplication{
+		ID: id, UserID: u.ID, IPOID: ipo.ID, Symbol: plan.Symbol, CaCode: plan.CaCode, AmountPaise: plan.AmountPaise,
+		IdemKey: key, RequestHash: hash, InvestorEnc: enc, PANLast4: body.Investor.PAN[6:],
+		PANHMAC: s.Keys.PANHash(body.Investor.PAN), UPIMasked: maskUPI(body.Investor.UPI), DryRun: s.DryRun,
+		Prefix: s.Prefix, Bids: plan.Bids,
+		Event: map[string]any{"symbol": plan.Symbol, "ca_code": plan.CaCode, "amount": paiseRupees(plan.AmountPaise),
+			"bids": planEvent(plan.Bids), "dry_run": s.DryRun},
+	}
+	app, err := s.Store.Create(ctx, n)
+	switch {
+	case errors.Is(err, ErrDuplicateKey): // saath-saath aayi do requests: doosri replay
+		if r, err := s.replay(ctx, u.ID, key, hash); r != nil || err != nil {
+			return r, err
+		}
+		return nil, apierr.Internal()
+	case errors.Is(err, ErrActiveExists):
+		return nil, apierr.New(http.StatusConflict, "application_exists",
+			"An application for this IPO (this account or this PAN) is already active.", nil)
+	case err != nil:
+		return nil, s.dbErr(ctx, "create", err)
+	}
+
+	req := &eipo.AddRequest{
+		Symbol: app.Symbol, ApplicationNumber: app.Number, Category: "IND",
+		ClientName: eipo.NewSensitive(body.Investor.ClientName), Depository: body.Investor.Depository,
+		DPID: eipo.NewSensitive(body.Investor.DPID), ClientBenID: eipo.NewSensitive(body.Investor.ClientBenID),
+		PAN: eipo.NewSensitive(body.Investor.PAN), UPI: eipo.NewSensitive(body.Investor.UPI),
+	}
+	for _, b := range plan.Bids {
+		br := eipo.BidRequest{ActivityType: "new", Quantity: b.Quantity, AtCutOff: b.AtCutOff,
+			Amount: formatPaise(b.AmountPaise), Remark: remark(b.No)}
+		if !b.AtCutOff {
+			br.Price = formatPaise(b.PricePaise)
+		}
+		req.Bids = append(req.Bids, br)
+	}
+	s.send(ctx, app, req)
+	return s.reload(ctx, u.ID, app)
+}
+
+// send: NSE add EK baar. Client chala jaaye to bhi nateeja save ho (WithoutCancel).
+func (s *Service) send(ctx context.Context, app *Application, req *eipo.AddRequest) {
+	bg := context.WithoutCancel(ctx)
+	nctx, cancel := context.WithTimeout(bg, addTimeout)
+	defer cancel()
+	t, err := s.NSE.AddTransaction(nctx, req)
+	now := s.now()
+	var o Outcome
+	switch {
+	case err == nil:
+		o = outcomeFrom(t, app.Bids)
+		s.event(bg, app.ID, "nse.add.response", 200, transactionEvent(t))
+	case eipo.NotSent(err) || errors.Is(err, eipo.ErrRejected):
+		// Pakka: order NSE par nahi laga. User dobara apply kar sakta hai.
+		reason := "NSE ne application nahi li"
+		if eipo.NotSent(err) {
+			reason = "NSE tak nahi pahunchi"
+		}
+		o = Outcome{Status: "failed", NSEReason: &reason}
+		s.event(bg, app.ID, "nse.add.rejected", 0, map[string]any{"not_sent": eipo.NotSent(err)})
+	default:
+		// Pata nahi: pending rehne do, fetch se pakka hoga. Dobara add KABHI nahi.
+		s.event(bg, app.ID, "nse.add.unknown", 0, map[string]any{})
+		s.log().WarnContext(bg, "eipo add outcome unknown", "application_id", app.ID)
+		if err := s.Store.Touch(bg, app.ID, now); err != nil {
+			s.log().ErrorContext(bg, "touch failed", "application_id", app.ID, "error_type", errType(err))
+		}
+		return
+	}
+	if err := s.Store.SaveOutcome(bg, app.ID, o, now); err != nil {
+		// Row pending rehti hai; reconcile baad me theek karega.
+		s.log().ErrorContext(bg, "save outcome failed", "application_id", app.ID, "error_type", errType(err))
+	}
+}
+
+func (s *Service) replay(ctx context.Context, userID, key string, hash []byte) (*SubmitResult, error) {
+	old, err := s.Store.FindByKey(ctx, userID, key)
+	if err != nil {
+		return nil, s.dbErr(ctx, "find key", err)
+	}
+	if old == nil {
+		return nil, nil
+	}
+	if subtle.ConstantTimeCompare(old.RequestHash, hash) != 1 {
+		return nil, apierr.New(http.StatusUnprocessableEntity, "idempotency_key_reused",
+			"This Idempotency-Key was already used with a different request.", nil)
+	}
+	return &SubmitResult{App: old, Replayed: true}, nil
+}
+
+func (s *Service) reload(ctx context.Context, userID string, app *Application) (*SubmitResult, error) {
+	fresh, err := s.Store.Get(context.WithoutCancel(ctx), userID, app.ID)
+	if err != nil {
+		return &SubmitResult{App: app}, nil // order DB me hai; purana haal lautao
+	}
+	return &SubmitResult{App: fresh}, nil
+}
+
+// Get: sirf apni application. Pending/submitted ho to (30s me ek baar) NSE fetch.
+func (s *Service) Get(ctx context.Context, u auth.User, id string) (*Application, error) {
+	if s == nil {
+		return nil, errDisabled()
+	}
+	app, err := s.Store.Get(ctx, u.ID, strings.ToLower(id))
+	if errors.Is(err, ErrNotFound) {
+		return nil, apierr.NotFound("Application not found.")
+	}
+	if err != nil {
+		return nil, s.dbErr(ctx, "get", err)
+	}
+	if s.reconcile(ctx, app) {
+		if fresh, err := s.Store.Get(ctx, u.ID, app.ID); err == nil {
+			app = fresh
+		}
+	}
+	return app, nil
+}
+
+// List: apni aakhri 50.
+func (s *Service) List(ctx context.Context, u auth.User) ([]Application, error) {
+	if s == nil {
+		return nil, errDisabled()
+	}
+	apps, err := s.Store.List(ctx, u.ID, listLimit)
+	if err != nil {
+		return nil, s.dbErr(ctx, "list", err)
+	}
+	return apps, nil
+}
+
+// reconcile: true = row badli.
+func (s *Service) reconcile(ctx context.Context, app *Application) bool {
+	if app.DryRun || (app.Status != "pending" && app.Status != "submitted") {
+		return false
+	}
+	now := s.now()
+	last := app.CreatedAt
+	if app.NSECheckedAt != nil {
+		last = *app.NSECheckedAt
+	}
+	if now.Sub(last) < recheckEvery {
+		return false
+	}
+	bg := context.WithoutCancel(ctx)
+	fctx, cancel := context.WithTimeout(bg, fetchTimeout)
+	defer cancel()
+	rows, err := s.NSE.FetchTransactions(fctx, app.Symbol, app.Number)
+	if err != nil {
+		s.log().WarnContext(bg, "eipo fetch failed", "application_id", app.ID, "error_type", errType(err))
+		return false
+	}
+	var t *eipo.Transaction
+	for i := range rows {
+		if string(rows[i].ApplicationNumber) == app.Number {
+			t = &rows[i]
+		}
+	}
+	var o Outcome
+	switch {
+	case t != nil:
+		o = outcomeFrom(t, app.Bids)
+		if app.Status == "submitted" {
+			o.Status = "submitted" // fetch flags badalta hai, submitted wapas nahi jaata
+		}
+		s.event(bg, app.ID, "nse.fetch.response", 200, transactionEvent(t))
+	case app.Status == "pending" && now.Sub(app.CreatedAt) >= notFoundFailedIn:
+		reason := "NSE par application nahi mili"
+		o = Outcome{Status: "failed", NSEReason: &reason}
+		s.event(bg, app.ID, "nse.fetch.not_found", 0, map[string]any{})
+	default:
+		_ = s.Store.Touch(bg, app.ID, now)
+		return false
+	}
+	if err := s.Store.SaveOutcome(bg, app.ID, o, now); err != nil {
+		s.log().ErrorContext(bg, "save outcome failed", "application_id", app.ID, "error_type", errType(err))
+		return false
+	}
+	return true
+}
+
+func (s *Service) event(ctx context.Context, appID, kind string, status int, payload map[string]any) {
+	if err := s.Store.AddEvent(ctx, appID, kind, status, payload); err != nil {
+		s.log().ErrorContext(ctx, "event insert failed", "kind", kind, "error_type", errType(err))
+	}
+}
+
+func (s *Service) dbErr(ctx context.Context, op string, err error) error {
+	s.log().ErrorContext(ctx, "applications db error", "op", op, "error_type", errType(err))
+	return apierr.DatabaseUnavailable()
+}
+
+func errType(err error) string { return fmt.Sprintf("%T", err) }
+
+func planEvent(bids []PlanBid) []map[string]any {
+	out := make([]map[string]any, 0, len(bids))
+	for _, b := range bids {
+		out = append(out, map[string]any{"bid_no": b.No, "quantity": b.Quantity, "at_cut_off": b.AtCutOff,
+			"price": paiseRupees(b.PricePaise), "amount": paiseRupees(b.AmountPaise)})
+	}
+	return out
+}
+
+// transactionEvent: NSE jawab ka masked roop (Transaction me investor fields hote hi nahi).
+func transactionEvent(t *eipo.Transaction) map[string]any {
+	bids := make([]map[string]any, 0, len(t.Bids))
+	for _, b := range t.Bids {
+		bids = append(bids, map[string]any{"remark": string(b.Remark), "status": string(b.Status),
+			"reason_code": b.ReasonCode.Raw(), "reason": eipo.CleanReason(string(b.Reason)),
+			"bid_reference_number": b.BidReferenceNumber.Raw()})
+	}
+	return map[string]any{"status": string(t.Status), "reason_code": t.ReasonCode.Raw(),
+		"reason": eipo.CleanReason(string(t.Reason)), "dp_ver_status": string(t.DPVerStatusFlag),
+		"upi_payment_status": t.UPIPaymentStatusFlag.Raw(), "bids": bids}
+}

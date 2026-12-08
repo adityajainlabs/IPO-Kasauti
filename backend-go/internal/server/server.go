@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apply"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/db"
@@ -51,6 +52,11 @@ type App struct {
 	CanApply func(auth.User) bool
 	// SMSHook serves the Supabase "Send SMS" hook. Nil = not configured (404).
 	SMSHook http.Handler
+	// Apply backs /api/v1/applications. Nil = APPLY_ENABLED=false (403 apply_disabled).
+	Apply *apply.Service
+
+	appDB *db.DB
+	nse   io.Closer
 
 	Router chi.Router
 	// API is the root Huma API; V1 is the /api/v1 group that feature modules register on.
@@ -93,6 +99,17 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 		a.Auth = v
 	} else {
 		appLog.Warn("AUTH_* is not set: /api/v1/me and /api/v1/applications will return 503")
+	}
+
+	var dev *auth.DevLogin
+	if s.DevAuth != nil {
+		dev = &auth.DevLogin{Token: s.DevAuth.Token.Reveal(), User: auth.User{ID: config.DevUserID, Phone: s.DevAuth.Phone}}
+		appLog.Warn("AUTH_DEV_TOKEN is set: development-only login is active")
+	}
+	if s.Apply.Enabled {
+		if err := a.setupApply(s, root); err != nil {
+			return nil, err
+		}
 	}
 
 	if s.SMSHookConfigured() {
@@ -145,7 +162,7 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 	a.API = api
 	a.V1 = huma.NewGroup(api, APIV1Prefix)
 	protected := huma.NewGroup(api, APIV1Prefix)
-	auth.Protect(api, protected, func() *auth.Verifier { return a.Auth })
+	auth.Protect(api, protected, func() *auth.Verifier { return a.Auth }, dev)
 	a.Protected = protected
 	registerHealth(api, a)
 	registerV1(a)
@@ -161,13 +178,20 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 	return a, nil
 }
 
-// Close releases the database pool.
-func (a *App) Close() { a.DB.Close() }
+// Close releases the database pools and the eIPO session (logout only if logged in).
+func (a *App) Close() {
+	a.DB.Close()
+	a.appDB.Close()
+	if a.nse != nil {
+		_ = a.nse.Close()
+	}
+}
 
 // registerV1 mounts every /api/v1 module. Later phases add calendar, analysis, allotment ...
 func registerV1(a *App) {
 	ipos.Register(a.V1, func() ipos.Repository { return a.IPOs })
 	auth.RegisterMe(a.Protected, func(u auth.User) bool { return a.CanApply != nil && a.CanApply(u) })
+	apply.Register(a.Protected, func() *apply.Service { return a.Apply })
 }
 
 // addRequestIDToErrors fills request_id on every error envelope Huma writes.

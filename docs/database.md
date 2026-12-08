@@ -12,6 +12,7 @@ the FastAPI backend (`backend/`) use it.
 | `20261208000100_add_min_bid_quantity.sql` | Column `ipos.min_bid_quantity`, appended to `ipo_public` as column 27 (section 10) |
 | `20261209000000_create_applications.sql` | Tables `applications`, `application_bids`, `application_events`, `eipo_job_state`, sequence; RLS on, no policy (section 11) |
 | `20261209000100_create_ipo_app_role.sql` | Writer login role `ipo_app` (apply features), policies for `ipo_app` only (section 11) |
+| `20261209000200_applications_dry_run.sql` | `applications.dry_run`; "one active application" indexes ignore dry-run rows (section 11) |
 
 Rollbacks and read-only checks live in `supabase/scripts/` (`rollback_*.sql`,
 `verify_access.sql`). `supabase/scripts/replace_ipos.sql` is obsolete and must not be run.
@@ -501,9 +502,18 @@ only** (select/insert/update; select/insert on events). No other role gets a pol
 foreign key to `ipos` still works without any privilege on `ipos` (PostgreSQL runs FK checks as
 the table owner). `ipo_api` stays read-only and cannot see the new tables.
 
+### `20261209000200_applications_dry_run.sql`
+
+Adds `dry_run boolean not null default false` (`APPLY_DRY_RUN`: rows that were never sent to NSE)
+and recreates both "one active application" indexes with `and not dry_run`, so a test row never
+blocks a real application. No grant or policy change (`ipo_app` grants are table-level). Rollback
+`rollback_20261209000200_applications_dry_run.sql` deletes the dry-run rows (with their bids and
+events), drops the column and restores the old indexes; the `ipo_app` role rollback now refuses to
+run while the column exists.
+
 ### Deploy order
 
-1. `20261209000000_create_applications.sql`, then `20261209000100_create_ipo_app_role.sql`.
+1. `20261209000000_create_applications.sql`, then `20261209000100_create_ipo_app_role.sql`, then `20261209000200_applications_dry_run.sql`.
 2. Set the `ipo_app` password; build `DATABASE_APP_URL` (pooler, `sslmode=require`).
 3. Run `verify_access.sql`: V13 shows the matrix (`ipo_app`: select/insert/update true, delete
    false; everyone else false) and the policies (only `ipo_app`).
@@ -511,6 +521,7 @@ the table owner). `ipo_api` stays read-only and cannot see the new tables.
 
 ### Rollback (reverse order)
 
+0. `rollback_20261209000200_applications_dry_run.sql`.
 1. `rollback_20261209000100_create_ipo_app_role.sql`: drops the policies, grants and role
    (terminates `ipo_app` sessions; turn the apply feature off first).
 2. `rollback_20261209000000_create_applications.sql`: refuses while `ipo_app` exists, and refuses

@@ -21,6 +21,7 @@ internal/
   ipos/                    GET /api/v1/ipos, /ipos/{id}, /ipos/{id}/subscription (views only)
   auth/                    Supabase access token (RS256/ES256, JWKS cache) middleware; GET /api/v1/me
   smshook/                 POST /hooks/supabase/send-sms: Supabase Send SMS hook -> MSG91 OTP
+  apply/                   /api/v1/applications: validation, AES-GCM investor data, ipo_app store, NSE add
   server/
     server.go              App (New): router, Huma config, error mapping, /api/v1 group
     middleware.go          request id, nosniff, access log, panic -> 500 envelope
@@ -82,7 +83,7 @@ bug) are a generic 500 and only the SQLSTATE / error type is logged.
 
 ## Login (Supabase Auth + MSG91)
 
-Protected routes (`/api/v1/me`, later `/api/v1/applications`) need
+Protected routes (`/api/v1/me`, `/api/v1/applications`) need
 `Authorization: Bearer <Supabase access token>`. Set `AUTH_JWKS_URL`, `AUTH_ISSUER`,
 `AUTH_AUDIENCE` (Supabase values in `.env.example`); unset = those routes answer 503
 `auth_not_configured`. Only RS256/ES256 keys from the JWKS (HS256 refused); `iss`, `aud`, `exp`,
@@ -94,6 +95,19 @@ OTP SMS: Supabase calls `POST /hooks/supabase/send-sms` (Standard Webhooks signa
 `SUPABASE_SMS_HOOK_SECRET`); the API sends the OTP through MSG91 (`MSG91_AUTH_KEY`,
 `MSG91_TEMPLATE_ID`), only to +91 numbers, at most 3 per phone per 10 min and 10 per day.
 Details: `../docs/apply.md`; client docs: `../docs/api.md`.
+
+Development only: `AUTH_DEV_TOKEN` (32+ characters) logs in a fixed dev user (`AUTH_DEV_PHONE`)
+without Supabase. Any other `APP_ENV` refuses to start with it set.
+
+## IPO apply (`/api/v1/applications`)
+
+Off unless `APPLY_ENABLED=true`, and then only for `APPLY_ALLOWED_PHONES`. `APPLY_DRY_RUN`
+defaults to **true**: everything runs (validation against a saved ipomaster file
+`APPLY_IPOMASTER_FILE`, encryption, database rows marked `dry_run`) but nothing is sent to NSE.
+Only `APPLY_DRY_RUN=false` reads `NSE_*`/`EIPO_ENV` and builds the eIPO client (login on first
+use, at most 6 logins an hour, nseguard failure counter). `transactions/add` is sent once per
+application and never retried. Tables are written as role `ipo_app` (`DATABASE_APP_URL`). Flow
+and rules: `../docs/apply.md`.
 
 ## NSE eIPO client
 
@@ -187,7 +201,11 @@ transaction that is rolled back.
 - Never log query strings, headers or request bodies. The access log records method, path,
   status and duration only.
 - Database failures log the error type only: driver messages can contain host and user names.
-- PANs never reach this backend.
+- Investor data (PAN, DP id, BO id, UPI id, name) reaches the backend only in
+  `POST /api/v1/applications`, because NSE `transactions/add` needs it. It is stored only
+  encrypted (`investor_enc`, AES-256-GCM, key `APP_ENCRYPTION_KEY` outside the database); in clear
+  only `pan_last4`, a keyed `pan_hmac` and a masked UPI id. It is never logged, never in an error
+  message, never in `application_events`, and responses show only `XXXXXX1234` style masks.
 
 ## Differences from the Python version
 
