@@ -197,3 +197,50 @@ func TestDryRunMigrationText(t *testing.T) {
 		t.Fatal("role rollback dry_run guard")
 	}
 }
+
+func TestQueueMigrationText(t *testing.T) {
+	sql := sqlText(t, "../../../supabase/migrations/20261213000000_applications_queue.sql")
+	for _, w := range []string{
+		"add column queued_for date, add column sent_at timestamptz, add column fail_code text check (fail_code ~ '^[a-z_]{3,40}$');",
+		"drop constraint applications_status_check;",
+		"check (status in ('pending', 'submitted', 'failed', 'cancelled', 'queued', 'submitting'));",
+		"check (status <> 'queued' or queued_for is not null);",
+		"on public.applications (user_id, ipo_id) where status in ('pending', 'submitted', 'queued', 'submitting') and not dry_run;",
+		"on public.applications (pan_hmac, ipo_id) where status in ('pending', 'submitted', 'queued', 'submitting') and not dry_run;",
+		"grant select on public.nse_holidays to ipo_app;",
+		"create policy ipo_app_select on public.nse_holidays for select to ipo_app using (true);",
+		"values ('20261213000000', 'applications_queue') on conflict do nothing",
+		"commit;",
+	} {
+		if !strings.Contains(sql, w) {
+			t.Fatalf("migration me nahi: %s", w)
+		}
+	}
+	for _, bad := range []string{"grant all", "grant insert", "grant update", "grant delete", "to anon", "to authenticated", "to ipo_api", "delete from"} {
+		if strings.Contains(sql, bad) {
+			t.Fatalf("migration me nahi hona chahiye: %q", bad)
+		}
+	}
+	rb := sqlText(t, "../../../supabase/scripts/rollback_20261213000000_applications_queue.sql")
+	at := 0
+	for _, w := range []string{
+		"current_setting('ipo_kasauti.drop_queue', true)",
+		"set status = 'cancelled', updated_at = now() where status = 'queued';",
+		"set status = 'pending', updated_at = now() where status = 'submitting';",
+		"revoke select on public.nse_holidays from ipo_app;",
+		"where status in ('pending', 'submitted') and not dry_run;",
+		"check (status in ('pending', 'submitted', 'failed', 'cancelled'));",
+		"drop column queued_for,",
+		"where version = '20261213000000';",
+		"commit;",
+	} {
+		i := strings.Index(rb[at:], w)
+		if i < 0 {
+			t.Fatalf("rollback me (is kram me) nahi: %s", w)
+		}
+		at += i + len(w)
+	}
+	if strings.Contains(rb, "cascade") {
+		t.Fatal("rollback cascade")
+	}
+}

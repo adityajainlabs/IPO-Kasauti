@@ -290,7 +290,7 @@ select upper(btrim(registrar)) as unmapped_code, count(*) as ipos
  group by 1 order by 1;
 
 -- V15 nse_holidays + anumaanit tareekhein (20261210000100) ------------------------------------
--- Ummeed: sab roles false; last_fetched aaj/kal (IST); ipo_holidays > 0. without_estimate = band
+-- Ummeed: sab roles false (ipo_app: 20261213000000 ke baad true, sirf SELECT; V18); last_fetched aaj/kal (IST); ipo_holidays > 0. without_estimate = band
 -- hue IPOs jinka anumaan nahi (chhuttiyan khaali hon to sab).
 select r.role,
        has_table_privilege(r.role, 'public.nse_holidays', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') as holidays_any
@@ -330,3 +330,19 @@ select c.relname, c.relrowsecurity as rls,
   from pg_class c
  where c.oid in (select to_regclass(n) from unnest(array['public.ipo_settings', 'public.admin_audit_log']) n
                  where to_regclass(n) is not null);
+
+-- V18 pre-apply queue (20261213000000) ------------------------------------------------------------
+-- Ummeed: ipo_app holidays_select true, holidays_write false; baaki sab false. status check me
+-- queued/submitting. queued = abhi queue me kitni (asli), stuck_submitting = 5 min se purani (0 ho).
+select r.role,
+       has_table_privilege(r.role, 'public.nse_holidays', 'SELECT')                           as holidays_select,
+       has_table_privilege(r.role, 'public.nse_holidays', 'INSERT,UPDATE,DELETE,TRUNCATE')    as holidays_write
+  from (values ('public'), ('anon'), ('authenticated'), ('ipo_api'), ('ipo_app')) as r(role)
+ where r.role = 'public' or exists (select 1 from pg_roles where rolname = r.role);
+select pg_get_constraintdef(oid) as status_check from pg_constraint
+ where conrelid = 'public.applications'::regclass and conname = 'applications_status_check';
+select count(*) filter (where status = 'queued' and not dry_run) as queued,
+       count(*) filter (where status = 'submitting' and sent_at < now() - interval '5 minutes') as stuck_submitting
+  from public.applications
+ where exists (select 1 from information_schema.columns
+                where table_name = 'applications' and column_name = 'queued_for');
