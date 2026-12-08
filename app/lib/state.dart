@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import 'api/errors.dart';
 import 'api/mock_repo.dart';
 import 'api/repo.dart';
 import 'auth/auth.dart';
@@ -52,7 +53,9 @@ class AppState extends ChangeNotifier with DataState {
   /// Login/logout: logout par account ka data hatao, login par /me lao.
   void _onAuth() {
     if (auth.signedIn) {
+      authNote = null;
       loadMe();
+      if (screen == 'allot' || screen == 'app') _enter(screen);
     } else {
       clearAccount();
       notifyListeners();
@@ -173,6 +176,10 @@ class AppState extends ChangeNotifier with DataState {
         unawaited(loadSub(ipoId));
       case 'calendar':
         unawaited(loadCal(calRange.$1, calRange.$2));
+      case 'allot':
+        if (auth.signedIn) unawaited(loadApps());
+      case 'app':
+        if (auth.signedIn) unawaited(loadApp(appId));
     }
   }
 
@@ -181,6 +188,8 @@ class AppState extends ChangeNotifier with DataState {
     'home' => Future.wait([loadHome(force: true), loadCal(weekRange.$1, weekRange.$2, force: true)]),
     'ipos' => reloadList(),
     'calendar' => loadCal(calRange.$1, calRange.$2, force: true),
+    'allot' => auth.signedIn ? loadApps() : Future.value(),
+    'app' => auth.signedIn ? loadApp(appId) : Future.value(),
     'detail' => Future.wait([loadIpo(ipoId, force: true), loadSub(ipoId, force: true)]),
     _ => Future.value(),
   };
@@ -311,6 +320,40 @@ class AppState extends ChangeNotifier with DataState {
       _top();
     });
     _enter('detail');
+  }
+
+  /// Ek application ka detail (My applications se).
+  String appId = '';
+  void openApp(String id) {
+    set(() {
+      appId = id;
+      screen = 'app';
+      _top();
+    });
+    _enter('app');
+  }
+
+  /// "Continue with Google". Cancel par kuch nahi; galti par chhota sandesh (token kabhi nahi).
+  bool signingIn = false;
+  Future<void> signIn() async {
+    if (signingIn) return;
+    set(() => signingIn = true);
+    try {
+      await auth.signInWithGoogle();
+    } on AuthCancelled {
+      // user ne khud band kiya
+    } on AuthFailed {
+      toast(l.signInFailed);
+    } catch (e) {
+      toast(friendlyError(e, l));
+    } finally {
+      set(() => signingIn = false);
+    }
+  }
+
+  Future<void> signOut() async {
+    authNote = null;
+    await auth.signOut();
   }
 
   /// Saved PANs; wapas wahi jahan se aaye (profile ya apply).

@@ -312,5 +312,63 @@
   "errCdslBo": "CDSL BO ID is 16 digits.",
   "pansPrivacy": "PANs stay encrypted on this phone. IPOLagao gets a PAN only inside an application you submit.",
   "noPanB2": "Add your own and family PANs to pick them quickly when you apply.",
-  "onThisPhone": "only on this phone"
+  "onThisPhone": "only on this phone",
+  "signInFailed": "Couldn't sign in. Please try again.",
+  "contGoogle": "Continue with Google",
+  "signingIn": "Signing in…",
+  "signInAppsT": "Sign in to see your applications",
+  "signInAppsB": "Your applications and their allotment are tied to your Google account. IPO lists, details and the calendar work without signing in.",
+  "apQueued": "Queued",
+  "apSubmitting": "Sending",
+  "apSubmitted": "Submitted",
+  "apPending": "Confirming",
+  "apFailed": "Failed",
+  "apCancelled": "Cancelled",
+  "apQueuedB": "Goes to NSE at 10 AM on {date}. The UPI mandate comes then, not now.",
+  "@apQueuedB": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "apQueuedB0": "Goes to NSE when bidding opens. The UPI mandate comes then, not now.",
+  "apSubmittingB": "Sending to NSE now. Check again in a minute.",
+  "apSubmittedB": "NSE has your application. Approve the UPI mandate in your UPI app.",
+  "apPendingB": "NSE hasn't confirmed yet. Please don't apply again; check back in a few minutes.",
+  "apFailedB0": "NSE did not take this application.",
+  "apAgain": "You can apply again.",
+  "apCancelledB": "Cancelled. You can apply again while bidding is open.",
+  "noAppsT": "No applications yet",
+  "noAppsB": "Apply for an open or upcoming IPO and it shows up here.",
+  "browseIpos": "Browse open IPOs",
+  "otherBrokerNote": "Only applications made in IPOLagao show here. Allotment for IPOs applied through another broker or bank isn't available yet.",
+  "appNo": "Application no.",
+  "bidsL": "Bids",
+  "amountL": "Amount",
+  "upiL": "UPI",
+  "categoryL": "Category",
+  "queuedForL": "Goes to NSE on",
+  "nseStatus": "NSE status",
+  "bidRef": "Bid ref.",
+  "appliedOn": "Applied",
+  "cutOff": "cut-off",
+  "allotL": "Allotment",
+  "checkAllotL": "Check allotment",
+  "alAllotted": "Allotted {n} shares",
+  "@alAllotted": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "alNotAllotted": "Not allotted. The UPI block is released.",
+  "alNotAvailable": "Result not out yet. Check again after the allotment date.",
+  "dryRunNote": "Test mode: not a real NSE result.",
+  "cancelApp": "Cancel application",
+  "cancelQ": "Cancel this application? All its bids are withdrawn.",
+  "keepIt": "Keep it",
+  "cancelledT": "Application cancelled",
+  "cancelReqT": "Cancel sent. The status updates shortly."
 }

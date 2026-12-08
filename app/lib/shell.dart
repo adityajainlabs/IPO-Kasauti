@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'motion.dart';
-import 'screens/allot.dart';
+import 'screens/applications.dart';
 import 'screens/calendar.dart';
 import 'screens/detail.dart';
 import 'screens/home.dart';
@@ -27,7 +27,8 @@ class Shell extends StatelessWidget {
       'ipos' => const IposScreen(),
       'detail' => const DetailScreen(),
       'calendar' => const CalendarScreen(),
-      'allot' => const AllotScreen(),
+      'allot' => const ApplicationsScreen(),
+      'app' => const ApplicationScreen(),
       'notifs' => const NotifsScreen(),
       'profile' => const ProfileScreen(),
       'pans' => const PansScreen(),
@@ -230,6 +231,8 @@ class _BottomNav extends StatelessWidget {
       ('allot', s.l.applied, 'allot'),
       ('profile', s.l.nProfile, 'profile'),
     ];
+    // Andar ki screens apne tab ko roshan rakhti hain.
+    bool on(String k) => s.screen == k || (k == 'allot' && s.screen == 'app') || (k == 'profile' && s.screen == 'pans');
     return Container(
       height: 78,
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
@@ -243,7 +246,7 @@ class _BottomNav extends StatelessWidget {
             Expanded(
               child: Btn(
                 onTap: () => s.go(k),
-                selected: s.screen == k,
+                selected: on(k),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -251,23 +254,16 @@ class _BottomNav extends StatelessWidget {
                       duration: const Duration(milliseconds: 200),
                       width: 52,
                       height: 30,
-                      decoration: BoxDecoration(
-                        color: s.screen == k ? Pal.lav : Colors.transparent,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
+                      decoration: BoxDecoration(color: on(k) ? Pal.lav : Colors.transparent, borderRadius: BorderRadius.circular(15)),
                       alignment: Alignment.center,
-                      child: Ico(icon, color: s.screen == k ? Pal.brand : Pal.navmut),
+                      child: Ico(icon, color: on(k) ? Pal.brand : Pal.navmut),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Fonts.head(
-                        size: 12,
-                        weight: s.screen == k ? FontWeight.w700 : FontWeight.w500,
-                        color: s.screen == k ? Pal.lav : Pal.navmut,
-                      ),
+                      style: Fonts.head(size: 12, weight: on(k) ? FontWeight.w700 : FontWeight.w500, color: on(k) ? Pal.lav : Pal.navmut),
                     ),
                   ],
                 ),

@@ -2,6 +2,16 @@ import 'app_localizations.dart';
 
 /// Labels jinki key data se aati hai (status, category ...), ek jagah.
 extension Labels on AppLocalizations {
+  String appStatus(String st) => switch (st) {
+    'queued' => apQueued,
+    'submitting' => apSubmitting,
+    'submitted' => apSubmitted,
+    'pending' => apPending,
+    'failed' => apFailed,
+    'cancelled' => apCancelled,
+    _ => st,
+  };
+
   String status(String st) => switch (st) {
     'open' => stOpen,
     'upcoming' => stUpcoming,

@@ -85,9 +85,13 @@ mixin DataState on ChangeNotifier {
   @protected
   Future<void> onApiError(Object e) async {
     if (e is ApiException && (e.needsLogin || e.code == 'sign_in_not_allowed') && auth.signedIn) {
+      authNote = e.code == 'sign_in_not_allowed' ? 'not_allowed' : 'expired';
       await auth.signOut();
     }
   }
+
+  /// Login card par: kyun logout hua ('not_allowed' = 403 sign_in_not_allowed, 'expired' = 401).
+  String? authNote;
 
   Future<void> loadHome({bool force = false}) => Future.wait([
     for (final (slot, st, n) in [(openIpos, 'open', 50), (upcomingIpos, 'upcoming', 50), (listedIpos, 'listed', 5)])
@@ -169,6 +173,25 @@ mixin DataState on ChangeNotifier {
     final all = apps.data;
     if (all != null) apps.data = [for (final x in all) x.id == id ? x.withAllotment(a) : x];
     notifyListeners();
+  }
+
+  /// Jin applications ka cancel chal raha hai.
+  final cancelling = <String>{};
+
+  /// Cancel. Kamyaab ho to naya haal sab jagah; warna error lautata hai (UI dikhaye).
+  Future<Object?> cancelApp(String id) async {
+    if (!cancelling.add(id)) return null;
+    notifyListeners();
+    try {
+      putApp((await repo.cancel(id)).application);
+      return null;
+    } catch (e) {
+      await onApiError(e);
+      return e;
+    } finally {
+      cancelling.remove(id);
+      notifyListeners();
+    }
   }
 
   /// Logout par login wala saara data hatao.
