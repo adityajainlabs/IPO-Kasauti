@@ -1,0 +1,8 @@
+{
+  "MOCK": "false",
+  "API_BASE_URL": "https://api.ipolagao.com",
+  "SUPABASE_URL": "https://YOUR-PROJECT-REF.supabase.co",
+  "SUPABASE_ANON_KEY": "YOUR-SUPABASE-ANON-KEY",
+  "GOOGLE_WEB_CLIENT_ID": "YOUR-WEB-CLIENT-ID.apps.googleusercontent.com",
+  "GOOGLE_IOS_CLIENT_ID": ""
+}

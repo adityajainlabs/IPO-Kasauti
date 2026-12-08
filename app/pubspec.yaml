@@ -58,6 +58,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   google_sign_in_platform_interface: ^3.1.0
   plugin_platform_interface: ^2.1.8
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -132,3 +134,22 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# App icon aur splash (placeholder; asli design aaye to assets/brand/*.png badal kar
+# `dart run flutter_launcher_icons` aur `dart run flutter_native_splash:create` chalayein).
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: assets/brand/icon.png
+  adaptive_icon_background: "#181B36"
+  adaptive_icon_foreground: assets/brand/icon_foreground.png
+  min_sdk_android: 24
+
+flutter_native_splash:
+  color: "#181B36"
+  image: assets/brand/splash.png
+  android_12:
+    color: "#181B36"
+    image: assets/brand/splash.png
+  web: false

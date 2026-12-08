@@ -53,6 +53,13 @@ app.*.map.json
 # Local run config with real keys (see env/example.json)
 /env/*.json
 !/env/example.json
+!/env/prod.example.json
+# Release: prod config, signing (keystore repo ke bahar rehta hai), debug symbols
+/env/prod.json
+/android/key.properties
+*.jks
+*.keystore
+/build/symbols/
 
 # iOS Google Sign-In config with real client ids (see ios/Flutter/Google.example.xcconfig)
 /ios/Flutter/Google.xcconfig

@@ -6,11 +6,12 @@
     <!-- Needed in release builds to reach the backend. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="IPOLagao"
+        android:label="IPO Lagao"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:fullBackupContent="false">
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="false">
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
             <intent-filter>
