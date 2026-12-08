@@ -40,7 +40,7 @@ func TestCancelSuccessSendsOnce(t *testing.T) {
 	if err != nil || r.Pending || r.App.Status != "cancelled" || nse.adds.Load() != 2 {
 		t.Fatalf("%v %+v adds=%d", err, r, nse.adds.Load())
 	}
-	req := nse.last
+	req := nse.last.Load()
 	if req.Timestamp != "09-12-2026 11:00:05" || req.ApplicationNumber != app.Number || req.PAN.Reveal() != "ABCPE1234F" ||
 		req.ClientBenID.Reveal() != "12345678" || len(req.Bids) != 2 {
 		t.Fatalf("%+v", req)

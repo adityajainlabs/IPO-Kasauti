@@ -108,10 +108,11 @@ func loginOK(tokens ...string) func(http.ResponseWriter, *http.Request, int) {
 }
 
 func masterOK(rows ...map[string]any) func(http.ResponseWriter, *http.Request, int) {
+	// Handler ek saath kai requests me chalta hai: rows sirf yahan (ek baar) badlo, handler me nahi.
+	if rows == nil {
+		rows = []map[string]any{}
+	}
 	return func(w http.ResponseWriter, _ *http.Request, _ int) {
-		if rows == nil {
-			rows = []map[string]any{}
-		}
 		writeJSON(w, map[string]any{"status": "success", "data": rows})
 	}
 }

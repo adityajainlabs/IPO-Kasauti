@@ -24,7 +24,7 @@ func TestSubmitUsesIPOPrefixOverride(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.App.Number != "AB00000000000002" || nse.last.ApplicationNumber != "AB00000000000002" {
+	if r.App.Number != "AB00000000000002" || nse.last.Load().ApplicationNumber != "AB00000000000002" {
 		t.Fatalf("override: %s", r.App.Number)
 	}
 }

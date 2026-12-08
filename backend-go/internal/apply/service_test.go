@@ -236,13 +236,13 @@ type fakeNSE struct {
 	fetchCtxFn func(ctx context.Context) ([]eipo.Transaction, error)
 	allotFn    func() ([]eipo.Allotment, error)
 	allots     atomic.Int32
-	last       *eipo.AddRequest
+	last       atomic.Pointer[eipo.AddRequest] // aakhri add (kai goroutine likh sakte hain)
 	gate       chan struct{}
 }
 
 func (n *fakeNSE) AddTransaction(_ context.Context, r *eipo.AddRequest) (*eipo.Transaction, error) {
 	n.adds.Add(1)
-	n.last = r
+	n.last.Store(r)
 	if n.gate != nil {
 		<-n.gate
 	}
@@ -327,10 +327,10 @@ func TestSubmitSuccessSendsOnceAndMasks(t *testing.T) {
 	if r.App.Status != "submitted" || r.Replayed || nse.adds.Load() != 1 || r.App.CaCode != "RETAIL" {
 		t.Fatalf("%+v adds=%d", r.App, nse.adds.Load())
 	}
-	if r.App.Number != "KAS0000000000001" || nse.last.ApplicationNumber != r.App.Number || nse.last.PAN.Reveal() != "ABCPE1234F" {
+	if r.App.Number != "KAS0000000000001" || nse.last.Load().ApplicationNumber != r.App.Number || nse.last.Load().PAN.Reveal() != "ABCPE1234F" {
 		t.Fatal("request")
 	}
-	if b := nse.last.Bids; b[0].Price != "" || b[0].Amount != "14896" || b[1].Price != "150" || b[1].Remark != "b2" {
+	if b := nse.last.Load().Bids; b[0].Price != "" || b[0].Amount != "14896" || b[1].Price != "150" || b[1].Remark != "b2" {
 		t.Fatalf("bids %+v", b)
 	}
 	if *r.App.Bids[1].RefNo != 2026120900000012 {

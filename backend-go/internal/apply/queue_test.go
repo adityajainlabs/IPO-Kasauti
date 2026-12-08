@@ -161,7 +161,7 @@ func TestQueueTickWaitsForStartPlusOneMinute(t *testing.T) {
 		t.Fatalf("%v %+v", err, qs)
 	}
 	a := st.apps[app.ID]
-	if a.Status != "submitted" || a.SentAt == nil || nse.last.ApplicationNumber != app.Number || nse.last.PAN.Reveal() != "ABCPE1234F" {
+	if a.Status != "submitted" || a.SentAt == nil || nse.last.Load().ApplicationNumber != app.Number || nse.last.Load().PAN.Reveal() != "ABCPE1234F" {
 		t.Fatalf("%+v", a)
 	}
 	// Dobara tick: kuch nahi.
