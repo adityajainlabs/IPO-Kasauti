@@ -113,10 +113,11 @@ sudo chmod 600 /etc/ipo-kasauti/*.env      # agar kuch aur dikhe
 - Env file me quotes ki zaroorat nahi (`KEY=value`). Password me `#` ya space ho to poori value
   `"..."` me rakhein.
 
-> **Chetavani (sync):** production ka purana cron abhi `scrapers/` (Python) se chalta hai aur wahi tables
-> likhta hai. `sync.env` bharte hi agli `install.sh` `ipo-sync.timer` chalu kar degi, aur Go sync bhi NSE
-> se login karke likhne lagega. Dono saath chalane hain ya Python cron band karna hai, ye pehle tay karein.
-> Tab tak `sync.env` khaali rakhein.
+> **Chetavani (sync):** purana Python cron (`.github/workflows/sync-ipos.yml`) `developer/aditya` se hata
+> diya gaya hai, par GitHub scheduled workflows sirf `main` branch se chalte hain. `main` me merge hone tak
+> (ya GitHub → Actions me us workflow ko "Disable" karne tak) woh production tables likhta rahega.
+> `sync.env` bharte hi agli `install.sh` `ipo-sync.timer` chalu kar degi. Isliye pehle Python cron band
+> karein, tab tak `sync.env` khaali rakhein.
 
 Env bharne ke baad `install.sh` dobara chalayein. Woh `ipo-api` restart karegi aur bhari env wale
 timers chalu karegi:

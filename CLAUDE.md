@@ -2,8 +2,8 @@
 - Backend sirf Go: backend-go/ (chi v5, Huma v2, pgx v5, slog). Database Supabase Postgres.
   Flutter app doosri team bana rahi hai; hum sirf API dete hain.
 - Data sirf NSE eIPO member APIs se aata hai. Scraping bilkul nahi. scrapers/ aur backend/
-  (Python) hatne wale hain: unme naya kaam nahi, unka code Go me mat lana, aur abhi unhe
-  delete bhi mat karna (production cron abhi scrapers/ se chalta hai).
+  (Python) hat chuke hain; Python code wapas mat lana. Purana Python cron (sync-ipos.yml) main
+  me merge hone tak wahan se chal sakta hai.
 - Secrets, .env, aur NSE ke PDF kabhi commit nahi. Password, token, PAN, UPI kabhi log ya
   error message me nahi.
 - API sirf public views padhe (ipo_public jaise), tables nahi. supabase/migrations/20261202*

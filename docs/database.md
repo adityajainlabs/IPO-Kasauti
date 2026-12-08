@@ -1,7 +1,7 @@
 # IPO Kasauti database notes
 
-Covers the schema in `supabase/migrations/` and how `scrapers/ipo_scrapers/sync_ipos.py` and
-the FastAPI backend (`backend/`) use it.
+Covers the schema in `supabase/migrations/` and how `backend-go` (the API and `cmd/sync`) uses it.
+The old Python scraper (`scrapers/`) and FastAPI backend (`backend/`) have been removed.
 
 | Migration | What it does |
 |---|---|
@@ -15,12 +15,12 @@ the FastAPI backend (`backend/`) use it.
 | `20261209000200_applications_dry_run.sql` | `applications.dry_run`; "one active application" indexes ignore dry-run rows (section 11) |
 
 Rollbacks and read-only checks live in `supabase/scripts/` (`rollback_*.sql`,
-`verify_access.sql`). `supabase/scripts/replace_ipos.sql` is obsolete and must not be run.
+`verify_access.sql`). The old `replace_ipos.sql` script was obsolete and has been deleted.
 
 ## 1. What the app can see
 
-The Flutter app never talks to Postgres or PostgREST for data. It calls the FastAPI backend,
-which reads `ipo_public` as `ipo_api`.
+The Flutter app never talks to Postgres or PostgREST for data. It calls the Go API
+(`backend-go`), which reads `ipo_public` as `ipo_api`.
 
 | Object | Who reads it | Who writes it |
 |---|---|---|
@@ -97,36 +97,23 @@ expose everything. The view fails closed instead.
 - `ipo_sources.match_method = 'ambiguous'` and `ipo_sources.review_note`: the latest reason
   for that source record.
 
-Rules the sync follows:
+The Go sync (section 10) never writes `needs_review` or `review_history`. Flags are set and
+cleared by a person in the SQL editor. Flags and `ambiguous` source records written by the old
+Python sync (removed) can still be in the table and are resolved the same way.
 
-- It never sends `needs_review = false`. Only a person clears the flag.
-- A record whose `match_method` is `ambiguous` is re-evaluated on every sync. If the result
-  is the same as the last history entry nothing is written, so a flag a person cleared stays
-  cleared. If the result changed, a new history entry is appended and the flag is set again.
-- Re-evaluation never moves a source record to another IPO, even when the match now looks
-  safe (`resolvable_isin` / `resolvable_name_date`). Merging is a manual step.
-- A canonical IPO with no source record (an orphan) is never an auto-merge target. The
-  incoming record gets its own IPO with `candidate_has_no_source`, and the orphan itself is
-  flagged with an `orphan_blocked_match` entry.
-- After a partial write (`ipos` written, `ipo_sources` not), the next sync restores
-  `match_method = 'ambiguous'` and the reason from `ipos.review_history`.
-
-To resolve a flag by hand: set `ipo_sources.match_method = 'manual'` (stops re-evaluation
-for that record), repoint `ipo_id` if the records are the same issue, then set
-`ipos.needs_review = false`.
+To resolve a flag by hand: set `ipo_sources.match_method = 'manual'`, repoint `ipo_id` if the
+records are the same issue, then set `ipos.needs_review = false`.
 
 The trigger `ipos_guard_review` enforces two things in the database: clearing
 `needs_review` appends a `cleared` entry with the database role that did it, and an update
 is rejected unless the old `review_history` is an exact prefix of the new one (entries
-cannot be removed, edited or reordered; only appended). One consequence: if a person clears
-a flag while a sync is between its read and its write, that sync's write to the row fails
-and the sync aborts; the next run succeeds.
+cannot be removed, edited or reordered; only appended). The Go sync writes `ipos` in one
+transaction, so a failed row write rolls the whole run back; the next run succeeds.
 
 ### Watching the backlog
 
 Flagged IPOs are hidden from the app, so the backlog has to be watched. Nothing automates
-this yet: the scheduled sync's `done:` line reports only what that run did, and the total
-backlog is printed only with `--dry-run`.
+this yet.
 
 - Run M1 and M2 from `supabase/scripts/verify_access.sql` daily (saved snippets in the
   Supabase SQL editor, as `postgres`), and after any sync that reports new flags. M1's
@@ -138,106 +125,37 @@ backlog is printed only with `--dry-run`.
   `ipo_public`. There is no admin API.
 - Known gap: the trigger's `cleared` entry records `current_user`, which is `postgres` for
   everyone using the SQL editor, so it does not say which person cleared a flag. Fixing this
-  needs per-person login roles (a later decision). Do not append custom entries to
-  `review_history` by hand before checking how the sync's re-evaluation compares against
-  the last entry.
-- Planned (needs a scraper/workflow change): add `flagged_total` and `flagged_live` to the
-  sync stats, plus a separate workflow step that fails, and so notifies, when
-  `flagged_live > 0` for more than 24 hours.
+  needs per-person login roles (a later decision).
 
-## 3. Read completeness
+## 3. Read completeness and sync runs (old Python sync, removed)
 
-The resolver's decisions are only valid if it saw every existing row. A truncated read
-makes existing IPOs look new. `SupabaseStore.select` therefore either returns the whole
-table or raises `IncompleteReadError`:
-
-- every page is requested with `Prefer: count=exact`, and reading continues until the
-  number of rows equals the reported total (a short page is not treated as the last page,
-  because the server's `max-rows` can be smaller than the requested limit);
-- it fails if `Content-Range` is missing or has no total, the total changes between pages,
-  a page's range does not match what was requested, a page is not a JSON list, pages run
-  out early, or a unique key appears twice.
-
-`read_existing` adds a cross-check: every `ipo_sources.ipo_id` must be present in the
-`ipos` rows that were read. All reads and checks happen before the first write.
-
-## Sync run: what it writes and how it ends
-
-- `ipos.updated_at` means "the data in this row changed". Before writing, the sync compares
-  each canonical row with what is in the database and does not send rows that are identical,
-  so their `updated_at` stays as it was. `created_at` and `ipo_sources.first_seen_at` are
-  never sent. `ipo_sources.last_seen_at` moves on every sync.
-- After all writes the sync re-reads both tables and counts canonical IPOs that have no
-  source record. The count is in the summary as `orphans_after`.
-- Exit codes: `0` success (requires `orphans_after == 0`), `1` the sync failed, `2`
-  configuration is wrong. A failed run logs one `sync fail (...)` line and never logs `done:`.
-  An orphan failure happens after the writes, which are not rolled back: it means "a person
-  must look before the next run", not "nothing was written".
-- Error lines carry the PostgREST error code and message only (not the row that was sent),
-  and the key and project URL are redacted. An unexpected exception logs a redacted traceback.
+The Python sync read whole tables over PostgREST and wrote with separate requests; its rules
+(page counting, `orphans_after`, exit codes) no longer apply. The Go sync reads and writes in
+one Postgres transaction under an advisory lock: section 10.
 
 ## 4. Keys and configuration
 
 | Variable | What it holds | Used by |
 |---|---|---|
-| `SUPABASE_URL` | project URL | scraper |
-| `SUPABASE_SECRET_KEY` | secret key (`sb_secret_...`) or the legacy `service_role` JWT | scraper only |
-| `DATABASE_URL` | Postgres URL for `ipo_api` through the transaction pooler, with TLS (section 6) | backend only |
+| `DATABASE_URL` | Postgres URL for `ipo_api` through the transaction pooler, with TLS (section 6) | API |
+| `DATABASE_APP_URL` | Postgres URL for `ipo_app` (applications, admin, queue) | API, `cmd/allotment` |
+| `SYNC_DATABASE_URL` | Postgres URL of the writer role (session pooler) | `cmd/sync` |
 
-- Local runs read these from `scrapers/.env` and `backend/.env` (never committed; see the
-  `.env.example` files). The scheduled workflow reads repository secrets with the two
-  scraper names.
-- The publishable (anon) key is not needed for data: the app reads through the backend, and
-  `anon` has no access to `ipo_public` after `20261204000100`. The scraper refuses to start if
-  `SUPABASE_SECRET_KEY` holds a publishable key or a JWT whose role is not `service_role`,
-  and it does not fall back to the old name `SUPABASE_SERVICE_KEY`.
-- The secret key bypasses RLS. It must never be shipped in the app or printed in logs.
+- Local runs read these from `backend-go/.env` (never committed; see `backend-go/.env.example`).
+  On the server each service has its own env file (`docs/deploy.md`).
+- No Supabase secret or publishable key is needed: everything goes over Postgres roles, and
+  `anon` has no access to `ipo_public` after `20261204000100`.
 
-## 5. Concurrency (not implemented yet)
+## 5. Concurrency
 
-### Today
+The Go sync takes `pg_try_advisory_xact_lock` first and writes everything in one transaction
+(section 10). A second sync exits before touching NSE. The systemd timer also never starts a
+second run while one is active (`docs/deploy.md`).
 
-The sync is read, decide in Python, then write, over separate HTTP requests. Two syncs
-running at once can both decide a record is new, or one can overwrite the other's
-decision. The only protection is the `concurrency: group: sync-ipos` setting in
-`.github/workflows/sync-ipos.yml`. That covers that one workflow. It does not cover a
-second workflow, or someone running the job from a laptop. For the NSE-only phase this is
-acceptable as long as nobody runs the job by hand while the schedule is active.
-
-### Recommended for NSE + BSE
-
-A lock taken over PostgREST cannot be held across requests, because each request is its
-own transaction. So the lock has to live inside a single database call, and the write has
-to become one transaction.
-
-1. **One RPC does the whole write.** A `security definer` function, executable only by
-   `service_role`, for example `ingest_batch(expected_generation bigint, ipos jsonb,
-   sources jsonb, orphan_flags jsonb)`. It upserts `ipos` and `ipo_sources` in one
-   transaction. This also removes partial writes. "Executable only by `service_role`" must
-   be made explicit: by default PUBLIC (so `ipo_api` and `anon` too) could call it. Follow the
-   function policy in section 7.
-2. **Advisory lock inside it.** First statement:
-   `perform pg_advisory_xact_lock(hashtext('ipo_kasauti.ingest'));`
-   Transaction-scoped locks are released on commit or rollback and work through the
-   Supabase connection pooler. Session-level `pg_advisory_lock` does not survive
-   transaction pooling and must not be used.
-3. **Generation check for the read-decide-write gap.** A one-row table
-   `sync_state(generation bigint)`. The scraper reads `generation` along with its other
-   reads. The RPC, after taking the lock, raises if `generation` differs from
-   `expected_generation`; otherwise it writes and increments it. A scraper that loses the
-   race re-reads and re-resolves. The lock makes writers take turns; the generation check
-   makes sure nobody writes decisions based on data another writer has since changed.
-4. **Run each source as its own job with the same lock and check**, rather than one job per
-   exchange assuming it is alone.
-
-Unique constraints remain the last line of defence: `(source, source_symbol, open_date)`
-already prevents duplicate source rows, and deterministic UUIDv5 ids prevent duplicate
-canonical rows for the same source key. Neither prevents two different sources creating
-two canonical rows for one issue at the same time; the lock and generation check do.
-
-A lease row (`sync_locks(name, holder, expires_at)`) was considered and not recommended:
-it needs expiry and fencing logic to be safe when a job dies, and the generation check is
-needed anyway.
+If a second writer (for example BSE) is ever added, it must take the same lock inside its own
+transaction. Session-level `pg_advisory_lock` does not survive transaction pooling and must not
+be used. Unique `(source, source_symbol, open_date)` and deterministic UUIDv5 ids remain the
+last line of defence.
 
 ## 6. The backend role `ipo_api`
 
@@ -276,13 +194,13 @@ password on a same-named role would survive any `ALTER`/`REVOKE` it could run.
 - **Read-only default** is defence in depth: the role can switch it off for its own
   session. The privileges are the real boundary.
 - **Password.** Generate it locally (for example
-  `python -c "import secrets; print(secrets.token_urlsafe(32))"`), and set it with psql over
+  `openssl rand -base64 32`), and set it with psql over
   a direct connection as `postgres`: `\password ipo_api`. psql sends a SCRAM hash, so the
   plaintext never reaches the server, its statement log or the SQL editor's history. Do not
   use `ALTER ROLE ... PASSWORD '...'`. Store it only in the backend's secret store.
 - **Connection** (backend `DATABASE_URL`), through the transaction pooler with full TLS
   verification:
-  `postgresql+psycopg://ipo_api.<project_ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?sslmode=verify-full&sslrootcert=<path to Supabase CA>`.
+  `postgresql://ipo_api.<project_ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?sslmode=verify-full&sslrootcert=<path to Supabase CA>`.
   The backend disables prepared statements (`prepare_threshold=None`) for the pooler and
   refuses privileged roles and non-TLS URLs in staging/production. Through Supavisor the
   server-side `application_name` is `Supavisor`, not the client's value, and the role's
@@ -324,7 +242,7 @@ such a per-schema revoke, a new function in `public` was still executable by PUB
 
 Enforcement:
 
-- A static test (`scrapers/tests/test_access_migrations.py`) fails if any `public` function
+- A static test (`backend-go/internal/db/supabase_static_test.go`) fails if any `public` function
   in a migration lacks that revoke from `public, anon, authenticated`, or is `SECURITY
   DEFINER` without `set search_path`.
 - `20261204000000` refuses to finish if `ipo_api` can execute any `SECURITY DEFINER`
@@ -345,12 +263,10 @@ How it could happen:
 
 - `supabase db push` when `20261202000000` is not recorded in
   `supabase_migrations.schema_migrations`. The canonical schema was first applied in
-  production with `replace_ipos.sql` in the SQL editor, so it may not be recorded. The CLI
+  production with the old `replace_ipos.sql` script (since deleted) in the SQL editor, so it may
+  not be recorded. The CLI
   applies every local migration missing from that table.
 - Pasting the file into the SQL editor or running it with psql.
-
-`supabase/scripts/replace_ipos.sql` is marked obsolete. Its own guard aborts when `ipos` has
-rows, but its embedded copy of the first migration predates the hardening.
 
 **Detection:** the DRIFT block in `verify_access.sql` raises an error if the hardening was
 undone. Run it after any manual SQL session and with the daily M1/M2 check.
@@ -403,8 +319,7 @@ checks this). Run them in the Supabase SQL editor as `postgres`, section by sect
 | Daily | M1, M2, DRIFT, F1 | `flagged_live = 0`; DRIFT silent; no unexpected executors |
 
 D1 fingerprints `ipos` and `ipo_sources`. None of the migrations or rollbacks writes table
-data; compare D1 before and after each one, outside the sync windows (02:37, 05:37, 11:37 and
-14:37 UTC, up to 15 minutes each).
+data; compare D1 before and after each one, outside the `ipo-sync.timer` slots (`docs/deploy.md` §4).
 
 ## 10. Go sync (`backend-go/cmd/sync`) and subscriptions
 
@@ -414,7 +329,7 @@ in one transaction as the role in `SYNC_DATABASE_URL` (session pooler, `postgres
 - **One sync at a time:** `pg_try_advisory_xact_lock(0x0049504F53594E43)` first. If it is held,
   the run exits 1 before touching NSE.
 - **ipo_id:** the existing `ipo_sources` row for (`nse`, symbol, open_date), else
-  UUIDv5(`6f1d3b1e-...`, `nse|SYMBOL|YYYY-MM-DD`), the same as the Python resolver.
+  UUIDv5(`6f1d3b1e-...`, `nse|SYMBOL|YYYY-MM-DD`), the same as the old Python resolver, so existing ids stay the same.
 - **`ipos`:** writes only company_name, symbol, isin, board, price_min, price_max, face_value,
   lot_size, issue_size_shares, registrar, open_date, close_date, min_bid_quantity (and name_key). A value eIPO does
   not send keeps the old one (`coalesce`). `issue_type` = `unknown` and `primary_source` = `nse`
@@ -449,7 +364,7 @@ The API computes `min_investment = price_max * coalesce(min_bid_quantity, lot_si
 
 Order matters: apply this migration **before** running the new API or the new sync. Both read or
 write `min_bid_quantity` and fail without it (the API answers 500 on the IPO endpoints; the sync
-aborts and rolls back). The Python scraper does not know the column and leaves it alone.
+aborts and rolls back).
 The migration is not re-runnable (`add column` fails the second time) and records
 `20261208000100` in `supabase_migrations.schema_migrations` if that table exists.
 Rollback: `supabase/scripts/rollback_20261208000100_add_min_bid_quantity.sql`. It drops and

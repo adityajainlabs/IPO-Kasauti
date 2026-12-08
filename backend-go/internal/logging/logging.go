@@ -56,7 +56,7 @@ func New(w io.Writer, level, format string) *slog.Logger {
 	return slog.New(&requestIDHandler{Handler: h})
 }
 
-// Named returns a child logger with a "logger" attribute, like Python's logging.getLogger(name).
+// Named returns a child logger with a "logger" attribute.
 func Named(l *slog.Logger, name string) *slog.Logger {
 	return l.With("logger", name)
 }

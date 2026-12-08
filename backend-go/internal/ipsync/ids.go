@@ -13,7 +13,7 @@ import (
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
 )
 
-// Namespace: is se saare canonical ids bante hain (scrapers/ipo_scrapers/resolver.py jaisa).
+// Namespace: is se saare canonical ids bante hain (purane, ab hataye gaye Python resolver jaisa: purane ids wahi rahein).
 // Ise kabhi mat badalna.
 var Namespace = mustUUID("6f1d3b1e-5c1b-4e0a-9d57-1b0c4f6a2e11")
 

@@ -1,8 +1,7 @@
 # IPO Kasauti backend (Go)
 
-Go port of the FastAPI backend in `../backend` (Phase 1: foundation only). The Flutter app
-talks only to this API, never to PostgreSQL or Supabase directly. The Python version stays in
-place until this one is reviewed; the HTTP behaviour of the two is meant to be identical.
+The only backend of IPO Kasauti. The Flutter app talks only to this API, never to PostgreSQL or
+Supabase directly. (The old Python FastAPI backend and scrapers have been removed.)
 
 Stack: Go 1.26+, [chi](https://github.com/go-chi/chi) router, [Huma v2](https://huma.rocks)
 for typed handlers, validation and OpenAPI, [pgx v5](https://github.com/jackc/pgx) pool,
@@ -40,8 +39,7 @@ cp .env.example .env     # fill in values locally; .env is git-ignored
 go run ./cmd/api
 ```
 
-All variables are documented in `.env.example`; the names are the same as the Python version's,
-plus `HOST` / `PORT` (default `127.0.0.1:8000`). Without `DATABASE_URL` the app still starts:
+All variables are documented in `.env.example` (`HOST` / `PORT` default `127.0.0.1:8000`). Without `DATABASE_URL` the app still starts:
 `/health` returns 200 and `/health/ready` returns 503 (`database_not_configured`).
 
 Build a binary: `go build -o bin/api ./cmd/api`.
@@ -218,11 +216,11 @@ transaction that is rolled back.
   only `pan_last4`, a keyed `pan_hmac` and a masked UPI id. It is never logged, never in an error
   message, never in `application_events`, and responses show only `XXXXXX1234` style masks.
 
-## Differences from the Python version
+## Behaviour notes
 
-- Logs use slog's `key=value` text form (or JSON with keys `ts`, `level`, `logger`, `message`,
-  `request_id`) instead of Python's `asctime level name [request_id] message` line.
-- Validation `type` is always `value_error` (Pydantic used finer-grained types).
-- The pool has one hard cap (`DB_POOL_SIZE + DB_MAX_OVERFLOW`) instead of a base pool plus overflow.
-- `/docs` uses Stoplight Elements instead of Swagger UI. `/openapi.json` is OpenAPI 3.1.
+- Logs use slog's `key=value` text form, or JSON with keys `ts`, `level`, `logger`, `message`,
+  `request_id`.
+- Validation `type` is always `value_error`.
+- The pool has one hard cap (`DB_POOL_SIZE + DB_MAX_OVERFLOW`).
+- `/docs` uses Stoplight Elements. `/openapi.json` is OpenAPI 3.1.
 - The panic stack trace is logged, but not the panic value or a plain error's message.
