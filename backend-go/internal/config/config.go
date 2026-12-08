@@ -50,7 +50,7 @@ var Names = []string{
 	"HOST", "PORT",
 	"APPLY_ENABLED", "APPLY_DRY_RUN", "APPLY_ALLOWED_EMAILS", "APPLY_MAX_AMOUNT", "APPLICATION_NUMBER_PREFIX",
 	"APP_ENCRYPTION_KEY", "DATABASE_APP_URL", "CANCEL_ENABLED", "APPLY_IPOMASTER_FILE", "AUTH_DEV_TOKEN", "AUTH_DEV_EMAIL",
-	"EIPO_CALLBACK_PASSWORD",
+	"EIPO_CALLBACK_PASSWORD", "ADMIN_EMAILS",
 	"AUTH_JWKS_URL", "AUTH_ISSUER", "AUTH_AUDIENCE", "ALLOWED_AUTH_PROVIDERS",
 }
 
@@ -104,6 +104,10 @@ type Settings struct {
 	// Apply: IPO apply (Phase 4). DevAuth: sirf development ka nakli login.
 	Apply   ApplySettings
 	DevAuth *DevAuth
+	// Admin: /api/v1/admin (ADMIN_EMAILS). AppDBURL: ipo_app role (DATABASE_APP_URL), apply ya
+	// admin chalu ho tabhi; nil = dono band.
+	Admin    AdminSettings
+	AppDBURL *Secret
 }
 
 // AuthConfigured: JWT verification ke teeno values set hain.
@@ -238,6 +242,9 @@ func FromLookup(lookup Lookup) (*Settings, error) {
 		return nil, err
 	}
 	if err := s.loadApply(get, lookup); err != nil {
+		return nil, err
+	}
+	if err := s.loadAdmin(get); err != nil {
 		return nil, err
 	}
 

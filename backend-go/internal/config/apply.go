@@ -136,24 +136,10 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 	}
 	a.EncryptionKey = &Secret{key}
 
-	dbURL := get("DATABASE_APP_URL")
-	if dbURL == "" {
-		return errors.New("DATABASE_APP_URL (role ipo_app) is required when APPLY_ENABLED=true")
+	if err := s.loadAppDBURL(get, "APPLY_ENABLED=true"); err != nil {
+		return err
 	}
-	normalised, err := NormaliseDatabaseURL(dbURL)
-	if err != nil {
-		return errors.New(strings.Replace(err.Error(), "DATABASE_URL", "DATABASE_APP_URL", 1))
-	}
-	if s.IsDeployed() {
-		if PrivilegedDBRoles[DBRoleName(normalised)] {
-			return errors.New("DATABASE_APP_URL must use the ipo_app role, not a privileged role")
-		}
-		u, _ := url.Parse(normalised)
-		if !secureSSLModes[u.Query().Get("sslmode")] {
-			return errors.New("DATABASE_APP_URL must set sslmode=require (or verify-ca/verify-full)")
-		}
-	}
-	a.AppDBURL = &Secret{normalised}
+	a.AppDBURL = s.AppDBURL
 
 	if a.DryRun {
 		a.MasterFile = get("APPLY_IPOMASTER_FILE")
@@ -180,6 +166,32 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 		a.CallbackPassword = &Secret{pw}
 	}
 	s.Apply = a
+	return nil
+}
+
+// loadAppDBURL: DATABASE_APP_URL (role ipo_app), apply aur admin dono ke liye ek hi baar.
+func (s *Settings) loadAppDBURL(get func(string) string, why string) error {
+	if s.AppDBURL != nil {
+		return nil
+	}
+	dbURL := get("DATABASE_APP_URL")
+	if dbURL == "" {
+		return errors.New("DATABASE_APP_URL (role ipo_app) is required when " + why)
+	}
+	normalised, err := NormaliseDatabaseURL(dbURL)
+	if err != nil {
+		return errors.New(strings.Replace(err.Error(), "DATABASE_URL", "DATABASE_APP_URL", 1))
+	}
+	if s.IsDeployed() {
+		if PrivilegedDBRoles[DBRoleName(normalised)] {
+			return errors.New("DATABASE_APP_URL must use the ipo_app role, not a privileged role")
+		}
+		u, _ := url.Parse(normalised)
+		if !secureSSLModes[u.Query().Get("sslmode")] {
+			return errors.New("DATABASE_APP_URL must set sslmode=require (or verify-ca/verify-full)")
+		}
+	}
+	s.AppDBURL = &Secret{normalised}
 	return nil
 }
 
