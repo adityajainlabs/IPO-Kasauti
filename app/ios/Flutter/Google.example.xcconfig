@@ -1,0 +1,3 @@
+// Copy to Google.xcconfig (gitignored) and fill in. docs/google-login-setup.md dekhein.
+// iOS OAuth client id ka ulta roop, jaise com.googleusercontent.apps.1234567890-abcdef
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.YOUR-IOS-CLIENT-ID

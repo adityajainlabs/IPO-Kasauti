@@ -56,21 +56,3 @@ class FakeAuth extends ChangeNotifier implements AuthService {
     notifyListeners();
   }
 }
-
-/// Jab tak asli login (Supabase + Google) is build me nahi juda: login band, public data chalta hai.
-class NoAuth extends ChangeNotifier implements AuthService {
-  @override
-  bool get signedIn => false;
-
-  @override
-  Future<String?> accessToken() async => null;
-
-  @override
-  Future<bool> refresh() async => false;
-
-  @override
-  Future<void> signInWithGoogle() async => throw const AuthFailed('Sign-in is not set up in this build.');
-
-  @override
-  Future<void> signOut() async {}
-}

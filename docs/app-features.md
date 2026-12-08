@@ -18,7 +18,7 @@ us feature ka asli data jodein.
 | Lead managers: data ho to dikhta hai, warna section chhupa | `lead_managers` |
 | Calendar (mahina / hafta), har din ke events | `GET /api/v1/calendar` |
 | Demand meter: data aaye to QIB/NII/Retail bars, khaali ho to "Subscription data coming soon" | `GET /api/v1/ipos/{id}/subscription` |
-| Google login (Supabase), session restore, logout | Supabase Auth, `GET /api/v1/me` |
+| Google login (Supabase), session restore, logout (Supabase + Google); setup: `docs/google-login-setup.md` | Supabase Auth, `GET /api/v1/me` |
 | Apply (UPI): 201 submitted, 202 queued (pre-apply), 422 field errors, app lock | `POST /api/v1/applications` |
 | Meri applications, detail, cancel (server allow kare tab) | `GET/POST /api/v1/applications...` |
 | Apni (IPOLagao se lagi) application ka allotment | `GET /api/v1/applications/{id}/allotment` |

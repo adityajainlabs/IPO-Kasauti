@@ -1,1 +1,3 @@
 #include "Generated.xcconfig"
+// Google Sign-In ka reversed client id (gitignored; Google.example.xcconfig dekhein)
+#include? "Google.xcconfig"

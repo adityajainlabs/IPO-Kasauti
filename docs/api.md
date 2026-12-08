@@ -42,7 +42,8 @@ OTP/password band hain. App seedhe Google aur Supabase se login karta hai; hamar
 Supabase ka **access token** milta hai. Google ka token ya koi password kabhi hamari API par nahi
 aata.
 
-Flutter (`google_sign_in` + `supabase_flutter`):
+Flutter (`google_sign_in` 7.x + `supabase_flutter` 2.x; app ka asli code `app/lib/auth/supabase_auth.dart`,
+dashboard checklist `docs/google-login-setup.md`):
 
 ```dart
 import 'package:google_sign_in/google_sign_in.dart';
@@ -51,21 +52,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 final supabase = Supabase.instance.client;
 
 Future<void> signInWithGoogle() async {
-  // serverClientId = Google Cloud ka "Web application" OAuth client id (wahi jo Supabase
-  // dashboard ke Google provider me daala hai). iOS par clientId = iOS client id.
-  final google = GoogleSignIn(serverClientId: webClientId, clientId: iosClientId);
-  final account = await google.signIn();
-  if (account == null) return; // user ne cancel kiya
-  final auth = await account.authentication;
-  final idToken = auth.idToken;
-  final accessToken = auth.accessToken;
+  // google_sign_in v7: initialize sirf ek baar. serverClientId = Google Cloud ka "Web application"
+  // OAuth client id (wahi jo Supabase ke Google provider me hai). iOS par clientId = iOS client id.
+  await GoogleSignIn.instance.initialize(serverClientId: webClientId, clientId: iosClientId);
+  final account = await GoogleSignIn.instance.authenticate(); // cancel = GoogleSignInException(canceled)
+  final idToken = account.authentication.idToken;
   if (idToken == null) throw 'Google ne idToken nahi diya';
 
-  await supabase.auth.signInWithIdToken(
-    provider: OAuthProvider.google,
-    idToken: idToken,
-    accessToken: accessToken,
-  );
+  await supabase.auth.signInWithIdToken(provider: OAuthProvider.google, idToken: idToken);
 }
 
 // Har protected request me Supabase ka access token (Google ka nahi).

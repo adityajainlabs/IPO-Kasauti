@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import 'api/client.dart';
 import 'api/mock_repo.dart';
 import 'api/repo.dart';
 import 'auth/auth.dart';
+import 'auth/supabase_auth.dart';
 import 'config.dart';
 import 'kv.dart';
 import 'l10n/app_localizations.dart';
@@ -16,11 +18,17 @@ import 'theme.dart';
 
 /// Optional start state, e.g. `?theme=light&screen=analysis` on the web build,
 /// to open the same views as the prototype's artboards.
-void main() {
+Future<void> main() async {
   final cfg = AppConfig.fromEnvironment();
   final problems = [...cfg.missing.map((k) => '$k is not set'), if (!cfg.mock && cfg.missing.isEmpty) ?cfg.apiBaseError];
   if (problems.isNotEmpty) return runApp(ConfigErrorApp(problems));
 
+  if (!cfg.mock) {
+    WidgetsFlutterBinding.ensureInitialized();
+    // Pichla session phone se wapas aata hai aur khud refresh hota rehta hai.
+    // SUPABASE_ANON_KEY: purana anon key ya naya publishable key, dono chalte hain.
+    await Supabase.initialize(url: cfg.supabaseUrl, publishableKey: cfg.supabaseAnonKey);
+  }
   final (Repo repo, AuthService auth) = cfg.mock ? (MockRepo(), FakeAuth()) : _real(cfg);
   final q = Uri.base.queryParameters;
   runApp(
@@ -43,7 +51,7 @@ void main() {
 
 /// Asli backend. Token har request par auth se (Supabase session), 401 par ek refresh.
 (Repo, AuthService) _real(AppConfig cfg) {
-  final AuthService auth = NoAuth();
+  final AuthService auth = SupabaseAuth(webClientId: cfg.googleWebClientId, iosClientId: cfg.googleIosClientId);
   final api = ApiClient(baseUrl: cfg.apiBase, token: auth.accessToken, refresh: auth.refresh);
   return (ApiRepo(api), auth);
 }
