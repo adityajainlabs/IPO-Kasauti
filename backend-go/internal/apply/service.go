@@ -16,6 +16,7 @@ import (
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/nsecal"
 )
 
 const (
@@ -46,12 +47,42 @@ type Service struct {
 	Prefix         string
 	MaxAmountPaise int64
 	CancelEnabled  bool
-	Allowed        func(email string) bool
-	Log            *slog.Logger
-	Now            func() time.Time
+	// QueueEnabled: bidding samay ke bahar = "queued" (QUEUE_ENABLED). QueueBatch/QueueTickMax: sender.
+	QueueEnabled bool
+	QueueBatch   int
+	QueueTickMax time.Duration
+	Allowed      func(email string) bool
+	Log          *slog.Logger
+	Now          func() time.Time
 
 	mu    sync.Mutex
 	tries map[string][]time.Time
+
+	holMu sync.Mutex
+	hol   nsecal.Holidays
+	holAt time.Time
+
+	sendMu sync.Mutex // ek waqt me ek queue tick
+}
+
+// QueuedMessage: queued application par app ko dikhane wala sandesh.
+const QueuedMessage = "Bidding khulne par bheja jaayega; UPI mandate tab aayega"
+
+const holidaysTTL = time.Hour
+
+// holidays: nse_holidays, ghante bhar cache. nil = chhuttiyan pata nahi (queue nahi).
+func (s *Service) holidays(ctx context.Context) (nsecal.Holidays, error) {
+	s.holMu.Lock()
+	defer s.holMu.Unlock()
+	if s.hol != nil && s.now().Sub(s.holAt) < holidaysTTL {
+		return s.hol, nil
+	}
+	h, err := s.Store.Holidays(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.hol, s.holAt = h, s.now()
+	return h, nil
 }
 
 func (s *Service) now() time.Time {
@@ -157,10 +188,11 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 	if m == nil || ipo.Symbol == "" {
 		return nil, errValidation([]FieldError{{Field: "ipo_id", Code: "not_open_on_nse"}})
 	}
-	plan, errs := Validate(m, body.Bids, s.now(), Rules{MaxAmountPaise: s.MaxAmountPaise})
-	if len(errs) > 0 {
-		return nil, errValidation(errs)
+	plan, queuedFor, err := s.plan(ctx, m, body.Bids)
+	if err != nil {
+		return nil, err
 	}
+	queued := !queuedFor.IsZero()
 
 	id, err := newUUID()
 	if err != nil {
@@ -181,6 +213,10 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 		Prefix: prefix, Bids: plan.Bids,
 		Event: map[string]any{"symbol": plan.Symbol, "ca_code": plan.CaCode, "amount": paiseRupees(plan.AmountPaise),
 			"bids": planEvent(plan.Bids), "dry_run": s.DryRun},
+		Queued: queued, QueuedFor: queuedFor,
+	}
+	if queued {
+		n.Event["queued_for"] = nsecal.Key(queuedFor)
 	}
 	app, err := s.Store.Create(ctx, n)
 	switch {
@@ -198,13 +234,58 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 		return nil, s.dbErr(ctx, "create", err)
 	}
 
+	if queued {
+		// NSE ko abhi kuch nahi; sender bidding din par bhejega.
+		return &SubmitResult{App: app}, nil
+	}
+	s.send(ctx, app, addRequest(app, body.Investor, plan.Bids))
+	return s.reload(ctx, u.ID, app)
+}
+
+// plan: bids ki jaanch + bidding window. Queue chalu ho aur window band ho to agle bidding din ki
+// tareekh (queuedFor); zero = abhi bhejo. Queue band / chhuttiyan pata nahi = purana 422.
+func (s *Service) plan(ctx context.Context, m *eipo.IPOMaster, bids []BidInput) (*Plan, time.Time, error) {
+	rules := Rules{MaxAmountPaise: s.MaxAmountPaise}
+	if !s.QueueEnabled {
+		plan, errs := Validate(m, bids, s.now(), rules)
+		if len(errs) > 0 {
+			return nil, time.Time{}, errValidation(errs)
+		}
+		return plan, time.Time{}, nil
+	}
+	plan, errs := validateBids(m, bids, rules)
+	if len(errs) > 0 {
+		return nil, time.Time{}, errValidation(errs)
+	}
+	now := s.now()
+	code := windowError(m, plan.CaCode, now)
+	if code == "" {
+		return plan, time.Time{}, nil
+	}
+	h, err := s.holidays(ctx)
+	if err != nil || h == nil {
+		s.log().WarnContext(ctx, "queue: nse_holidays unavailable, not queueing", "db_error", err != nil)
+		return nil, time.Time{}, errValidation([]FieldError{{Field: "ipo_id", Code: code}})
+	}
+	d := QueueDecision(m, plan.CaCode, now, h)
+	switch {
+	case d.Code != "":
+		return nil, time.Time{}, errValidation([]FieldError{{Field: "ipo_id", Code: d.Code}})
+	case d.SendNow:
+		return plan, time.Time{}, nil
+	}
+	return plan, d.QueuedFor, nil
+}
+
+// addRequest: NSE transactions/add (activity new) ki request.
+func addRequest(app *Application, inv Investor, bids []PlanBid) *eipo.AddRequest {
 	req := &eipo.AddRequest{
 		Symbol: app.Symbol, ApplicationNumber: app.Number, Category: "IND",
-		ClientName: eipo.NewSensitive(body.Investor.ClientName), Depository: body.Investor.Depository,
-		DPID: eipo.NewSensitive(body.Investor.DPID), ClientBenID: eipo.NewSensitive(body.Investor.ClientBenID),
-		PAN: eipo.NewSensitive(body.Investor.PAN), UPI: eipo.NewSensitive(body.Investor.UPI),
+		ClientName: eipo.NewSensitive(inv.ClientName), Depository: inv.Depository,
+		DPID: eipo.NewSensitive(inv.DPID), ClientBenID: eipo.NewSensitive(inv.ClientBenID),
+		PAN: eipo.NewSensitive(inv.PAN), UPI: eipo.NewSensitive(inv.UPI),
 	}
-	for _, b := range plan.Bids {
+	for _, b := range bids {
 		br := eipo.BidRequest{ActivityType: "new", Quantity: b.Quantity, AtCutOff: b.AtCutOff,
 			Amount: formatPaise(b.AmountPaise), Remark: remark(b.No)}
 		if !b.AtCutOff {
@@ -212,8 +293,7 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 		}
 		req.Bids = append(req.Bids, br)
 	}
-	s.send(ctx, app, req)
-	return s.reload(ctx, u.ID, app)
+	return req
 }
 
 // send: NSE add EK baar. Client chala jaaye to bhi nateeja save ho (WithoutCancel).

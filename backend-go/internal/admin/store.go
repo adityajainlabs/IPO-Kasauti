@@ -23,6 +23,7 @@ type IPO struct {
 	Override    *string // ipo_settings.application_number_prefix; nil = default
 	Real        int64   // asli (dry run nahi) applications
 	Submitted   int64   // inme se NSE par submitted
+	Queued      int64   // asli, abhi queue me (bidding khulne par jaayengi)
 }
 
 // Settings: ipo_settings ki row. Row na ho to Prefix/UpdatedAt/UpdatedBy nil.
@@ -72,11 +73,12 @@ func (s *PGStore) ListIPOs(ctx context.Context, limit int) ([]IPO, error) {
 	defer cancel()
 	rows, err := s.Pool.Query(ctx, `select p.id::text, coalesce(p.company_name, ''), p.symbol, coalesce(p.status, ''),
 		to_char(p.open_date, 'YYYY-MM-DD'), to_char(p.close_date, 'YYYY-MM-DD'), st.application_number_prefix,
-		coalesce(a.real, 0), coalesce(a.submitted, 0)
+		coalesce(a.real, 0), coalesce(a.submitted, 0), coalesce(a.queued, 0)
 		from public.ipo_public p
 		left join public.ipo_settings st on st.ipo_id = p.id
 		left join (select ipo_id, count(*) filter (where not dry_run) as real,
-		                  count(*) filter (where not dry_run and status = 'submitted') as submitted
+		                  count(*) filter (where not dry_run and status = 'submitted') as submitted,
+		                  count(*) filter (where not dry_run and status = 'queued') as queued
 		             from public.applications group by ipo_id) a on a.ipo_id = p.id
 		order by p.open_date desc nulls last, p.id
 		limit $1`, limit)
@@ -86,7 +88,7 @@ func (s *PGStore) ListIPOs(ctx context.Context, limit int) ([]IPO, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (IPO, error) {
 		var i IPO
 		err := r.Scan(&i.ID, &i.CompanyName, &i.Symbol, &i.Status, &i.OpenDate, &i.CloseDate, &i.Override,
-			&i.Real, &i.Submitted)
+			&i.Real, &i.Submitted, &i.Queued)
 		return i, err
 	})
 }

@@ -33,7 +33,7 @@ func (f *fakeAdminStore) ListIPOs(_ context.Context, limit int) ([]admin.IPO, er
 	defer f.mu.Unlock()
 	sym, open := "GUJVICTORY", "2026-12-09"
 	i := admin.IPO{ID: adminIPO, CompanyName: "Guj Victory Ltd", Symbol: &sym, Status: "open", OpenDate: &open,
-		Real: 3, Submitted: 2}
+		Real: 3, Submitted: 2, Queued: 1}
 	if s := f.settings[adminIPO]; s != nil {
 		i.Override = s.Prefix
 	}
@@ -166,7 +166,8 @@ func TestAdminSetPrefixAndAudit(t *testing.T) {
 	// Default: override nahi, effective = KAS.
 	rec := a.send(t, "GET", "/api/v1/admin/ipos", "")
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"application_number_prefix":null`) ||
-		!strings.Contains(rec.Body.String(), `"effective_prefix":"KAS"`) || !strings.Contains(rec.Body.String(), `"real_applications":3`) {
+		!strings.Contains(rec.Body.String(), `"effective_prefix":"KAS"`) || !strings.Contains(rec.Body.String(), `"real_applications":3`) ||
+		!strings.Contains(rec.Body.String(), `"queued_applications":1`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 

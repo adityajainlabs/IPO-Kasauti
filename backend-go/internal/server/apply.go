@@ -50,6 +50,7 @@ func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 	svc := &apply.Service{
 		Store: store, Keys: keys, DryRun: s.Apply.DryRun,
 		Prefix: s.Apply.NumberPrefix, MaxAmountPaise: s.Apply.MaxAmountPaise, CancelEnabled: s.Apply.CancelEnabled, Allowed: s.Apply.EmailAllowed,
+		QueueEnabled: s.Apply.QueueEnabled, QueueBatch: s.Apply.QueueBatch, QueueTickMax: s.Apply.QueueTickMax,
 		Log: logging.Named(root, "app.apply"),
 	}
 	if s.Apply.DryRun {

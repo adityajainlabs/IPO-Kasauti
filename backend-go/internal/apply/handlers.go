@@ -44,7 +44,10 @@ type ApplicationView struct {
 	ApplicationNumber string        `json:"application_number"`
 	IPOID             string        `json:"ipo_id"`
 	Symbol            string        `json:"symbol"`
-	Status            string        `json:"status" enum:"pending,submitted,failed,cancelled"`
+	Status            string        `json:"status" enum:"queued,submitting,pending,submitted,failed,cancelled" doc:"queued = bidding khulne par bheji jaayegi (NSE ko abhi nahi)"`
+	QueuedFor         *string       `json:"queued_for" nullable:"true" doc:"YYYY-MM-DD: queued application kis bidding din bheji jaayegi"`
+	Message           *string       `json:"message" nullable:"true" doc:"queued par user ke liye sandesh"`
+	FailCode          *string       `json:"fail_code" nullable:"true" doc:"queue se bhejne se pehle ki jaanch fail (jaise price_band_changed)"`
 	DryRun            bool          `json:"dry_run" doc:"true = NSE ko nahi bheja (APPLY_DRY_RUN)"`
 	Category          string        `json:"category"`
 	CaCode            string        `json:"ca_code" doc:"RETAIL | INDIV | NIB"`
@@ -71,6 +74,15 @@ func View(a *Application) ApplicationView {
 			DPVerFailCode: a.DPVerFailCode, DPVerReason: a.DPVerReason, UPIPaymentStatus: a.UPIPaymentStatus,
 			CheckedAt: a.NSECheckedAt},
 	}
+	if a.QueuedFor != nil {
+		d := a.QueuedFor.Format("2006-01-02") // date: pgx UTC aadhi raat deta hai
+		v.QueuedFor = &d
+	}
+	if a.Status == "queued" {
+		msg := QueuedMessage
+		v.Message = &msg
+	}
+	v.FailCode = a.FailCode
 	if a.DPVerStatus != nil {
 		s := dpVerNames[*a.DPVerStatus]
 		v.NSE.DPVerification = &s
@@ -151,7 +163,7 @@ func Register(g huma.API, svc func() *Service) {
 		switch {
 		case r.Replayed:
 			out.Status, out.Replayed = http.StatusOK, "true"
-		case r.App.Status == "pending":
+		case r.App.Status == "pending" || r.App.Status == "queued":
 			out.Status = http.StatusAccepted
 		}
 		return out, nil

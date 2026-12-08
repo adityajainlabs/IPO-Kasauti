@@ -28,13 +28,11 @@ type CancelResult struct {
 	Pending bool
 }
 
-// Cancel: apni submitted application, bidding window ke andar.
+// Cancel: queued = turant (NSE nahi). Warna apni submitted application, bidding window ke andar
+// (CANCEL_ENABLED).
 func (s *Service) Cancel(ctx context.Context, u auth.User, id string) (*CancelResult, error) {
 	if s == nil || !s.CanApply(u) {
 		return nil, errDisabled()
-	}
-	if !s.CancelEnabled {
-		return nil, errCancel(http.StatusForbidden, "cancel_disabled", "Cancelling applications is not enabled yet.")
 	}
 	app, err := s.Store.Get(ctx, u.ID, strings.ToLower(id))
 	if errors.Is(err, ErrNotFound) {
@@ -42,6 +40,27 @@ func (s *Service) Cancel(ctx context.Context, u auth.User, id string) (*CancelRe
 	}
 	if err != nil {
 		return nil, s.dbErr(ctx, "get", err)
+	}
+	// Queue me (NSE ko nahi gayi): turant, bina NSE, CANCEL_ENABLED ke bina.
+	switch app.Status {
+	case "queued":
+		ok, err := s.Store.CancelQueued(ctx, app.ID)
+		if err != nil {
+			return nil, s.dbErr(ctx, "cancel queued", err)
+		}
+		if !ok { // isi beech sender le gaya
+			return nil, errCancel(http.StatusConflict, "cannot_cancel", "This application is being sent to NSE right now. Try again in a minute.")
+		}
+		fresh, err := s.Store.Get(ctx, u.ID, app.ID)
+		if err != nil {
+			return nil, s.dbErr(ctx, "get", err)
+		}
+		return &CancelResult{App: fresh}, nil
+	case "submitting":
+		return nil, errCancel(http.StatusConflict, "cannot_cancel", "This application is being sent to NSE right now. Try again in a minute.")
+	}
+	if !s.CancelEnabled {
+		return nil, errCancel(http.StatusForbidden, "cancel_disabled", "Cancelling applications is not enabled yet.")
 	}
 	switch {
 	case app.Status == "cancelled":

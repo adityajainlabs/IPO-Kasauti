@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/nsecal"
 )
 
 var (
@@ -71,6 +73,9 @@ type Application struct {
 	PANLast4           string
 	UPIMasked          string
 	RequestHash        []byte
+	QueuedFor          *time.Time // queued: agla bidding din (date, UTC aadhi raat jaisa pgx deta hai)
+	SentAt             *time.Time // sender ka claim (queue se NSE add ki koshish)
+	FailCode           *string    // hamari taraf ka fail code (jaise price_band_changed)
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 	Bids               []StoredBid
@@ -94,6 +99,9 @@ type NewApplication struct {
 	Prefix      string
 	Bids        []PlanBid
 	Event       map[string]any // "application.created" ka masked payload
+	// Queued: true = status "queued" (NSE ko abhi nahi), QueuedFor = agla bidding din (IST).
+	Queued    bool
+	QueuedFor time.Time
 }
 
 // BidOutcome: NSE jawab ki ek bid.
@@ -140,6 +148,10 @@ type Store interface {
 	// PendingForReconcile: saare users ki asli (dry run nahi) pending applications, since ke baad
 	// bani, purani pehle, zyada se zyada limit.
 	PendingForReconcile(ctx context.Context, since time.Time, limit int) ([]PendingRef, error)
+	// Holidays: nse_holidays ki IPO chhuttiyan. Table khaali = nil (chhuttiyan pata nahi).
+	Holidays(ctx context.Context) (nsecal.Holidays, error)
+	// CancelQueued: sirf status queued ho to cancelled. false = queued nahi (jaise sender le gaya).
+	CancelQueued(ctx context.Context, id string) (bool, error)
 }
 
 // PendingRef: background reconcile ke liye (investor_enc nahi).
@@ -177,7 +189,7 @@ const appColumns = `a.id::text, a.user_id::text, a.ipo_id::text, a.symbol, a.app
 	a.dp_ver_status, a.dp_ver_fail_code, a.dp_ver_reason, a.upi_payment_status, a.upi_pay_reason,
 	(a.upi_amt_blocked * 100)::bigint, a.nse_timestamp, a.nse_checked_at, a.cancel_requested_at, a.allotted_quantity,
 	(a.allotment_price * 100)::bigint, a.allotment_checked_at, a.pan_last4, a.upi_masked,
-	a.request_hash, a.created_at, a.updated_at`
+	a.request_hash, a.queued_for, a.sent_at, a.fail_code, a.created_at, a.updated_at`
 
 func scanApp(row pgx.Row) (*Application, error) {
 	var a Application
@@ -185,7 +197,8 @@ func scanApp(row pgx.Row) (*Application, error) {
 		&a.AmountPaise, &a.NSEStatus, &a.NSEReasonCode, &a.NSEReason, &a.DPVerStatus, &a.DPVerFailCode,
 		&a.DPVerReason, &a.UPIPaymentStatus, &a.UPIPayReason, &a.UPIAmtBlockedPaise, &a.NSETimestamp,
 		&a.NSECheckedAt, &a.CancelRequestedAt, &a.AllottedQuantity, &a.AllotmentPaise,
-		&a.AllotmentCheckedAt, &a.PANLast4, &a.UPIMasked, &a.RequestHash, &a.CreatedAt, &a.UpdatedAt)
+		&a.AllotmentCheckedAt, &a.PANLast4, &a.UPIMasked, &a.RequestHash, &a.QueuedFor, &a.SentAt, &a.FailCode,
+		&a.CreatedAt, &a.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -324,12 +337,17 @@ func (s *PGStore) Create(ctx context.Context, n NewApplication) (*Application, e
 	if err != nil {
 		return nil, err
 	}
+	status, queuedFor := "pending", (*string)(nil)
+	if n.Queued {
+		d := nsecal.Key(n.QueuedFor)
+		status, queuedFor = "queued", &d
+	}
 	_, err = tx.Exec(ctx, `insert into public.applications (id, user_id, ipo_id, symbol, application_number,
 		ca_code, amount, idempotency_key, request_hash, investor_enc, enc_key_version, pan_last4, pan_hmac,
-		upi_masked, dry_run)
-		values ($1, $2, $3, $4, $5, $6, $7::bigint / 100.0, $8, $9, $10, $11, $12, $13, $14, $15)`,
+		upi_masked, dry_run, status, queued_for)
+		values ($1, $2, $3, $4, $5, $6, $7::bigint / 100.0, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::date)`,
 		n.ID, n.UserID, n.IPOID, n.Symbol, number, n.CaCode, n.AmountPaise, n.IdemKey, n.RequestHash,
-		n.InvestorEnc, KeyVersion, n.PANLast4, n.PANHMAC, n.UPIMasked, n.DryRun)
+		n.InvestorEnc, KeyVersion, n.PANLast4, n.PANHMAC, n.UPIMasked, n.DryRun, status, queuedFor)
 	if err != nil {
 		return nil, classify(err)
 	}
@@ -344,7 +362,11 @@ func (s *PGStore) Create(ctx context.Context, n NewApplication) (*Application, e
 			return nil, err
 		}
 	}
-	if err := addEvent(ctx, tx, n.ID, "application.created", 0, n.Event); err != nil {
+	kind := "application.created"
+	if n.Queued {
+		kind = "application.queued"
+	}
+	if err := addEvent(ctx, tx, n.ID, kind, 0, n.Event); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -503,4 +525,45 @@ func (s *PGStore) PendingForReconcile(ctx context.Context, since time.Time, limi
 		err := r.Scan(&p.ID, &p.UserID)
 		return p, err
 	})
+}
+
+// Holidays: ipo_app ko nse_holidays par SELECT (20261213000000).
+func (s *PGStore) Holidays(ctx context.Context) (nsecal.Holidays, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	var total int
+	if err := s.Pool.QueryRow(ctx, `select count(*) from public.nse_holidays`).Scan(&total); err != nil {
+		return nil, err
+	}
+	if total == 0 {
+		return nil, nil
+	}
+	rows, err := s.Pool.Query(ctx, `select to_char(holiday_date, 'YYYY-MM-DD') from public.nse_holidays
+		where exists (select 1 from unnest(segments) sg where upper(btrim(sg)) = 'IPO')`)
+	if err != nil {
+		return nil, err
+	}
+	days, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	h := nsecal.Holidays{}
+	for _, d := range days {
+		h[d] = true
+	}
+	return h, nil
+}
+
+func (s *PGStore) CancelQueued(ctx context.Context, id string) (bool, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	tag, err := s.Pool.Exec(ctx, `update public.applications set status = 'cancelled', updated_at = now()
+		where id = $1 and status = 'queued'`, id)
+	if err != nil {
+		return false, err
+	}
+	if tag.RowsAffected() == 0 {
+		return false, nil
+	}
+	return true, addEvent(ctx, s.Pool, id, "application.queue_cancelled", 0, map[string]any{})
 }

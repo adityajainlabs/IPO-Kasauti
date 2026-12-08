@@ -20,6 +20,7 @@ import (
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/nsecal"
 )
 
 // --- nakli store (DB constraints jaisa) ---
@@ -34,11 +35,15 @@ type fakeStore struct {
 	blobs  [][]byte
 	enc    map[string][]byte
 	seq    int64
+	// hol: nse_holidays (nil = table khaali). holErr: DB galti.
+	hol    nsecal.Holidays
+	holErr error
 }
 
 func newFakeStore() *fakeStore {
 	return &fakeStore{apps: map[string]*Application{}, enc: map[string][]byte{}, keys: map[string]string{}, pans: map[string][]byte{},
-		ipos: map[string]IPORef{"11111111-1111-4111-8111-111111111111": {ID: "11111111-1111-4111-8111-111111111111", Symbol: "GUJVICTORY"}}}
+		ipos: map[string]IPORef{"11111111-1111-4111-8111-111111111111": {ID: "11111111-1111-4111-8111-111111111111", Symbol: "GUJVICTORY"}},
+		hol:  nsecal.Holidays{}}
 }
 
 func (f *fakeStore) IPO(_ context.Context, id string) (*IPORef, error) {
@@ -64,7 +69,7 @@ func (f *fakeStore) FindByKey(_ context.Context, user, key string) (*Application
 }
 
 func active(a *Application) bool {
-	return !a.DryRun && (a.Status == "pending" || a.Status == "submitted")
+	return !a.DryRun && (a.Status == "pending" || a.Status == "submitted" || a.Status == "queued" || a.Status == "submitting")
 }
 
 func (f *fakeStore) Create(_ context.Context, n NewApplication) (*Application, error) {
@@ -86,6 +91,11 @@ func (f *fakeStore) Create(_ context.Context, n NewApplication) (*Application, e
 	a := &Application{ID: n.ID, UserID: n.UserID, IPOID: n.IPOID, Symbol: n.Symbol, Number: num, CaCode: n.CaCode,
 		Status: "pending", DryRun: n.DryRun, AmountPaise: n.AmountPaise, PANLast4: n.PANLast4, UPIMasked: n.UPIMasked,
 		RequestHash: n.RequestHash, CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	if n.Queued {
+		y, m, d := n.QueuedFor.In(eipo.IST).Date()
+		qf := time.Date(y, m, d, 0, 0, 0, 0, time.UTC) // pgx date jaisa
+		a.Status, a.QueuedFor = "queued", &qf
+	}
 	for _, b := range n.Bids {
 		sb := StoredBid{No: int16(b.No), Quantity: b.Quantity, AtCutOff: b.AtCutOff, AmountPaise: b.AmountPaise}
 		if !b.AtCutOff {
@@ -98,7 +108,11 @@ func (f *fakeStore) Create(_ context.Context, n NewApplication) (*Application, e
 	f.blobs = append(f.blobs, n.InvestorEnc)
 	f.enc[n.ID] = n.InvestorEnc
 	ev, _ := json.Marshal(n.Event)
-	f.events = append(f.events, "application.created "+string(ev))
+	kind := "application.created "
+	if n.Queued {
+		kind = "application.queued "
+	}
+	f.events = append(f.events, kind+string(ev))
 	return f.copy(a), nil
 }
 
@@ -557,4 +571,18 @@ func TestHTTPEndpoints(t *testing.T) {
 	if resp.Code != 422 || strings.Contains(resp.Body.String(), "ABCCE") {
 		t.Fatal(resp.Code, resp.Body.String())
 	}
+}
+
+func (f *fakeStore) Holidays(context.Context) (nsecal.Holidays, error) { return f.hol, f.holErr }
+
+func (f *fakeStore) CancelQueued(_ context.Context, id string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a := f.apps[id]
+	if a == nil || a.Status != "queued" {
+		return false, nil
+	}
+	a.Status = "cancelled"
+	f.events = append(f.events, "application.queue_cancelled")
+	return true, nil
 }

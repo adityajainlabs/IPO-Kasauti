@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func applyEnv(t *testing.T) map[string]string {
@@ -129,4 +130,29 @@ func TestCallbackPassword(t *testing.T) {
 	if s := mustLoad(t, applyEnv(t)); s.Apply.CallbackPassword != nil {
 		t.Fatal("unset must be nil")
 	}
+}
+
+func TestQueueSettings(t *testing.T) {
+	s := mustLoad(t, applyEnv(t))
+	if s.Apply.QueueEnabled || s.Apply.QueueBatch != 100 || s.Apply.QueueTickMax != 10*time.Minute {
+		t.Fatalf("defaults %+v", s.Apply)
+	}
+	env := applyEnv(t)
+	env["QUEUE_ENABLED"], env["QUEUE_BATCH"], env["QUEUE_TICK_MAX"] = "true", "250", "90"
+	s = mustLoad(t, env)
+	if !s.Apply.QueueEnabled || s.Apply.QueueBatch != 250 || s.Apply.QueueTickMax != 90*time.Second {
+		t.Fatalf("%+v", s.Apply)
+	}
+	env["QUEUE_TICK_MAX"] = "15m"
+	if s := mustLoad(t, env); s.Apply.QueueTickMax != 15*time.Minute {
+		t.Fatal(s.Apply.QueueTickMax)
+	}
+	for k, v := range map[string]string{"QUEUE_ENABLED": "maybe", "QUEUE_BATCH": "0", "QUEUE_TICK_MAX": "30s"} {
+		env := applyEnv(t)
+		env[k] = v
+		mustFail(t, env, k)
+	}
+	env = applyEnv(t)
+	env["QUEUE_TICK_MAX"] = "2h"
+	mustFail(t, env, "QUEUE_TICK_MAX")
 }

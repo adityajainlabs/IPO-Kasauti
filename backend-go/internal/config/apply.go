@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // DevUserID: AUTH_DEV_TOKEN wala nakli user (sirf development).
@@ -29,6 +30,11 @@ type ApplySettings struct {
 	EncryptionKey *Secret // base64 32 byte
 	AppDBURL      *Secret // ipo_app role
 	CancelEnabled bool
+	// Queue: bidding samay ke bahar ki applications "queued", sender agle bidding din bhejta hai.
+	// QueueBatch: ek DB query me kitni; QueueTickMax: ek tick ki kul seema (bachi agli tick me).
+	QueueEnabled bool
+	QueueBatch   int
+	QueueTickMax time.Duration
 	// MasterFile: dry run me ipomaster JSON (NSE ka saved jawab, list ya {"data": [...]}).
 	MasterFile string
 	// EIPO: sirf DryRun=false par (NSE_* + EIPO_ENV).
@@ -88,6 +94,27 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 	}
 	if a.CancelEnabled, err = boolVar(get("CANCEL_ENABLED"), false, "CANCEL_ENABLED"); err != nil {
 		return err
+	}
+	if a.QueueEnabled, err = boolVar(get("QUEUE_ENABLED"), false, "QUEUE_ENABLED"); err != nil {
+		return err
+	}
+	if a.QueueBatch, err = intIn(get("QUEUE_BATCH"), 100, 1, 1000, "QUEUE_BATCH"); err != nil {
+		return err
+	}
+	a.QueueTickMax = 10 * time.Minute
+	if v := get("QUEUE_TICK_MAX"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			secs, err2 := strconv.Atoi(v)
+			if err2 != nil {
+				return errors.New("QUEUE_TICK_MAX must be a duration like 10m (1m to 60m)")
+			}
+			d = time.Duration(secs) * time.Second
+		}
+		if d < time.Minute || d > time.Hour {
+			return errors.New("QUEUE_TICK_MAX must be a duration like 10m (1m to 60m)")
+		}
+		a.QueueTickMax = d
 	}
 	if !a.Enabled {
 		if get("EIPO_CALLBACK_PASSWORD") != "" {

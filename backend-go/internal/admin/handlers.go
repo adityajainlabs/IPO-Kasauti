@@ -58,6 +58,7 @@ type IPOView struct {
 	EffectivePrefix         *string `json:"effective_prefix" nullable:"true" doc:"Nayi applications par yahi lagega"`
 	RealApplications        int64   `json:"real_applications" doc:"Asli (dry run nahi) applications"`
 	SubmittedApplications   int64   `json:"submitted_applications" doc:"Inme se NSE par submitted"`
+	QueuedApplications      int64   `json:"queued_applications" doc:"Asli, abhi queue me (bidding khulne par jaayengi)"`
 }
 
 // SettingsView: PUT /admin/ipos/{id}/settings ka jawab.
@@ -178,7 +179,7 @@ func Register(protected huma.API, svc func() *Service, isAdmin func(email string
 			views = append(views, IPOView{ID: i.ID, CompanyName: i.CompanyName, Symbol: i.Symbol, Status: i.Status,
 				OpenDate: i.OpenDate, CloseDate: i.CloseDate, ApplicationNumberPrefix: i.Override,
 				DefaultPrefix: s.defaultPrefix(), EffectivePrefix: s.effective(i.Override),
-				RealApplications: i.Real, SubmittedApplications: i.Submitted})
+				RealApplications: i.Real, SubmittedApplications: i.Submitted, QueuedApplications: i.Queued})
 		}
 		return &listIPOsOutput{CacheControl: noStore, Body: apierr.Envelope[[]IPOView]{Data: views}}, nil
 	})
