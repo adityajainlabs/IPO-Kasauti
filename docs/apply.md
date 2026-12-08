@@ -85,7 +85,7 @@ function hataya to Supabase naye token nahi de paayega.
 | `APPLY_DRY_RUN` | `true` | NSE ko **koi** call nahi. ipomaster `APPLY_IPOMASTER_FILE` se, `transactions/add` ka jawab nakli ("DRY RUN"), rows `dry_run = true`. `false` par hi `NSE_*` padhe jaate hain |
 | `APPLY_ALLOWED_EMAILS` | khaali | sirf in Google emails ko apply (lowercase + trim karke milaate hain); `*` = sab (staging/production me asli orders ke saath mana) |
 | `APPLY_MAX_AMOUNT` | — | rupee, 1 se 500000; sabse badi bid par |
-| `APPLICATION_NUMBER_PREFIX` | — | `[A-Z]{1,4}`; number = prefix + sequence, kul 16 (`KAS0000000000042`) |
+| `APPLICATION_NUMBER_PREFIX` | — | `[A-Z]{1,4}`; number = prefix + sequence, kul 16 (`KAS0000000000042`). Default: IPO-wise override `ipo_settings` me ([admin.md](admin.md)) |
 | `APP_ENCRYPTION_KEY` | — | base64 32 byte. HKDF se do keys: AES-256-GCM (investor data) aur HMAC (PAN, request). Kabhi badalna mat |
 | `DATABASE_APP_URL` | — | role `ipo_app` |
 | `AUTH_DEV_TOKEN`, `AUTH_DEV_EMAIL` | — | sirf `APP_ENV=development`: Supabase ke bina ek dev user |

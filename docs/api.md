@@ -551,6 +551,7 @@ poori allot), NSE ko nahi poocha.
 | 422 | `idempotency_key_reused` | wahi key, alag body |
 | 429 | `rate_limited` | ek ghante me 10 se zyada koshish |
 | 503 | `service_unavailable` | NSE ka IPO data abhi nahi mila; thodi der baad |
+| 500 | `application_number_unavailable` | is IPO ka application number nahi ban saka (prefix galat ya 16 akshar se lamba). NSE ko kuch nahi gaya; server team ko batayein |
 
 `validation_error` ke `code`: `invalid_pan`, `pan_not_individual`, `invalid_depository`,
 `invalid_dp_id`, `not_allowed_for_cdsl`, `invalid_client_ben_id`, `invalid_upi`,
@@ -560,6 +561,11 @@ poori allot), NSE ko nahi poocha.
 `outside_price_band`, `not_on_tick`, `not_allowed_with_cut_off`, `cut_off_not_allowed`,
 `duplicate_bid`, `amount_outside_category_bands`, `above_upi_limit`, `above_apply_max_amount`,
 `above_max_quantity`, `discount_not_supported`, `ipo_master_incomplete`, `invalid_idempotency_key`.
+
+## 5. Admin (`/api/v1/admin/...`)
+
+Flutter app ke liye nahi: sirf `ADMIN_EMAILS` wale accounts. IPO-wise application number prefix
+aur audit log. Poori jaankari: [admin.md](admin.md).
 
 ## Error codes
 
@@ -573,6 +579,7 @@ poori allot), NSE ko nahi poocha.
 | 503 | `database_not_configured` | server ka database set nahi | server team ko batayein |
 | 503 | `auth_not_configured` | server par login (Supabase) set nahi | server team ko batayein |
 | 403/409/429 | apply ke codes | `POST /applications` | section 4 dekhein |
+| 403 | `admin_only` | `/api/v1/admin/...` par admin nahi | — (Flutter app ke liye nahi; [admin.md](admin.md)) |
 | 500 | `internal_error` | server ki galti | `request_id` ke saath report karein |
 
 422 ka example (submitted value kabhi wapas nahi bheji jaati):

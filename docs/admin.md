@@ -1,0 +1,134 @@
+# Admin: IPO-wise application number prefix
+
+Har IPO ke liye application number ka prefix alag rakha ja sakta hai. Override na ho to env
+`APPLICATION_NUMBER_PREFIX` (default) lagta hai. Application number = prefix + zero-padded
+sequence, kul theek 16 akshar (NSE `applicationNumber` String(16)), jaise `AB00000000000042`.
+
+> **Chetavani:** prefix badalne se purani applications ke number **nahi** badalte. Naya prefix sirf
+> uske baad bani applications par lagta hai. NSE par purane number waise hi rehte hain.
+
+## 1. Setup
+
+1. Migration `supabase/migrations/20261212000000_admin_ipo_settings.sql` Supabase SQL Editor me
+   chalayein (20261209000100 `ipo_app` ke baad). Jaanch: `supabase/scripts/verify_access.sql` ka V17.
+   Rollback: `supabase/scripts/rollback_20261212000000_admin_ipo_settings.sql`.
+   **Pehle migration, phir naya server deploy**: apply ab IPO padhte waqt `ipo_settings` join karta hai.
+2. `.env` me:
+   ```
+   ADMIN_EMAILS=boss@gmail.com,ops@example.in
+   DATABASE_APP_URL=postgresql://ipo_app.<project_ref>:<password>@<pooler_host>:6543/postgres?sslmode=require
+   ```
+   - Comma list, case/space se fark nahi. `*` mana hai.
+   - `ADMIN_EMAILS` set ho to `DATABASE_APP_URL` (role `ipo_app`) zaroori hai, `APPLY_ENABLED=false` ho tab bhi.
+   - Login wahi Google Sign-In token (`Authorization: Bearer <session.accessToken>`). Email list me
+     nahi = `403 admin_only`.
+   - Development: `AUTH_DEV_TOKEN` wala dev user tabhi admin hai jab `AUTH_DEV_EMAIL` bhi
+     `ADMIN_EMAILS` me ho. Dev token sirf `APP_ENV=development` me chalta hai.
+
+## 2. Endpoints
+
+Sab `/api/v1/admin/...`, login + admin zaroori, jawab `Cache-Control: private, no-store`.
+Kram: token nahi/galat = 401 (ya 503 `auth_not_configured`), admin nahi = 403 `admin_only` (body
+padhne se pehle), phir validation.
+
+### `GET /api/v1/admin/ipos?limit=100`
+
+IPO list (naye pehle, `limit` 1–500, default 100).
+
+```json
+{"data": [{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "company_name": "Guj Victory Ltd", "symbol": "GUJVICTORY", "status": "open",
+  "open_date": "2026-12-09", "close_date": "2026-12-11",
+  "application_number_prefix": "AB",
+  "default_prefix": "KAS",
+  "effective_prefix": "AB",
+  "real_applications": 3,
+  "submitted_applications": 2
+}]}
+```
+
+- `application_number_prefix`: is IPO ka override, `null` = default.
+- `default_prefix`: `APPLICATION_NUMBER_PREFIX` (`null` = set nahi, jaise apply band ho).
+- `effective_prefix`: nayi applications par yahi lagega.
+- `real_applications`: asli (dry run nahi) applications, koi bhi status; `submitted_applications`: inme se NSE par submitted.
+
+### `PUT /api/v1/admin/ipos/{id}/settings`
+
+```json
+{"application_number_prefix": "AB"}
+{"application_number_prefix": null}
+```
+
+- 1–4 capital letters (`A-Z`). Galat (`"ab"`, `"ABCDE"`, `"A1"`, `""`), field gayab ya galat JSON = `422 validation_error`
+  (`details: [{"field": "application_number_prefix", "code": "invalid_prefix"}]`).
+- `null` = override hatao, default par wapas.
+- IPO `ipo_public` me nahi / id galat = `404 not_found`.
+- Wahi value dobara = `200`, `"changed": false`, kuch nahi likha jaata (audit row bhi nahi).
+
+```json
+{"data": {"ipo_id": "1111...", "application_number_prefix": "AB", "default_prefix": "KAS",
+  "effective_prefix": "AB", "changed": true, "updated_at": "2026-12-08T10:00:00Z", "updated_by": "boss@gmail.com"}}
+```
+
+### `GET /api/v1/admin/audit?limit=50`
+
+Aakhri badlaav (naye pehle, `limit` 1–200, default 50).
+
+```json
+{"data": [{"id": 7, "at": "2026-12-08T10:00:00Z", "admin_email": "boss@gmail.com",
+  "action": "ipo.prefix.update", "ipo_id": "1111...", "old_value": "AB", "new_value": null}]}
+```
+
+`old_value`/`new_value` `null` = default. `action`: `ipo.prefix.insert | update | delete`.
+
+### curl
+
+```sh
+TOKEN='<Google Sign-In session.accessToken>'   # kabhi commit/share nahi
+API=http://127.0.0.1:8000/api/v1
+
+curl -s -H "Authorization: Bearer $TOKEN" "$API/admin/ipos?limit=20"
+
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"application_number_prefix":"AB"}' "$API/admin/ipos/<ipo_id>/settings"
+
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"application_number_prefix":null}' "$API/admin/ipos/<ipo_id>/settings"
+
+curl -s -H "Authorization: Bearer $TOKEN" "$API/admin/audit?limit=50"
+```
+
+## 3. Supabase Table Editor se badalna
+
+1. Table Editor → `ipo_settings`.
+2. IPO ki row na ho to **Insert row**: `ipo_id` = IPO ka id (`ipos.id`), `application_number_prefix`
+   = jaise `AB`. Row ho to `application_number_prefix` edit karein. Default par wapas = cell **NULL** karein
+   (khaali string nahi; check constraint `^[A-Z]{1,4}$` use rokta hai).
+3. `updated_by` me **apna email likhna achha hai**. Na likhein/na badlein to trigger `db:<role>`
+   (jaise `db:postgres`) likh deta hai. `updated_at` trigger khud bharta hai.
+
+Table Editor ka badlaav bhi audit me aata hai: `ipo_settings` par trigger har prefix badlaav
+(insert/update/delete) ki row `admin_audit_log` me likhta hai, chahe API se ho ya Table Editor/SQL se.
+Prefix wahi rahe (sirf `updated_by` badle) to row nahi banti.
+
+`admin_audit_log` append-only hai: UPDATE/DELETE/TRUNCATE kisi role ko nahi (trigger owner ko bhi
+rokta hai). Ise Table Editor se edit na karein; error aayega.
+
+## 4. 16 akshar ki seema
+
+Prefix 1–4 akshar, baaki digits sequence (`application_number_seq`, sab IPOs ke liye ek). 4 akshar
+ke prefix par 12 digits bachte hain. Number 16 se lamba bane, ya prefix galat ho (jaise
+`APPLICATION_NUMBER_PREFIX` set nahi aur override bhi nahi), to apply
+`500 application_number_unavailable` deta hai. Tab tak kuch DB me commit nahi hota aur NSE ko kuch nahi jaata.
+Server log me `application number unavailable` (ipo_id, prefix ki lambai) dikhega.
+
+## 5. Kaun kya kar sakta hai (database)
+
+| Role | `ipo_settings` | `admin_audit_log` |
+|---|---|---|
+| anon / authenticated / ipo_api | kuch nahi | kuch nahi |
+| ipo_app (Go API) | select, insert, update | select, insert |
+| service_role | select, insert, update, delete | select, insert |
+
+RLS on hai; policies sirf `ipo_app` ke liye.

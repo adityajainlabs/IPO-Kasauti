@@ -633,3 +633,32 @@ but users can change it themselves with `updateUser`, so the API ignores it.
   - other roles get permission denied;
   - a second apply fails cleanly;
   - rollback refuses without the switch, then works; apply again works.
+
+## 15. Admin settings and audit (`20261212000000`)
+
+Per-IPO application number prefix for the admin API (`docs/admin.md`).
+
+- `public.ipo_settings (ipo_id pk → ipos.id, application_number_prefix text null check ^[A-Z]{1,4}$,
+  updated_at, updated_by)`. `NULL` prefix = use the env default `APPLICATION_NUMBER_PREFIX`.
+  The apply flow reads it with `ipo_public left join ipo_settings`, so **apply this migration before
+  deploying the Go server that uses it**.
+- `public.admin_audit_log (id bigserial, at, admin_email, action, ipo_id, old_value, new_value)`.
+  Only the `ipo_settings` triggers write it, so Table Editor/SQL changes are recorded as well as API ones:
+  - `BEFORE INSERT OR UPDATE` sets `updated_at = now()`. For any role other than `ipo_app`, when
+    `updated_by` is not given (insert) or not changed (update), it sets `updated_by = 'db:' || current_user`.
+  - `AFTER INSERT OR UPDATE OR DELETE` writes one audit row (`ipo.prefix.insert|update|delete`) only
+    when the prefix actually changed. `admin_email` = `updated_by` (delete: `db:<role>`).
+  - Append-only: no role has UPDATE/DELETE/TRUNCATE grants, and `BEFORE UPDATE OR DELETE` /
+    `BEFORE TRUNCATE` triggers raise for every role, the owner included (only dropping the trigger
+    gets around it).
+- RLS on both. anon/authenticated/ipo_api: nothing. ipo_app: settings select/insert/update, audit
+  select/insert (policies for ipo_app only). service_role: settings all, audit select/insert.
+- Trigger functions are `security invoker`, `search_path = ''`, EXECUTE revoked from PUBLIC.
+- Changing a prefix never rewrites existing `applications.application_number`.
+- Not re-runnable. `verify_access.sql` V17 checks it.
+- Rollback: `supabase/scripts/rollback_20261212000000_admin_ipo_settings.sql`. It refuses while
+  either table has rows unless `set ipo_kasauti.drop_admin_settings = 'yes';` is run first in the
+  same session (export the audit log before).
+- Not run against a database here: the file was only written and checked by the static test in
+  `backend-go/internal/admin/migration_test.go`. `store_integration_test.go` covers it once
+  `TEST_DATABASE_URL` points at a disposable database with the migrations applied.
