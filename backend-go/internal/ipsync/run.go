@@ -187,7 +187,11 @@ func Run(ctx context.Context, tx pgx.Tx, nse NSE, opt Options) (Summary, error) 
 		if sum.HolidaysFetched, sum.HolidaysBad, err = saveHolidays(ctx, tx, holidays, holFrom, holTo, opt.Now); err != nil {
 			return sum, err
 		}
+		if sum.HolidaysFetched == 0 {
+			log.WarnContext(ctx, "holidaymaster ne ek bhi sahi chhutti nahi di: purani rows rakhi, agle sync me dobara")
+		}
 		if sum.HolidaysBad > 0 {
+
 			log.WarnContext(ctx, "holidaymaster me kharab tareekh wali rows chhodi", "rows", sum.HolidaysBad)
 		}
 	}

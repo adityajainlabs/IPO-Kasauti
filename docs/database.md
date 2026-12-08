@@ -581,7 +581,10 @@ itself.
 
 - `public.nse_holidays (holiday_date pk, description, segments text[], fetched_at)`: filled by
   `cmd/sync` from NSE `holidaymaster` once per IST day (range today−30 … today+365; rows in that
-  range missing from NSE's answer are deleted). RLS on, nothing for PUBLIC/anon/authenticated/
+  range missing from NSE's answer are deleted). An answer without a single valid holiday is
+  treated as suspect: nothing changes, a warning is logged and the next sync asks again.
+  RLS on, nothing for PUBLIC/anon/authenticated/
+
   `ipo_api`/`ipo_app`, `service_role` all.
 - `ipos.est_allotment_date`, `ipos.est_listing_date` (nullable): **estimates** written by the
   sync (SEBI T+3): allotment = close + 1 working day, listing = close + 3 working days. A working

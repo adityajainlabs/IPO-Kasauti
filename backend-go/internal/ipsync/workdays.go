@@ -69,9 +69,19 @@ func holidaysState(ctx context.Context, tx pgx.Tx, today time.Time) (exists, fet
 }
 
 // saveHolidays: range [from, to] ko NSE ke jawab jaisa banao. Kharab date wali rows gini jaati
-// hain, save nahi. fetched_at = now, taaki aaj dobara na laayein (khaali jawab par bhi).
+// hain, save nahi. Ek bhi sahi row na ho (saal bhar me koi chhutti nahi = shak) to kuch nahi
+// badalta aur fetched_at bhi nahi: purani rows rehti hain, agla sync dobara poochhta hai.
 func saveHolidays(ctx context.Context, tx pgx.Tx, hs []eipo.Holiday, from, to, now time.Time) (saved, bad int, err error) {
 	dates := []string{}
+	valid := 0
+	for _, h := range hs {
+		if _, ok := eipo.ParseDate(string(h.Date)); ok {
+			valid++
+		}
+	}
+	if valid == 0 {
+		return 0, len(hs), nil
+	}
 	for _, h := range hs {
 		d, ok := eipo.ParseDate(string(h.Date))
 		if !ok {
@@ -101,14 +111,8 @@ func saveHolidays(ctx context.Context, tx pgx.Tx, hs []eipo.Holiday, from, to, n
 		DateString(from), DateString(to), dates); err != nil {
 		return saved, bad, dbError("nse_holidays", err)
 	}
-	// Khaali jawab par bhi "aaj le liya" yaad rahe.
-	if saved == 0 {
-		if _, err := tx.Exec(ctx, `update public.nse_holidays set fetched_at = $1::timestamptz
-			where holiday_date = (select max(holiday_date) from public.nse_holidays)`, now); err != nil {
-			return saved, bad, dbError("nse_holidays", err)
-		}
-	}
 	return saved, bad, nil
+
 }
 
 // loadHolidays: sirf IPO segment wali. Table khaali = nil (anumaan nahi lagayenge).

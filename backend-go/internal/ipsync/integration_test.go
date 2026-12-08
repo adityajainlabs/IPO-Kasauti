@@ -453,3 +453,34 @@ func TestIntegrationStatusSQLMatchesGo(t *testing.T) {
 		}
 	}
 }
+
+// Khaali (ya sirf kharab) jawab: purani chhuttiyan rehti hain, aaj "liya" nahi mana jaata.
+func TestIntegrationEmptyHolidayAnswerKeepsRows(t *testing.T) {
+	ctx := context.Background()
+	tx := begin(t, connect(t))
+	if _, err := tx.Exec(ctx, "delete from public.nse_holidays"); err != nil {
+		t.Skip("nse_holidays nahi (migration 20261210000100)")
+	}
+	nse := newFake(t)
+	nse.holidays = []eipo.Holiday{{Date: "25-12-2026", Desc: "X", Segments: []eipo.Text{"IPO"}}}
+	if _, err := Run(ctx, tx, nse, Options{Now: runAt, SkipSubscription: true}); err != nil {
+		t.Fatal(err)
+	}
+	for i, answer := range [][]eipo.Holiday{nil, {{Date: "bad", Segments: []eipo.Text{"IPO"}}}} {
+		empty := newFake(t)
+		empty.holidays = answer
+		now := runAt.Add(time.Duration(24*(i+1)) * time.Hour)
+		s, err := Run(ctx, tx, empty, Options{Now: now, SkipSubscription: true})
+		if err != nil || empty.holCalls != 1 || s.HolidaysFetched != 0 {
+			t.Fatalf("%d: %v %+v", i, err, s)
+		}
+		if n := one[int](t, tx, "select count(*)::int from public.nse_holidays"); n != 1 {
+			t.Fatalf("%d: holidays wiped: %d", i, n)
+		}
+		// Usi din agla sync dobara poochhe.
+		again := newFake(t)
+		if _, err := Run(ctx, tx, again, Options{Now: now.Add(time.Hour), SkipSubscription: true}); err != nil || again.holCalls != 1 {
+			t.Fatalf("%d: retry same day: %v calls %d", i, err, again.holCalls)
+		}
+	}
+}
