@@ -3,9 +3,11 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 
+import 'api/client.dart';
 import 'api/errors.dart';
 import 'api/mock_repo.dart';
 import 'api/repo.dart';
+import 'apply/apply_draft.dart';
 import 'auth/auth.dart';
 import 'api/models.dart';
 import 'config.dart';
@@ -13,6 +15,7 @@ import 'data/models.dart';
 import 'data/sample_data.dart';
 import 'format.dart';
 import 'l10n/app_localizations.dart';
+import 'lock.dart';
 import 'kv.dart';
 import 'logic.dart';
 import 'pans/pan_store.dart';
@@ -29,6 +32,7 @@ class AppState extends ChangeNotifier with DataState {
     PanStore? pans,
     Kv? kv,
     Notifier? notifier,
+    AppLock? lock,
     String theme = 'dark',
     String startScreen = 'home',
     this.ready = true,
@@ -37,6 +41,7 @@ class AppState extends ChangeNotifier with DataState {
        panStore = pans ?? MemoryPanStore(cfg.mock ? kSamplePans : const []),
        kv = kv ?? MemoryKv(),
        notifier = notifier ?? FakeNotifier(),
+       lock = lock ?? FakeLock(),
        themeN = ValueNotifier(theme),
        screen = startScreen == 'analysis' ? 'detail' : startScreen,
        dtab = startScreen == 'analysis' ? 'analysis' : 'overview' {
@@ -187,6 +192,9 @@ class AppState extends ChangeNotifier with DataState {
         unawaited(loadSub(ipoId));
       case 'calendar':
         unawaited(loadCal(calRange.$1, calRange.$2));
+      case 'apply':
+        unawaited(loadIpo(ipoId));
+        if (auth.signedIn && me.data == null) unawaited(loadMe());
       case 'allot':
         if (auth.signedIn) unawaited(loadApps());
       case 'app':
@@ -344,6 +352,68 @@ class AppState extends ChangeNotifier with DataState {
     _enter('app');
   }
 
+  // Apply
+  final AppLock lock;
+  ApplyDraft? draft;
+  bool applying = false;
+  String? _lastSig, _lastKey;
+
+  /// Detail se Apply: usi IPO ka draft bacha rehta hai.
+  void openApply() {
+    if (draft?.ipoId != ipoId) {
+      draft?.dispose();
+      draft = ApplyDraft(ipoId);
+    }
+    set(() {
+      screen = 'apply';
+      _top();
+    });
+    _enter('apply');
+  }
+
+  /// Lock khula ho to bhejo. Wahi body dobara (retry, timeout) = wahi Idempotency-Key;
+  /// body badli ya pichhla kamyaab = nayi key.
+  Future<void> submitApply(IpoSummary x) async {
+    final d = draft;
+    if (d == null || applying) return;
+    final errs = d.check(x, pans);
+    set(() {
+      d.errs = errs;
+      d.error = null;
+    });
+    if (errs.isNotEmpty) return;
+    switch (await lock.unlock(l.lockReason)) {
+      case LockResult.cancelled:
+        return;
+      case LockResult.noLock:
+        return toast(l.noLockSet);
+      case LockResult.ok:
+    }
+    final req = d.request(x, pans);
+    final sig = bodySig(jsonEncode(req.toJson()));
+    final key = sig == _lastSig && _lastKey != null ? _lastKey! : newIdemKey();
+    _lastSig = sig;
+    _lastKey = key;
+    set(() => applying = true);
+    try {
+      final r = await repo.apply(req, key);
+      _lastSig = _lastKey = null;
+      putApp(r.application);
+      set(() => d.result = r);
+    } catch (e) {
+      await onApiError(e);
+      set(() {
+        if (e is ApiException && e.status == 422 && e.fields.isNotEmpty) {
+          d.errs = ApplyDraft.fromServer(e.fields);
+        } else {
+          d.error = e;
+        }
+      });
+    } finally {
+      set(() => applying = false);
+    }
+  }
+
   /// "Continue with Google". Cancel par kuch nahi; galti par chhota sandesh (token kabhi nahi).
   bool signingIn = false;
   Future<void> signIn() async {
@@ -491,6 +561,7 @@ class AppState extends ChangeNotifier with DataState {
 
   void toast(String msg) {
     _toastTimer?.cancel();
+    draft?.dispose();
     set(() => toastMsg = msg);
     _toastTimer = Timer(const Duration(milliseconds: 2400), () => set(() => toastMsg = ''));
   }
@@ -588,6 +659,7 @@ class AppState extends ChangeNotifier with DataState {
       t.cancel();
     }
     _toastTimer?.cancel();
+    draft?.dispose();
     _qTimer?.cancel();
     _hqTimer?.cancel();
     for (final c in [hq, q, nName, nPan]) {

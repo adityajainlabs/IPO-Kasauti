@@ -411,5 +411,121 @@
       }
     }
   },
-  "rmListB": "Expected listing day."
+  "rmListB": "Expected listing day.",
+  "applyT": "Apply",
+  "signInApplyT": "Sign in to apply",
+  "signInApplyB": "Applying needs your Google account so your applications stay with you.",
+  "applyClosedT": "Bidding is closed",
+  "applyClosedB": "You can apply only while an IPO is upcoming or open.",
+  "lotOf": "lot {n} shares",
+  "@lotOf": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "applyQueuedNote": "Bidding hasn't opened. Your application is checked now and goes to NSE at 10 AM on {date}.",
+  "@applyQueuedNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "qtyT": "Quantity",
+  "lessLot": "One lot less",
+  "moreLot": "One lot more",
+  "lotsN": "{n, plural, =1{1 lot} other{{n} lots}}",
+  "@lotsN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "qtyHint": "Minimum {min} shares, in multiples of {lot}.",
+  "@qtyHint": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "lot": {
+        "type": "String"
+      }
+    }
+  },
+  "priceT": "Price",
+  "atCutOff": "Cut-off",
+  "myPrice": "My price",
+  "cutOffHint": "You pay the final issue price; {max} a share is blocked.",
+  "@cutOffHint": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "pricePerShare": "Price per share (₹)",
+  "bandHint": "Price band {band}",
+  "@bandHint": {
+    "placeholders": {
+      "band": {
+        "type": "String"
+      }
+    }
+  },
+  "investorT": "Investor",
+  "noPanApply": "No PAN saved yet. Add one to apply.",
+  "managePans": "Add or edit PANs",
+  "nameOnPan": "Name as on PAN",
+  "nameOnPanPh": "e.g. Asha Verma",
+  "upiHint": "The mandate request comes to this UPI ID.",
+  "applying": "Applying…",
+  "applyFor": "Apply for {amount}",
+  "@applyFor": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "applyLockNote": "We ask for your phone's lock before sending.",
+  "lockReason": "Confirm it's you to apply for this IPO",
+  "noLockSet": "Set a screen lock (PIN, pattern or fingerprint) on this phone to apply.",
+  "fMinBid": "Bid at least {n} shares.",
+  "@fMinBid": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "fLotMultiple": "Quantity must be a multiple of {lot}.",
+  "@fLotMultiple": {
+    "placeholders": {
+      "lot": {
+        "type": "String"
+      }
+    }
+  },
+  "fBand": "Enter a price within the band {band}.",
+  "@fBand": {
+    "placeholders": {
+      "band": {
+        "type": "String"
+      }
+    }
+  },
+  "fCutOff": "Cut-off isn't allowed for this bid. Enter a price.",
+  "fUpiLimit": "This amount is above the UPI limit (₹5 lakh). Bid fewer shares.",
+  "fCategory": "This amount doesn't fit the retail category. Change the quantity.",
+  "fPickPan": "Pick a PAN.",
+  "fPanInd": "Only individual PANs (4th letter P) can apply here.",
+  "fName": "Enter the name as on PAN (letters only).",
+  "fUpi": "Enter a valid UPI ID, like name@bank.",
+  "doneT": "Application submitted",
+  "doneQueuedT": "Application queued",
+  "doneReplay": "This application was already received; nothing was sent twice.",
+  "viewApp": "View application"
 }

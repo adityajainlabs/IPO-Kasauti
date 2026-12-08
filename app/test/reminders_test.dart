@@ -89,10 +89,10 @@ void main() {
     final id = s.upcomingIpos.data!.items.first.id;
     s.openIpo(id);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remind me'));
+    await tester.tap(find.bySemanticsLabel('Remind me'));
     await tester.pumpAndSettle();
     expect(s.isReminded(id), isTrue);
-    expect(find.text('Reminder on'), findsOneWidget);
+    expect(find.bySemanticsLabel('Reminder on'), findsOneWidget);
 
     s.go('home');
     n.onTap!(id);

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api/models.dart';
 import 'motion.dart';
 import 'screens/applications.dart';
+import 'screens/apply.dart';
 import 'screens/calendar.dart';
 import 'screens/detail.dart';
 import 'screens/home.dart';
@@ -33,6 +34,7 @@ class Shell extends StatelessWidget {
       'notifs' => const NotifsScreen(),
       'profile' => const ProfileScreen(),
       'pans' => const PansScreen(),
+      'apply' => const ApplyScreen(),
       _ => const HomeScreen(),
     };
 
@@ -198,10 +200,42 @@ class _DetailCta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal, on = s.isReminded(x.id);
-    final (label, icon, VoidCallback onTap) = switch (x.status) {
-      'open' || 'upcoming' || 'closed' => (on ? s.l.remindOn : s.l.remind, on ? 'check' : 'bell', () => s.toggleRemind(x)),
-      _ => (s.l.appsTitle, 'right', () => s.go('allot')),
-    };
+    final canApply = x.status == 'open' || x.status == 'upcoming';
+    final canRemind = canApply || x.status == 'closed';
+    final bell = Btn(
+      onTap: () => s.toggleRemind(x),
+      label: on ? s.l.remindOn : s.l.remind,
+      selected: on,
+      child: Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: on ? p.tint : p.surf,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: on ? Colors.transparent : p.line),
+        ),
+        child: Center(child: Ico(on ? 'check' : 'bell', color: on ? p.acc : p.tx)),
+      ),
+    );
+    final main = canApply
+        ? CtaBtn(
+            label: s.l.applyT,
+            onTap: s.openApply,
+            height: 52,
+            radius: 14,
+            fontSize: 15,
+            trailing: Ico('right', size: 16, color: p.oncta),
+          )
+        : canRemind
+        ? CtaBtn(label: on ? s.l.remindOn : s.l.remind, onTap: () => s.toggleRemind(x), height: 52, radius: 14, fontSize: 15)
+        : CtaBtn(
+            label: s.l.appsTitle,
+            onTap: () => s.go('allot'),
+            height: 52,
+            radius: 14,
+            fontSize: 15,
+            trailing: Ico('right', size: 16, color: p.oncta),
+          );
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -209,13 +243,11 @@ class _DetailCta extends StatelessWidget {
         color: p.bg,
         border: Border(top: BorderSide(color: p.line)),
       ),
-      child: CtaBtn(
-        label: label,
-        onTap: onTap,
-        height: 52,
-        radius: 14,
-        fontSize: 15,
-        trailing: Ico(icon, size: 16, color: p.oncta),
+      child: Row(
+        children: [
+          if (canApply) ...[bell, const SizedBox(width: 10)],
+          Expanded(child: main),
+        ],
       ),
     );
   }

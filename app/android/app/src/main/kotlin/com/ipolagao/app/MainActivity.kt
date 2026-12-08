@@ -1,5 +1,6 @@
 package com.ipolagao.app
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// local_auth (apply se pehle phone lock) ko FragmentActivity chahiye.
+class MainActivity : FlutterFragmentActivity()

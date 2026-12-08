@@ -7,6 +7,7 @@ import 'auth/auth.dart';
 import 'config.dart';
 import 'kv.dart';
 import 'l10n/app_localizations.dart';
+import 'lock.dart';
 import 'pans/pan_store.dart';
 import 'reminders/reminders.dart';
 import 'shell.dart';
@@ -32,6 +33,7 @@ void main() {
         pans: cfg.mock ? null : SecurePanStore(),
         kv: SecureKv(),
         notifier: LocalNotifier(),
+        lock: DeviceLock(),
         theme: q['theme'] ?? 'dark',
         startScreen: q['screen'] ?? 'home',
       ),
