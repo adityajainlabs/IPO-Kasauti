@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/sample_data.dart';
+import '../features.dart';
 import '../format.dart';
 import '../l10n/labels.dart';
 import '../state.dart';
@@ -63,7 +64,9 @@ class ProfileScreen extends StatelessWidget {
             ),
             group(
               s.l.language,
-              SegTabs(items: const [('en', 'English'), ('hi', 'हिन्दी')], cur: s.lang, onPick: (k) => s.set(() => s.lang = k)),
+              isOn(Feature.hindi)
+                  ? SegTabs(items: const [('en', 'English'), ('hi', 'हिन्दी')], cur: s.lang, onPick: (k) => s.set(() => s.lang = k))
+                  : ComingSoonCard(title: s.l.hindiSoonT, line: s.l.hindiSoonB, icon: 'info'),
             ),
           ]),
         ),

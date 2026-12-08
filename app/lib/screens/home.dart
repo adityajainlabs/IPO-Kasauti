@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../data/sample_data.dart';
+import '../features.dart';
 import '../format.dart';
 import '../l10n/labels.dart';
 import '../logic.dart';
@@ -252,10 +253,7 @@ class HomeScreen extends StatelessWidget {
             cols: 2,
             equalHeight: true,
             children: [
-              Btn(
-                onTap: () => s.openIpo(heroX.id, 'analysis'),
-                child: tile(s.l.kScore, Bdg(s.l.comingSoon, bg: p.tint, fg: p.acc), Text(s.l.scoreSoonB, maxLines: 3, style: footStyle())),
-              ),
+              if (!isOn(Feature.checklistScore)) ComingSoonCard(title: s.l.kScore, line: s.l.scoreSoonB, icon: 'check'),
               Btn(
                 onTap: () => s.openIpo(heroX.id),
                 child: tile(

@@ -15,6 +15,13 @@ class AllotScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal;
+    // Registrar wala check abhi backend me nahi: asli mode me Coming soon, sample sirf MOCK me.
+    if (!s.cfg.mock) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        child: Gap(16, [PageTitle(s.l.appsTitle), ComingSoonCard(title: s.l.otherBrokerSoonT, line: s.l.otherBrokerSoonB, icon: 'allot')]),
+      );
+    }
     final busy = s.run.values.contains('load');
     final topBorder = BoxDecoration(
       border: Border(top: BorderSide(color: p.line)),

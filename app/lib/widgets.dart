@@ -812,40 +812,49 @@ class ErrorBox extends StatelessWidget {
   }
 }
 
-/// Jo abhi backend me nahi: chhota "Coming soon" card.
-class ComingSoon extends StatelessWidget {
-  const ComingSoon({super.key, required this.title, required this.body});
-  final String title, body;
+/// Jo abhi backend me nahi (lib/features.dart): halka card, chhota icon, "Coming soon" badge.
+/// Tap par sirf ek chhota sandesh.
+class ComingSoonCard extends StatelessWidget {
+  const ComingSoonCard({super.key, required this.title, required this.line, this.icon = 'clock'});
+  final String title, line, icon;
 
   @override
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal;
-    return Box(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const IconTile('clock', size: 36, radius: 10, iconSize: 18),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(title, style: Fonts.head(size: 15, color: p.tx)),
-                    ),
-                    const SizedBox(width: 8),
-                    Bdg(s.l.comingSoon, bg: p.tint, fg: p.acc),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(body, style: Fonts.body(size: 13, color: p.mut)),
-              ],
+    return Btn(
+      onTap: () => s.toast(s.l.comingSoonTap),
+      label: '$title. ${s.l.comingSoon}',
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(16)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Ico(icon, size: 18, color: p.mut),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(title, style: Fonts.head(size: 14, color: p.tx)),
+                      Bdg(s.l.comingSoon, bg: p.tint, fg: p.acc),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(line, style: Fonts.body(size: 13, color: p.mut)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -239,5 +239,22 @@
   "appsTitle": "My applications",
   "appsSub": "Status and allotment of IPOs you applied for here",
   "namaste": "Namaste",
-  "reminders": "Reminders"
+  "reminders": "Reminders",
+  "comingSoonTap": "This feature is coming soon.",
+  "sampleOnly": "Sample data (MOCK mode)",
+  "rhpSoonT": "RHP summary",
+  "rhpSoonB": "What the company does, where the money goes and the main risks, from the RHP.",
+  "finSoonT": "Financial health",
+  "finSoonB": "Three years of revenue, profit and debt.",
+  "fvoSoonB": "The split between fresh issue and offer for sale will show here once the exchange shares it.",
+  "listGainSoonT": "Listing price and gain",
+  "listGainSoonB": "The actual listing-day price and gain.",
+  "otherBrokerSoonT": "IPOs applied through another broker",
+  "otherBrokerSoonB": "Allotment check for applications made outside IPOLagao.",
+  "pushSoonT": "Alerts from IPOLagao",
+  "pushSoonB": "Server alerts are on the way. Reminders you set on an IPO already work on this phone.",
+  "hindiSoonT": "Hindi",
+  "hindiSoonB": "The app in Hindi.",
+  "subSoonT": "Subscription data",
+  "subSoonB": "Category-wise demand (QIB, NII, Retail) will show here as soon as it is available."
 }
