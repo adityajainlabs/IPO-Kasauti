@@ -1,0 +1,194 @@
+package ipsync
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
+)
+
+// NSE: sync ko eIPO se itna hi chahiye. *eipo.Client ise poora karta hai.
+type NSE interface {
+	Login(ctx context.Context) error
+	IPOMaster(ctx context.Context) ([]eipo.IPOMaster, error)
+	Catwise(ctx context.Context, symbol string) ([]eipo.Catwise, error)
+}
+
+// Options: ek run.
+type Options struct {
+	Now              time.Time // ek run ka ek waqt (captured_at, last_seen_at, aaj)
+	DryRun           bool      // snapshots nahi likhte; commit/rollback bulane wala tay karta hai
+	SkipSubscription bool
+	Log              *slog.Logger
+}
+
+// Change: ek IPO par kya hua.
+type Change struct {
+	Symbol   string
+	OpenDate string
+	Kind     string   // naya | badla
+	Columns  []string // badla ho to kaunse columns
+	Detail   string   // eIPO se aayi values (status, price, lot, shares)
+}
+
+// Summary: ek run ka saar.
+type Summary struct {
+	MasterRows, Skipped, SkipTest, Duplicates int
+	Created, Updated, Unchanged               int
+	StatusChanges                             []string
+	CatwiseSymbols, CatwiseFailed             int
+	Snapshots, SnapshotDuplicates             int
+	Changes                                   []Change
+	DryRun, SubscriptionSkipped               bool
+}
+
+// Line: ek line ka saar.
+func (s Summary) Line() string {
+	prefix := "sync"
+	if s.DryRun {
+		prefix = "sync (dry-run, kuch save nahi hua)"
+	}
+	sub := fmt.Sprintf("catwise %d/%d, snapshots %d", s.CatwiseSymbols-s.CatwiseFailed, s.CatwiseSymbols, s.Snapshots)
+	if s.SubscriptionSkipped {
+		sub = "subscription skip"
+	}
+	return fmt.Sprintf("%s: naye %d, badle %d, bina badlaav %d, skip %d, skip_test %d (ipomaster %d, duplicate %d), status badla %d, %s",
+		prefix, s.Created, s.Updated, s.Unchanged, s.Skipped, s.SkipTest, s.MasterRows, s.Duplicates, len(s.StatusChanges), sub)
+}
+
+// Run: tx ke andar poora sync. Pehle advisory lock (na mile to ErrLocked, NSE ko chhua bhi nahi),
+// phir ek login, ipomaster ek baar, aaj khule IPOs ka catwise, phir saari writes. Commit ya
+// rollback bulane wala kare (dry-run = rollback).
+func Run(ctx context.Context, tx pgx.Tx, nse NSE, opt Options) (Summary, error) {
+	log := opt.Log
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	sum := Summary{DryRun: opt.DryRun, SubscriptionSkipped: opt.SkipSubscription}
+	today := TodayIST(opt.Now)
+
+	if err := lock(ctx, tx); err != nil {
+		return sum, err
+	}
+
+	// --- NSE ---
+	if err := nse.Login(ctx); err != nil {
+		return sum, err
+	}
+	master, err := nse.IPOMaster(ctx)
+	if err != nil {
+		return sum, err
+	}
+	sum.MasterRows = len(master)
+	rows, skipped, skipTest, dups := Prepare(master, today)
+	sum.Skipped, sum.SkipTest, sum.Duplicates = skipped, skipTest, dups
+
+	subs := map[SourceKey][]Snapshot{}
+	if !opt.SkipSubscription {
+		for _, r := range rows {
+			if !r.OpenForBidding(today) {
+				continue
+			}
+			sum.CatwiseSymbols++
+			cats, err := nse.Catwise(ctx, r.Fields.Symbol)
+			if err != nil {
+				if ctx.Err() != nil {
+					return sum, ctx.Err()
+				}
+				sum.CatwiseFailed++
+				log.WarnContext(ctx, "catwise fail, baaki chalte rahenge", "symbol", r.Fields.Symbol, "error", err.Error())
+				continue
+			}
+			subs[r.Key()] = Snapshots(cats)
+		}
+	}
+
+	// --- DB ---
+	ids, err := existingIDs(ctx, tx)
+	if err != nil {
+		return sum, err
+	}
+	for _, r := range rows {
+		k := r.Key()
+		id, ok := ids[k]
+		if !ok {
+			id = IPOID("nse", k.Symbol, r.Fields.OpenDate)
+			ids[k] = id
+		}
+		kind, cols, err := upsertIPO(ctx, tx, id, r)
+		if err != nil {
+			return sum, err
+		}
+		switch kind {
+		case "naya":
+			sum.Created++
+		case "badla":
+			sum.Updated++
+		default:
+			sum.Unchanged++
+		}
+		if kind != "" {
+			sum.Changes = append(sum.Changes, Change{Symbol: k.Symbol, OpenDate: k.OpenDate, Kind: kind, Columns: cols, Detail: r.Detail()})
+		}
+		if err := upsertSource(ctx, tx, id, r, opt.Now); err != nil {
+			return sum, err
+		}
+	}
+
+	if sum.StatusChanges, err = refreshStatus(ctx, tx, today); err != nil {
+		return sum, err
+	}
+
+	if !opt.DryRun {
+		keys := make([]SourceKey, 0, len(subs))
+		for k := range subs {
+			keys = append(keys, k)
+		}
+		sort.Slice(keys, func(i, j int) bool { return keys[i].Symbol < keys[j].Symbol })
+		for _, k := range keys {
+			for _, s := range subs[k] {
+				ok, err := insertSnapshot(ctx, tx, ids[k], opt.Now, s)
+				if err != nil {
+					return sum, err
+				}
+				if ok {
+					sum.Snapshots++
+				} else {
+					sum.SnapshotDuplicates++
+					log.WarnContext(ctx, "NSE ne catwise row dobara di", "symbol", k.Symbol,
+						"category", s.Category, "sub_category", s.SubCategory)
+				}
+			}
+		}
+	} else {
+		for _, s := range subs {
+			sum.Snapshots += len(s)
+		}
+	}
+	return sum, nil
+}
+
+// Report: "kya badla / badlega" ki lines.
+func (s Summary) Report() []string {
+	var out []string
+	for _, c := range s.Changes {
+		line := fmt.Sprintf("  %-6s %-14s %s", c.Kind, c.Symbol, c.OpenDate)
+		if c.Detail != "" {
+			line += "  " + c.Detail
+		}
+		if len(c.Columns) > 0 {
+			line += "  badle: " + strings.Join(c.Columns, ", ")
+		}
+		out = append(out, line)
+	}
+	for _, st := range s.StatusChanges {
+		out = append(out, "  status "+st)
+	}
+	return out
+}
