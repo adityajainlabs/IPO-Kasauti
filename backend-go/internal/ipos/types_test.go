@@ -103,13 +103,13 @@ func TestSortKeyOrder(t *testing.T) {
 }
 
 func TestCursorRoundTrip(t *testing.T) {
-	f := FilterHash([]string{"open", "closed"}, "sme")
+	f := FilterHash([]string{"open", "closed"}, "sme", "")
 	item := IPOSummary{ID: "0d1f5c3e-8a3b-4b8e-9f00-000000000001", Status: "closed", OpenDate: NewDate(2026, 11, 20)}
 	enc := CursorAfter(item, f).Encode()
 	if strings.ContainsAny(enc, "+/=") {
 		t.Fatalf("not URL-safe: %s", enc)
 	}
-	c, err := DecodeCursor(enc, FilterHash([]string{"closed", "open"}, "sme")) // order does not matter
+	c, err := DecodeCursor(enc, FilterHash([]string{"closed", "open"}, "sme", "")) // order does not matter
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,9 +122,9 @@ func TestCursorRoundTrip(t *testing.T) {
 }
 
 func TestCursorRejectsBadInput(t *testing.T) {
-	f := FilterHash(DefaultStatuses, "")
+	f := FilterHash(DefaultStatuses, "", "")
 	good := CursorAfter(IPOSummary{ID: "0d1f5c3e-8a3b-4b8e-9f00-000000000001", Status: "open", OpenDate: NewDate(2026, 12, 1)}, f)
-	other := FilterHash([]string{"listed"}, "")
+	other := FilterHash([]string{"listed"}, "", "")
 	b64 := func(s string) string { return base64.RawURLEncoding.EncodeToString([]byte(s)) }
 	for name, s := range map[string]string{
 		"garbage":       "not-base64!!",

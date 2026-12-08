@@ -141,10 +141,11 @@ Errors par `Cache-Control` nahi hota; unhe cache na karein.
 
 | Param | Default | Matlab |
 |---|---|---|
-| `status` | `open,upcoming,closed` | Ek ya zyada status, comma se (bina space): `status=open,upcoming`. Values: `open`, `upcoming`, `closed`, `listed`, `archived`. |
+| `status` | `open,upcoming,closed` (`q` ke saath: saare) | Ek ya zyada status, comma se (bina space): `status=open,upcoming`. Values: `open`, `upcoming`, `closed`, `listed`, `archived`. |
 | `board` | dono | `mainboard` ya `sme`. |
 | `limit` | `20` | Ek page me kitne item, 1 se 100. |
 | `cursor` | — | Pichhle page ka `next_cursor`. Pehle page par mat bhejein. |
+| `q` | — | Search: `company_name` ya `symbol` me, case-insensitive, aage-peeche ke space hata kar 2–50 akshar (`q=gujarat`, `q=gujvic`). `%` aur `_` literal hain. `q` ho aur `status` na diya ho to **saare status** khoje jaate hain (listed/archived bhi). Chhota/lamba `q` = 422 (`loc` `["query","q"]`). |
 
 ### Kram (order)
 
@@ -226,7 +227,7 @@ do {
 
 - `next_cursor` ek band (opaque) string hai: use padhne ya badalne ki koshish na karein, bas URL
   me waise hi wapas bhejein (URL-encode karke).
-- `next_cursor` usi `status` aur `board` ke saath chalta hai jisse woh bana tha. Filter badle to
+- `next_cursor` usi `status`, `board` aur `q` ke saath chalta hai jisse woh bana tha. Filter badle to
   pehle page se shuru karein (cursor ke bina); purana cursor bhejne par 422 milega.
 - `limit` pages ke beech badal sakta hai.
 - Aakhri page par `next_cursor: null`. Khaali nateeja: `{"data":{"items":[],"next_cursor":null}}`.

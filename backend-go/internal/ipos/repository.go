@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -21,8 +22,10 @@ var ErrNotFound = errors.New("ipo not found")
 // ListParams filters and positions one page. Statuses is never empty.
 type ListParams struct {
 	Statuses []string
-	Board    string  // "" = dono
-	After    *Cursor // nil = pehla page
+	Board    string // "" = dono
+	// Query: ?q= (normalised); "" = koi search nahi. company_name ya symbol, case-insensitive.
+	Query string
+	After *Cursor // nil = pehla page
 	// Fetch is how many rows to return at most (the handler asks for limit+1).
 	Fetch int
 }
@@ -82,6 +85,7 @@ from (select *, ` + rankSQL + ` as srank, ` + keySQL + ` as skey from public.ipo
 where status = any($1::text[])
   and ($2::text is null or board = $2::text)
   and ($3::int is null or (srank, skey, id) > ($3::int, $4::int, $5::uuid))
+  and ($7::text is null or company_name ilike $7::text escape '\' or symbol ilike $7::text escape '\')
 order by srank, skey, id
 limit $6::int`
 
@@ -115,7 +119,12 @@ func (r *PGRepository) List(ctx context.Context, p ListParams) ([]IPOSummary, er
 	if p.After != nil {
 		rank, key, after = &p.After.Rank, &p.After.Key, &p.After.ID
 	}
-	rows, err := r.q.Query(ctx, listSQL, p.Statuses, board, rank, key, after, p.Fetch)
+	var pattern *string
+	if p.Query != "" {
+		s := "%" + LikeEscape(p.Query) + "%"
+		pattern = &s
+	}
+	rows, err := r.q.Query(ctx, listSQL, p.Statuses, board, rank, key, after, p.Fetch, pattern)
 	if err != nil {
 		return nil, r.fail(ctx, "list", err)
 	}
@@ -246,4 +255,9 @@ func date(d pgtype.Date) *Date {
 	}
 	v := DateOf(d.Time)
 	return &v
+}
+
+// LikeEscape: ILIKE ke wildcards (\ % _) ko literal banao (escape '\').
+func LikeEscape(s string) string {
+	return strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

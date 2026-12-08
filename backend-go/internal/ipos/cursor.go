@@ -41,12 +41,12 @@ const cursorVersion = 1
 // errBadCursor: kabhi client ka value message me nahi.
 var errBadCursor = errors.New("invalid cursor")
 
-// FilterHash ties a cursor to the filters it was made with (statuses in any order, board).
-func FilterHash(statuses []string, board string) string {
+// FilterHash ties a cursor to the filters it was made with (statuses in any order, board, q).
+func FilterHash(statuses []string, board, q string) string {
 	s := slices.Clone(statuses)
 	slices.Sort(s)
 	h := fnv.New32a()
-	_, _ = h.Write([]byte(strings.Join(s, ",") + "|" + board))
+	_, _ = h.Write([]byte(strings.Join(s, ",") + "|" + board + "|" + strings.ToLower(q)))
 	return fmt.Sprintf("%08x", h.Sum32())
 }
 

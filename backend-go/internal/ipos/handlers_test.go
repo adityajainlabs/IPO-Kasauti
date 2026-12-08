@@ -49,6 +49,10 @@ func (f *fakeRepo) List(_ context.Context, p ipos.ListParams) ([]ipos.IPOSummary
 		if !slices.Contains(p.Statuses, d.Status) || (p.Board != "" && d.Board != p.Board) {
 			continue
 		}
+		if q := strings.ToLower(p.Query); q != "" && !strings.Contains(strings.ToLower(d.CompanyName), q) &&
+			!strings.Contains(strings.ToLower(d.Symbol), q) {
+			continue
+		}
 		r, k := ipos.SortKey(d.Status, d.OpenDate)
 		if p.After != nil && p.After.Before(r, k, d.ID) {
 			continue
@@ -527,5 +531,60 @@ func TestOpenAPIListsIPORoutes(t *testing.T) {
 		if !bytes.Contains(rec.Body.Bytes(), []byte(s)) {
 			t.Fatalf("OpenAPI lacks %s", s)
 		}
+	}
+}
+
+func TestListSearch(t *testing.T) {
+	a := newApp(t, fixtures())
+	// q ke saath bina status: saare status (listed/archived bhi).
+	b := decode[listBody](t, a.get(t, "/api/v1/ipos?q=company"))
+	if len(b.Data.Items) != 9 {
+		t.Fatalf("all statuses: %d", len(b.Data.Items))
+	}
+	// Symbol se, case-insensitive, trim.
+	b = decode[listBody](t, a.get(t, "/api/v1/ipos?q=%20co7%20"))
+	if got := ids(b.Data.Items); !slices.Equal(got, []string{id(7)}) {
+		t.Fatalf("symbol: %v", got)
+	}
+	// Baaki filters ke saath.
+	b = decode[listBody](t, a.get(t, "/api/v1/ipos?q=company&status=open&board=sme"))
+	if got := ids(b.Data.Items); !slices.Equal(got, []string{id(4)}) {
+		t.Fatalf("filters: %v", got)
+	}
+	// Pagination: cursor wahi q ke saath chale, doosre q ke saath nahi.
+	b = decode[listBody](t, a.get(t, "/api/v1/ipos?q=company&limit=4"))
+	if b.Data.NextCursor == nil {
+		t.Fatal("next page")
+	}
+	cur := url.QueryEscape(*b.Data.NextCursor)
+	if rec := a.get(t, "/api/v1/ipos?q=COMPANY&limit=4&cursor="+cur); rec.Code != 200 {
+		t.Fatalf("same q other case: %d", rec.Code)
+	}
+	expectError(t, a.get(t, "/api/v1/ipos?q=ltd&limit=4&cursor="+cur), 422, "validation_error")
+	expectError(t, a.get(t, "/api/v1/ipos?limit=4&cursor="+cur), 422, "validation_error")
+	// Koi match nahi: khaali list.
+	if b := decode[listBody](t, a.get(t, "/api/v1/ipos?q=zzzz")); len(b.Data.Items) != 0 {
+		t.Fatal("no match")
+	}
+}
+
+func TestListSearchLength(t *testing.T) {
+	a := newApp(t, fixtures())
+	for _, q := range []string{"x", "%20x%20", strings.Repeat("y", 51)} {
+		rec := a.get(t, "/api/v1/ipos?q="+q)
+		e := expectError(t, rec, 422, "validation_error")
+		if len(e.Error.Details) == 0 || e.Error.Details[0].Loc[1] != "q" {
+			t.Fatalf("%q: %s", q, rec.Body)
+		}
+		if strings.Contains(rec.Body.String(), "yyyy") {
+			t.Fatal("q echoed")
+		}
+	}
+	// Sirf khaali/space = koi search nahi (purana default).
+	if b := decode[listBody](t, a.get(t, "/api/v1/ipos?q=%20%20")); len(b.Data.Items) != 7 {
+		t.Fatalf("blank q: %d", len(b.Data.Items))
+	}
+	if ipos.LikeEscape(`50%_a\b`) != `50\%\_a\b` {
+		t.Fatal("escape")
 	}
 }

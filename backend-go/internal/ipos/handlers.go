@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -23,6 +24,9 @@ const (
 const (
 	DefaultLimit = 20
 	MaxLimit     = 100
+	// MinQuery / MaxQuery: ?q= ki lambai (trim ke baad, runes).
+	MinQuery = 2
+	MaxQuery = 50
 )
 
 // ---- inputs / outputs ----
@@ -31,7 +35,8 @@ type listInput struct {
 	Status []string `query:"status" enum:"open,upcoming,closed,listed,archived" maxItems:"5" doc:"Comma-separated statuses. Default: open,upcoming,closed."`
 	Board  string   `query:"board" enum:"mainboard,sme" doc:"Only this board. Default: both."`
 	Limit  int      `query:"limit" minimum:"1" maximum:"100" default:"20" doc:"Items per page."`
-	Cursor string   `query:"cursor" maxLength:"256" doc:"next_cursor from the previous page. Use it with the same status and board."`
+	Cursor string   `query:"cursor" maxLength:"256" doc:"next_cursor from the previous page. Use it with the same status, board and q."`
+	Q      string   `query:"q" maxLength:"100" doc:"Search company_name or symbol (case-insensitive, 2-50 characters). With q and no status, every status is searched."`
 }
 
 type idInput struct {
@@ -85,8 +90,15 @@ func Register(v1 huma.API, repo func() Repository) {
 		if r == nil {
 			return nil, apierr.DatabaseNotConfigured()
 		}
+		q, err := normaliseQuery(in.Q)
+		if err != nil {
+			return nil, err
+		}
 		statuses := normaliseStatuses(in.Status)
-		filter := FilterHash(statuses, in.Board)
+		if q != "" && len(in.Status) == 0 {
+			statuses = slices.Clone(Statuses) // naam se khoj: purane IPO bhi
+		}
+		filter := FilterHash(statuses, in.Board, q)
 		var after *Cursor
 		if in.Cursor != "" {
 			c, err := DecodeCursor(in.Cursor, filter)
@@ -99,7 +111,7 @@ func Register(v1 huma.API, repo func() Repository) {
 		if limit == 0 {
 			limit = DefaultLimit
 		}
-		items, err := r.List(ctx, ListParams{Statuses: statuses, Board: in.Board, After: after, Fetch: limit + 1})
+		items, err := r.List(ctx, ListParams{Statuses: statuses, Board: in.Board, Query: q, After: after, Fetch: limit + 1})
 		if err != nil {
 			return nil, mapErr(err)
 		}
@@ -183,6 +195,19 @@ func normaliseStatuses(in []string) []string {
 		}
 	}
 	return out
+}
+
+// normaliseQuery: trim; khaali = koi search nahi; 2-50 akshar. Error me value kabhi nahi.
+func normaliseQuery(raw string) (string, error) {
+	q := strings.Join(strings.Fields(raw), " ")
+	if q == "" {
+		return "", nil
+	}
+	if n := utf8.RuneCountInString(q); n < MinQuery || n > MaxQuery {
+		return "", apierr.New(http.StatusUnprocessableEntity, "validation_error", "The request is invalid.",
+			[]map[string]any{{"loc": []string{"query", "q"}, "message": "q must be 2-50 characters", "type": "value_error"}})
+	}
+	return q, nil
 }
 
 func invalidCursor() error {

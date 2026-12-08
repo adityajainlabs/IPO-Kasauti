@@ -137,7 +137,7 @@ func TestIntegrationKeysetPagination(t *testing.T) {
 	tx := integrationTx(t)
 	repo := NewPGRepository(tx, 5*time.Second, nil)
 	ctx := context.Background()
-	filter := FilterHash(DefaultStatuses, "")
+	filter := FilterHash(DefaultStatuses, "", "")
 
 	var all []IPOSummary
 	var after *Cursor
@@ -220,5 +220,39 @@ func TestIntegrationIPOAPICannotReadTables(t *testing.T) {
 	_, err := tx.Exec(context.Background(), "select 1 from public.ipos limit 1")
 	if err == nil {
 		t.Fatal("ipo_api must not read the ipos table")
+	}
+}
+
+func TestIntegrationSearch(t *testing.T) {
+	tx := integrationTx(t)
+	repo := NewPGRepository(tx, 5*time.Second, nil)
+	ctx := context.Background()
+	all := slices.Clone(Statuses)
+	find := func(q string, statuses []string) []string {
+		t.Helper()
+		items, err := repo.List(ctx, ListParams{Statuses: statuses, Query: q, Fetch: 1000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return onlySeeded(items)
+	}
+	if got := find("seed co b", all); !slices.Equal(got, []string{seedIDs[1]}) {
+		t.Fatalf("name: %v", got)
+	}
+	if got := find("seedd", all); !slices.Equal(got, []string{seedIDs[3]}) {
+		t.Fatalf("symbol: %v", got)
+	}
+	if got := find("SEED", []string{"closed"}); !slices.Equal(got, []string{seedIDs[4], seedIDs[3]}) {
+		t.Fatalf("with status: %v", got)
+	}
+	if got := find("seed co f", all); len(got) != 0 {
+		t.Fatalf("needs_review row visible: %v", got)
+	}
+	// % aur _ literal hain, wildcard nahi.
+	if got := find("seed%", all); len(got) != 0 {
+		t.Fatalf("%% wildcard: %v", got)
+	}
+	if got := find("seed_co", all); len(got) != 0 {
+		t.Fatalf("_ wildcard: %v", got)
 	}
 }
