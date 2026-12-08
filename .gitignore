@@ -68,3 +68,7 @@ migrate_data.sql
 
 # deploy/build.ps1 ka output (binaries, tar.gz)
 dist/
+
+# NSE login failure counter / probe samples (kahin se bhi chalaya ho)
+.eipo_login_failures
+eipo_samples/
