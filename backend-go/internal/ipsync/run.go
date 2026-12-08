@@ -18,6 +18,7 @@ type NSE interface {
 	Login(ctx context.Context) error
 	IPOMaster(ctx context.Context) ([]eipo.IPOMaster, error)
 	Catwise(ctx context.Context, symbol string) ([]eipo.Catwise, error)
+	Holidays(ctx context.Context, from, to time.Time) ([]eipo.Holiday, error)
 }
 
 // Options: ek run.
@@ -45,6 +46,10 @@ type Summary struct {
 	CatwiseSymbols, CatwiseFailed             int
 	Snapshots, SnapshotDuplicates             int
 	Changes                                   []Change
+	// Holidays: HolidaysFetched = aaj NSE se laaye (saved rows); HolidaysFailed = call fail.
+	// EstimatesChanged = jin IPOs ki est_* tareekh badli; EstimatesSkipped = chhuttiyan nahi, anumaan nahi.
+	HolidaysFetched, HolidaysBad, EstimatesChanged int
+	HolidaysFailed, EstimatesSkipped               bool
 	// UnmappedRegistrars: registrar codes jinka poora naam registrars me nahi.
 	UnmappedRegistrars          []string
 	DryRun, SubscriptionSkipped bool
@@ -60,8 +65,19 @@ func (s Summary) Line() string {
 	if s.SubscriptionSkipped {
 		sub = "subscription skip"
 	}
-	return fmt.Sprintf("%s: naye %d, badle %d, bina badlaav %d, skip %d, skip_test %d (ipomaster %d, duplicate %d), status badla %d, %s",
-		prefix, s.Created, s.Updated, s.Unchanged, s.Skipped, s.SkipTest, s.MasterRows, s.Duplicates, len(s.StatusChanges), sub)
+	hol := "holidays purane"
+	switch {
+	case s.HolidaysFailed:
+		hol = "holidays FAIL (purane)"
+	case s.HolidaysFetched > 0:
+		hol = fmt.Sprintf("holidays %d", s.HolidaysFetched)
+	}
+	est := fmt.Sprintf("anumaan badle %d", s.EstimatesChanged)
+	if s.EstimatesSkipped {
+		est = "anumaan nahi (chhuttiyan nahi)"
+	}
+	return fmt.Sprintf("%s: naye %d, badle %d, bina badlaav %d, skip %d, skip_test %d (ipomaster %d, duplicate %d), status badla %d, %s, %s, %s",
+		prefix, s.Created, s.Updated, s.Unchanged, s.Skipped, s.SkipTest, s.MasterRows, s.Duplicates, len(s.StatusChanges), sub, hol, est)
 }
 
 // Run: tx ke andar poora sync. Pehle advisory lock (na mile to ErrLocked, NSE ko chhua bhi nahi),
@@ -111,6 +127,30 @@ func Run(ctx context.Context, tx pgx.Tx, nse NSE, opt Options) (Summary, error) 
 		}
 	}
 
+	// Holidays: din me ek baar (nse_holidays.fetched_at, IST). Fail = warning, purani chhuttiyan.
+	holTable, fetchedToday, err := holidaysState(ctx, tx, today)
+	if err != nil {
+		return sum, err
+	}
+	var holidays []eipo.Holiday
+	holFrom, holTo := today.AddDate(0, 0, -HolidayPast), today.AddDate(0, 0, HolidayAhead)
+	gotHolidays := false
+	switch {
+	case !holTable:
+		log.WarnContext(ctx, "nse_holidays table nahi: migration 20261210000100 lagao (anumaanit tareekhein nahi)")
+	case !fetchedToday:
+		holidays, err = nse.Holidays(ctx, holFrom, holTo)
+		if err != nil {
+			if ctx.Err() != nil {
+				return sum, ctx.Err()
+			}
+			sum.HolidaysFailed = true
+			log.WarnContext(ctx, "holidaymaster fail, purani chhuttiyan se kaam chalega", "error", err.Error())
+		} else {
+			gotHolidays = true
+		}
+	}
+
 	// --- DB ---
 	ids, err := existingIDs(ctx, tx)
 	if err != nil {
@@ -139,6 +179,27 @@ func Run(ctx context.Context, tx pgx.Tx, nse NSE, opt Options) (Summary, error) 
 			sum.Changes = append(sum.Changes, Change{Symbol: k.Symbol, OpenDate: k.OpenDate, Kind: kind, Columns: cols, Detail: r.Detail()})
 		}
 		if err := upsertSource(ctx, tx, id, r, opt.Now); err != nil {
+			return sum, err
+		}
+	}
+
+	if gotHolidays {
+		if sum.HolidaysFetched, sum.HolidaysBad, err = saveHolidays(ctx, tx, holidays, holFrom, holTo, opt.Now); err != nil {
+			return sum, err
+		}
+		if sum.HolidaysBad > 0 {
+			log.WarnContext(ctx, "holidaymaster me kharab tareekh wali rows chhodi", "rows", sum.HolidaysBad)
+		}
+	}
+	if holTable {
+		h, total, err := loadHolidays(ctx, tx)
+		if err != nil {
+			return sum, err
+		}
+		if total == 0 {
+			sum.EstimatesSkipped = true
+			log.WarnContext(ctx, "nse_holidays khaali: anumaanit allotment/listing tareekhein nahi bharin")
+		} else if sum.EstimatesChanged, err = refreshEstimates(ctx, tx, h, today); err != nil {
 			return sum, err
 		}
 	}

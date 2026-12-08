@@ -442,6 +442,36 @@ func (c *Client) IPOMaster(ctx context.Context) ([]IPOMaster, error) {
 	return rows[IPOMaster]("ipomaster", r.Status, r.Reason, r.Data)
 }
 
+// Holiday: holidaymaster ki ek chhutti. Segments = segmentEligibility (IPO = Equity, SME, FPO).
+type Holiday struct {
+	Date     Text   `json:"date"`
+	Desc     Text   `json:"desc"`
+	Segments []Text `json:"segmentEligibility"`
+}
+
+// HolidaySegmentIPO: equity/SME/FPO IPO wali chhutti.
+const HolidaySegmentIPO = "IPO"
+
+// AppliesToIPO: is chhutti me IPO segment band hai.
+func (h Holiday) AppliesToIPO() bool {
+	for _, s := range h.Segments {
+		if strings.EqualFold(strings.TrimSpace(string(s)), HolidaySegmentIPO) {
+			return true
+		}
+	}
+	return false
+}
+
+// Holidays: GET holidaymaster/{from}/{to} (dd-MM-yyyy, IST). "No Records Found" = khaali list.
+func (c *Client) Holidays(ctx context.Context, from, to time.Time) ([]Holiday, error) {
+	path := "holidaymaster/" + from.In(IST).Format(DateLayout) + "/" + to.In(IST).Format(DateLayout)
+	r, err := c.web(ctx, "holidaymaster", path)
+	if err != nil {
+		return nil, err
+	}
+	return rows[Holiday]("holidaymaster", r.Status, r.Reason, r.Data)
+}
+
 // StartHeartbeat: background me har interval par heartbeat (0 = 20 min). Sirf tab jab token ho:
 // heartbeat ke liye naya login nahi. ctx ya lautaya gaya stop() band karta hai; Close bhi.
 func (c *Client) StartHeartbeat(ctx context.Context, interval time.Duration) (stop func()) {

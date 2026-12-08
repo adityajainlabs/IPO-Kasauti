@@ -80,7 +80,8 @@ const (
 
 const listSQL = `
 select id::text, company_name, symbol, board, status, price_min::text, price_max::text, lot_size,
-       open_date, close_date, issue_size_shares, min_bid_quantity, registrar_name
+       open_date, close_date, issue_size_shares, min_bid_quantity, registrar_name,
+       expected_allotment_date, expected_listing_date
 from (select *, ` + rankSQL + ` as srank, ` + keySQL + ` as skey from public.ipo_public) p
 where status = any($1::text[])
   and ($2::text is null or board = $2::text)
@@ -94,7 +95,8 @@ select id::text, company_name, symbol, isin, board, issue_type, status,
        price_min::text, price_max::text, issue_price::text, face_value::text, lot_size,
        issue_size_shares, fresh_issue_shares, ofs_shares, fresh_issue_amount::text, ofs_amount::text,
        pricing_method, open_date, close_date, allotment_date, listing_date,
-       registrar, lead_managers, rhp_url, updated_at, min_bid_quantity, registrar_name
+       registrar, lead_managers, rhp_url, updated_at, min_bid_quantity, registrar_name,
+       expected_allotment_date, expected_listing_date
 from public.ipo_public
 where id = $1::uuid`
 
@@ -136,9 +138,11 @@ func (r *PGRepository) List(ctx context.Context, p ListParams) ([]IPOSummary, er
 			it                 IPOSummary
 			priceMin, priceMax *string
 			openDate, closeDt  pgtype.Date
+			expAllot, expList  pgtype.Date
 		)
 		if err := rows.Scan(&it.ID, &it.CompanyName, &it.Symbol, &it.Board, &it.Status,
-			&priceMin, &priceMax, &it.LotSize, &openDate, &closeDt, &it.IssueSizeShares, &it.MinBidQuantity, &it.RegistrarName); err != nil {
+			&priceMin, &priceMax, &it.LotSize, &openDate, &closeDt, &it.IssueSizeShares, &it.MinBidQuantity, &it.RegistrarName,
+			&expAllot, &expList); err != nil {
 			return nil, r.fail(ctx, "list", err)
 		}
 		it.PriceMin, it.PriceMax = decimal(priceMin), decimal(priceMax)
@@ -146,6 +150,7 @@ func (r *PGRepository) List(ctx context.Context, p ListParams) ([]IPOSummary, er
 			it.OpenDate = *d
 		}
 		it.CloseDate = date(closeDt)
+		it.ExpectedAllotmentDate, it.ExpectedListingDate = date(expAllot), date(expList)
 		items = append(items, it)
 	}
 	if err := rows.Err(); err != nil {
@@ -163,12 +168,14 @@ func (r *PGRepository) Get(ctx context.Context, id string) (*IPODetail, error) {
 		priceMin, priceMax, issuePrice, faceValue *string
 		freshAmount, ofsAmount                    *string
 		openDate, closeDt, allotDt, listDt        pgtype.Date
+		expAllot, expList                         pgtype.Date
 	)
 	err := r.q.QueryRow(ctx, detailSQL, id).Scan(&d.ID, &d.CompanyName, &d.Symbol, &d.ISIN, &d.Board,
 		&d.IssueType, &d.Status, &priceMin, &priceMax, &issuePrice, &faceValue, &d.LotSize,
 		&d.IssueSizeShares, &d.FreshIssueShares, &d.OFSShares, &freshAmount, &ofsAmount,
 		&d.PricingMethod, &openDate, &closeDt, &allotDt, &listDt,
-		&d.Registrar, &d.LeadManagers, &d.RHPURL, &d.UpdatedAt, &d.MinBidQuantity, &d.RegistrarName)
+		&d.Registrar, &d.LeadManagers, &d.RHPURL, &d.UpdatedAt, &d.MinBidQuantity, &d.RegistrarName,
+		&expAllot, &expList)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -182,6 +189,8 @@ func (r *PGRepository) Get(ctx context.Context, id string) (*IPODetail, error) {
 		d.OpenDate = *od
 	}
 	d.CloseDate, d.AllotmentDate, d.ListingDate = date(closeDt), date(allotDt), date(listDt)
+	d.ExpectedAllotmentDate, d.ExpectedListingDate = date(expAllot), date(expList)
+
 	d.UpdatedAt = d.UpdatedAt.In(IST)
 	return &d, nil
 }

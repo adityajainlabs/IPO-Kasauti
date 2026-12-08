@@ -69,3 +69,14 @@ python -m ipo_scrapers.sync_ipos --dry-run
    clients ke liye eIPO allotment `allotment/fetch` se application number par (PAN se nahi).
 4. Apply (Phase 4): PAN aur investor data ab backend tak aata hai (`transactions/add` ke liye) par
    sirf encrypted store hota hai: `docs/apply.md` section 3.
+
+## `holidaymaster` (Go, `cmd/sync`)
+
+`GET /v1/holidaymaster/{fromdate}/{todate}` (dd-MM-yyyy, `Access-Token`; WEB API v1.20.7
+p.73) -> `data[]{date "dd-MM-yyyy", desc, segmentEligibility[]}`. Segment `IPO` = Equity, SME,
+FPO; baaki (`DEBT`, `RIGHTS`, `NCB` ...) hamare working-day hisaab me nahi gine jaate.
+
+- `eipo.Client.Holidays(ctx, from, to)`; "No Records Found" = khaali list; 401 par ek re-login.
+- `cmd/sync` din me **ek baar** (IST) bulata hai: range aaj−30 se aaj+365. Fail ho to warning,
+  sync chalta rehta hai, `nse_holidays` ki purani rows se kaam. Details: `database.md` §13.
+- Ab tak asli NSE par kabhi nahi bulaya gaya: pehla call agle `go run ./cmd/sync` me hoga.

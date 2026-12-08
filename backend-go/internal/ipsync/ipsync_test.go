@@ -244,7 +244,15 @@ func TestMinBidQuantityFromFixture(t *testing.T) {
 func TestSummaryLine(t *testing.T) {
 	s := Summary{MasterRows: 15, Created: 2, Updated: 1, Unchanged: 9, Skipped: 3, SkipTest: 2, CatwiseSymbols: 4, CatwiseFailed: 1,
 		Snapshots: 20, StatusChanges: []string{"X:closed"}}
-	if s.Line() != "sync: naye 2, badle 1, bina badlaav 9, skip 3, skip_test 2 (ipomaster 15, duplicate 0), status badla 1, catwise 3/4, snapshots 20" {
+	if s.Line() != "sync: naye 2, badle 1, bina badlaav 9, skip 3, skip_test 2 (ipomaster 15, duplicate 0), status badla 1, catwise 3/4, snapshots 20, holidays purane, anumaan badle 0" {
+		t.Fatal(s.Line())
+	}
+	s.HolidaysFetched, s.EstimatesChanged = 12, 3
+	if !strings.HasSuffix(s.Line(), ", holidays 12, anumaan badle 3") {
+		t.Fatal(s.Line())
+	}
+	s.HolidaysFailed, s.EstimatesSkipped = true, true
+	if !strings.HasSuffix(s.Line(), ", holidays FAIL (purane), anumaan nahi (chhuttiyan nahi)") {
 		t.Fatal(s.Line())
 	}
 }

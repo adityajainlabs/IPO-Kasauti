@@ -98,53 +98,57 @@ func (Date) Schema(huma.Registry) *huma.Schema {
 
 // IPOSummary is one row of GET /api/v1/ipos.
 type IPOSummary struct {
-	ID              string   `json:"id" format:"uuid"`
-	CompanyName     string   `json:"company_name"`
-	Symbol          string   `json:"symbol"`
-	Board           string   `json:"board" enum:"mainboard,sme"`
-	Status          string   `json:"status" enum:"open,upcoming,closed,listed,archived"`
-	PriceMin        *Decimal `json:"price_min" nullable:"true"`
-	PriceMax        *Decimal `json:"price_max" nullable:"true"`
-	LotSize         *int32   `json:"lot_size"`
-	MinBidQuantity  *int32   `json:"min_bid_quantity" doc:"Smallest bid in shares (SME: often 2 lots); null if NSE did not give it"`
-	OpenDate        Date     `json:"open_date"`
-	CloseDate       *Date    `json:"close_date" nullable:"true"`
-	IssueSizeShares *int64   `json:"issue_size_shares"`
-	RegistrarName   *string  `json:"registrar_name" doc:"Registrar's full name (NSE gives a short code); the code itself when we have no mapping; null if unknown"`
-	MinInvestment   *Decimal `json:"min_investment" nullable:"true" doc:"price_max * coalesce(min_bid_quantity, lot_size): the cheapest valid bid; null if unknown"`
+	ID                    string   `json:"id" format:"uuid"`
+	CompanyName           string   `json:"company_name"`
+	Symbol                string   `json:"symbol"`
+	Board                 string   `json:"board" enum:"mainboard,sme"`
+	Status                string   `json:"status" enum:"open,upcoming,closed,listed,archived"`
+	PriceMin              *Decimal `json:"price_min" nullable:"true"`
+	PriceMax              *Decimal `json:"price_max" nullable:"true"`
+	LotSize               *int32   `json:"lot_size"`
+	MinBidQuantity        *int32   `json:"min_bid_quantity" doc:"Smallest bid in shares (SME: often 2 lots); null if NSE did not give it"`
+	OpenDate              Date     `json:"open_date"`
+	CloseDate             *Date    `json:"close_date" nullable:"true"`
+	IssueSizeShares       *int64   `json:"issue_size_shares"`
+	RegistrarName         *string  `json:"registrar_name" doc:"Registrar's full name (NSE gives a short code); the code itself when we have no mapping; null if unknown"`
+	ExpectedAllotmentDate *Date    `json:"expected_allotment_date" nullable:"true" doc:"allotment_date if known, else an ESTIMATE: close + 1 working day (SEBI T+3, NSE holidays). null if unknown"`
+	ExpectedListingDate   *Date    `json:"expected_listing_date" nullable:"true" doc:"listing_date if known, else an ESTIMATE: close + 3 working days. null if unknown"`
+	MinInvestment         *Decimal `json:"min_investment" nullable:"true" doc:"price_max * coalesce(min_bid_quantity, lot_size): the cheapest valid bid; null if unknown"`
 }
 
 // IPODetail is GET /api/v1/ipos/{id}: every ipo_public column plus min_investment.
 type IPODetail struct {
-	ID               string    `json:"id" format:"uuid"`
-	CompanyName      string    `json:"company_name"`
-	Symbol           string    `json:"symbol"`
-	ISIN             *string   `json:"isin"`
-	Board            string    `json:"board" enum:"mainboard,sme"`
-	IssueType        string    `json:"issue_type" enum:"ipo,fpo,unknown"`
-	Status           string    `json:"status" enum:"open,upcoming,closed,listed,archived"`
-	PriceMin         *Decimal  `json:"price_min" nullable:"true"`
-	PriceMax         *Decimal  `json:"price_max" nullable:"true"`
-	IssuePrice       *Decimal  `json:"issue_price" nullable:"true"`
-	FaceValue        *Decimal  `json:"face_value" nullable:"true"`
-	LotSize          *int32    `json:"lot_size"`
-	MinBidQuantity   *int32    `json:"min_bid_quantity" doc:"Smallest bid in shares (SME: often 2 lots); null if NSE did not give it"`
-	IssueSizeShares  *int64    `json:"issue_size_shares"`
-	FreshIssueShares *int64    `json:"fresh_issue_shares"`
-	OFSShares        *int64    `json:"ofs_shares"`
-	FreshIssueAmount *Decimal  `json:"fresh_issue_amount" nullable:"true"`
-	OFSAmount        *Decimal  `json:"ofs_amount" nullable:"true"`
-	PricingMethod    *string   `json:"pricing_method"`
-	OpenDate         Date      `json:"open_date"`
-	CloseDate        *Date     `json:"close_date" nullable:"true"`
-	AllotmentDate    *Date     `json:"allotment_date" nullable:"true"`
-	ListingDate      *Date     `json:"listing_date" nullable:"true"`
-	Registrar        *string   `json:"registrar" doc:"NSE's short registrar code, e.g. KARVY"`
-	LeadManagers     *string   `json:"lead_managers"`
-	RHPURL           *string   `json:"rhp_url"`
-	UpdatedAt        time.Time `json:"updated_at"`
-	RegistrarName    *string   `json:"registrar_name" doc:"Registrar's full name; the code itself when we have no mapping; null if unknown"`
-	MinInvestment    *Decimal  `json:"min_investment" nullable:"true" doc:"price_max * coalesce(min_bid_quantity, lot_size): the cheapest valid bid; null if unknown"`
+	ID                    string    `json:"id" format:"uuid"`
+	CompanyName           string    `json:"company_name"`
+	Symbol                string    `json:"symbol"`
+	ISIN                  *string   `json:"isin"`
+	Board                 string    `json:"board" enum:"mainboard,sme"`
+	IssueType             string    `json:"issue_type" enum:"ipo,fpo,unknown"`
+	Status                string    `json:"status" enum:"open,upcoming,closed,listed,archived"`
+	PriceMin              *Decimal  `json:"price_min" nullable:"true"`
+	PriceMax              *Decimal  `json:"price_max" nullable:"true"`
+	IssuePrice            *Decimal  `json:"issue_price" nullable:"true"`
+	FaceValue             *Decimal  `json:"face_value" nullable:"true"`
+	LotSize               *int32    `json:"lot_size"`
+	MinBidQuantity        *int32    `json:"min_bid_quantity" doc:"Smallest bid in shares (SME: often 2 lots); null if NSE did not give it"`
+	IssueSizeShares       *int64    `json:"issue_size_shares"`
+	FreshIssueShares      *int64    `json:"fresh_issue_shares"`
+	OFSShares             *int64    `json:"ofs_shares"`
+	FreshIssueAmount      *Decimal  `json:"fresh_issue_amount" nullable:"true"`
+	OFSAmount             *Decimal  `json:"ofs_amount" nullable:"true"`
+	PricingMethod         *string   `json:"pricing_method"`
+	OpenDate              Date      `json:"open_date"`
+	CloseDate             *Date     `json:"close_date" nullable:"true"`
+	AllotmentDate         *Date     `json:"allotment_date" nullable:"true"`
+	ListingDate           *Date     `json:"listing_date" nullable:"true"`
+	Registrar             *string   `json:"registrar" doc:"NSE's short registrar code, e.g. KARVY"`
+	LeadManagers          *string   `json:"lead_managers"`
+	RHPURL                *string   `json:"rhp_url"`
+	UpdatedAt             time.Time `json:"updated_at"`
+	RegistrarName         *string   `json:"registrar_name" doc:"Registrar's full name; the code itself when we have no mapping; null if unknown"`
+	ExpectedAllotmentDate *Date     `json:"expected_allotment_date" nullable:"true" doc:"allotment_date if known, else an ESTIMATE: close + 1 working day (SEBI T+3, NSE holidays). null if unknown"`
+	ExpectedListingDate   *Date     `json:"expected_listing_date" nullable:"true" doc:"listing_date if known, else an ESTIMATE: close + 3 working days. null if unknown"`
+	MinInvestment         *Decimal  `json:"min_investment" nullable:"true" doc:"price_max * coalesce(min_bid_quantity, lot_size): the cheapest valid bid; null if unknown"`
 }
 
 // SubscriptionRow is one category / sub-category from ipo_subscription_latest.

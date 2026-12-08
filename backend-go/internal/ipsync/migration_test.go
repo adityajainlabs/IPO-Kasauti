@@ -191,3 +191,63 @@ func TestRegistrarsRollbackText(t *testing.T) {
 		t.Fatal("rollback cascade na kare")
 	}
 }
+
+func TestHolidaysMigrationText(t *testing.T) {
+	sql := sqlText(t, "../../../supabase/migrations/20261210000100_nse_holidays_expected_dates.sql")
+	for _, want := range []string{
+		"create table public.nse_holidays (",
+		"alter table public.nse_holidays enable row level security;",
+		"revoke all on public.nse_holidays from public, anon, authenticated;",
+		"revoke all on public.nse_holidays from ipo_api;",
+		"grant all on public.nse_holidays to service_role;",
+		"alter table public.ipos add column est_allotment_date date, add column est_listing_date date;",
+		"create or replace view public.ipo_public with (security_invoker = false, security_barrier = true) as select " +
+			prefixed(contract27) + ", coalesce(r.full_name, i.registrar) as registrar_name, " +
+			"coalesce(i.allotment_date, i.est_allotment_date) as expected_allotment_date, " +
+			"coalesce(i.listing_date, i.est_listing_date) as expected_listing_date from public.ipos i " +
+			"left join public.registrars r on r.code = upper(btrim(i.registrar)) where not i.needs_review;",
+		"'registrar_name', 'expected_allotment_date', 'expected_listing_date'];",
+		"raise exception 'ipo_api can touch public.ipos'",
+		"values ('20261210000100', 'nse_holidays_expected_dates') on conflict do nothing",
+		"apply 20261210000000_create_registrars.sql first",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Fatalf("migration me nahi: %s", want)
+		}
+	}
+	for _, bad := range []string{"grant select on public.nse_holidays", "to ipo_api", "to ipo_app", "on public.ipo_public to", "drop ", "update public."} {
+		if strings.Contains(sql, bad) {
+			t.Fatalf("migration me nahi hona chahiye: %q", bad)
+		}
+	}
+}
+
+func TestHolidaysRollbackText(t *testing.T) {
+	sql := sqlText(t, "../../../supabase/scripts/rollback_20261210000100_nse_holidays_expected_dates.sql")
+	order := []string{
+		"drop view public.ipo_subscription_latest;",
+		"drop view public.ipo_public;",
+		"create view public.ipo_public with (security_invoker = false, security_barrier = true) as select " +
+			prefixed(contract27) + ", coalesce(r.full_name, i.registrar) as registrar_name from public.ipos i " +
+			"left join public.registrars r on r.code = upper(btrim(i.registrar)) where not i.needs_review;",
+		"grant select on public.ipo_public to ipo_api, service_role;",
+		"grant select on public.ipo_public to ipo_app",
+		"grant select on public.ipo_subscription_latest to ipo_api, service_role;",
+		"alter table public.ipos drop column est_allotment_date, drop column est_listing_date;",
+		"drop table public.nse_holidays;",
+		"'min_bid_quantity', 'registrar_name'];",
+		"delete from supabase_migrations.schema_migrations where version = '20261210000100';",
+		"commit;",
+	}
+	at := 0
+	for _, want := range order {
+		i := strings.Index(sql[at:], want)
+		if i < 0 {
+			t.Fatalf("rollback me (is kram me) nahi: %s", want)
+		}
+		at += i + len(want)
+	}
+	if strings.Contains(sql, "cascade") || strings.Contains(sql, "drop table public.registrars") {
+		t.Fatal("rollback cascade / registrars drop na kare")
+	}
+}

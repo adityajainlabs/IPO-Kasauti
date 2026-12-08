@@ -24,9 +24,18 @@ type fakeNSE struct {
 	cats    map[string]string // symbol -> catwise JSON
 	logins  int
 	catwise []string
+	// holidaymaster
+	holidays []eipo.Holiday
+	holErr   error
+	holCalls int
 }
 
 func (f *fakeNSE) Login(context.Context) error { f.logins++; return nil }
+
+func (f *fakeNSE) Holidays(context.Context, time.Time, time.Time) ([]eipo.Holiday, error) {
+	f.holCalls++
+	return f.holidays, f.holErr
+}
 
 func (f *fakeNSE) IPOMaster(context.Context) ([]eipo.IPOMaster, error) { return f.master, nil }
 
@@ -264,5 +273,101 @@ func TestIntegrationLockedMeansNoNSE(t *testing.T) {
 	nse := newFake(t)
 	if _, err := Run(ctx, tx, nse, Options{Now: runAt}); !errors.Is(err, ErrLocked) || nse.logins != 0 {
 		t.Fatalf("err=%v logins=%d", err, nse.logins)
+	}
+}
+
+// estimatesOK: har haal ke IPO ki est_* tareekhein Holidays.Estimates jaisi.
+func estimatesOK(t *testing.T, tx pgx.Tx, h Holidays) int {
+	t.Helper()
+	rows, err := tx.Query(context.Background(), `select symbol, close_date, est_allotment_date, est_listing_date
+		from public.ipos where close_date >= date '2026-12-08' - 20`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var sym string
+		var c time.Time
+		var a, l *time.Time
+		if err := rows.Scan(&sym, &c, &a, &l); err != nil {
+			t.Fatal(err)
+		}
+		wa, wl := h.Estimates(day(c.Format("2006-01-02")))
+		if a == nil || l == nil || a.Format("2006-01-02") != DateString(wa) || l.Format("2006-01-02") != DateString(wl) {
+			t.Fatalf("%s close %s: est %v %v, want %s %s", sym, c.Format("2006-01-02"), a, l, DateString(wa), DateString(wl))
+		}
+		n++
+	}
+	return n
+}
+
+func TestIntegrationHolidaysAndEstimates(t *testing.T) {
+	ctx := context.Background()
+	tx := begin(t, connect(t))
+	if _, err := tx.Exec(ctx, "delete from public.nse_holidays"); err != nil {
+		t.Skip("nse_holidays nahi (migration 20261210000100)")
+	}
+	nse := newFake(t)
+	nse.holidays = []eipo.Holiday{
+		{Date: "14-12-2026", Desc: "A", Segments: []eipo.Text{"IPO", "DEBT"}},
+		{Date: "15-12-2026", Desc: "B", Segments: []eipo.Text{"DEBT"}},
+		{Date: "31-02-2026", Desc: "bad", Segments: []eipo.Text{"IPO"}},
+	}
+	s, err := Run(ctx, tx, nse, Options{Now: runAt, SkipSubscription: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nse.holCalls != 1 || s.HolidaysFetched != 2 || s.HolidaysBad != 1 || s.EstimatesChanged == 0 {
+		t.Fatalf("%+v calls %d", s, nse.holCalls)
+	}
+	h := HolidaysFrom(nse.holidays)
+	if n := estimatesOK(t, tx, h); n == 0 {
+		t.Fatal("koi IPO check nahi hua")
+	}
+
+	// Usi din dobara: NSE holidays nahi, kuch nahi badla.
+	nse2 := newFake(t)
+	s, err = Run(ctx, tx, nse2, Options{Now: runAt.Add(3 * time.Hour), SkipSubscription: true})
+	if err != nil || nse2.holCalls != 0 || s.EstimatesChanged != 0 {
+		t.Fatalf("same day: %v calls %d %+v", err, nse2.holCalls, s)
+	}
+
+	// Agle din NSE fail: sync chalta hai, purani chhuttiyan, anumaan wahi.
+	nse3 := newFake(t)
+	nse3.holErr = &eipo.Error{Op: "holidaymaster", Msg: "HTTP 500"}
+	s, err = Run(ctx, tx, nse3, Options{Now: runAt.Add(24 * time.Hour), SkipSubscription: true})
+	if err != nil || nse3.holCalls != 1 || !s.HolidaysFailed || s.EstimatesSkipped {
+		t.Fatalf("fail: %v %+v", err, s)
+	}
+	estimatesOK(t, tx, h)
+
+	// Naya jawab: 14 ki chhutti hati -> anumaan badle, range me purani row delete.
+	nse4 := newFake(t)
+	nse4.holidays = []eipo.Holiday{{Date: "25-12-2026", Desc: "X", Segments: []eipo.Text{"IPO"}}}
+	s, err = Run(ctx, tx, nse4, Options{Now: runAt.Add(48 * time.Hour), SkipSubscription: true})
+	if err != nil || s.HolidaysFetched != 1 {
+		t.Fatalf("refetch: %v %+v", err, s)
+	}
+	if n := one[int](t, tx, "select count(*)::int from public.nse_holidays"); n != 1 {
+		t.Fatalf("old holidays not replaced: %d", n)
+	}
+	estimatesOK(t, tx, HolidaysFrom(nse4.holidays))
+}
+
+func TestIntegrationNoHolidaysNoEstimates(t *testing.T) {
+	ctx := context.Background()
+	tx := begin(t, connect(t))
+	if _, err := tx.Exec(ctx, "delete from public.nse_holidays"); err != nil {
+		t.Skip("nse_holidays nahi (migration 20261210000100)")
+	}
+	nse := newFake(t)
+	nse.holErr = &eipo.Error{Op: "holidaymaster", Msg: "HTTP 503"}
+	s, err := Run(ctx, tx, nse, Options{Now: runAt, SkipSubscription: true})
+	if err != nil || !s.HolidaysFailed || !s.EstimatesSkipped {
+		t.Fatalf("%v %+v", err, s)
+	}
+	if n := one[int](t, tx, "select count(*)::int from public.ipos where est_listing_date is not null"); n != 0 {
+		t.Fatalf("bina chhuttiyon ke anumaan bhare: %d", n)
 	}
 }

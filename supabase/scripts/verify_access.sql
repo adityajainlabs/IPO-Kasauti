@@ -11,6 +11,7 @@
 --   M1-M2   flagged-IPO review monitoring
 --   DRIFT   after 20261204000100: raises an error if the hardening has been undone
 --   V14     after 20261210000000: registrars (only service_role) and ipo_public.registrar_name
+--   V15     after 20261210000100: nse_holidays (only service_role), holidays age, estimates
 
 -- V1 platform facts --------------------------------------------------------------------------
 select current_setting('server_version') as pg_version,
@@ -287,3 +288,16 @@ select upper(btrim(registrar)) as unmapped_code, count(*) as ipos
    and nullif(btrim(registrar), '') is not null
    and upper(btrim(registrar)) not in (select code from public.registrars)
  group by 1 order by 1;
+
+-- V15 nse_holidays + anumaanit tareekhein (20261210000100) ------------------------------------
+-- Ummeed: sab roles false; last_fetched aaj/kal (IST); ipo_holidays > 0. without_estimate = band
+-- hue IPOs jinka anumaan nahi (chhuttiyan khaali hon to sab).
+select r.role,
+       has_table_privilege(r.role, 'public.nse_holidays', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') as holidays_any
+  from (values ('public'), ('anon'), ('authenticated'), ('ipo_api'), ('ipo_app')) as r(role)
+ where to_regclass('public.nse_holidays') is not null
+   and (r.role = 'public' or exists (select 1 from pg_roles where rolname = r.role));
+select (select max(fetched_at) at time zone 'Asia/Kolkata' from public.nse_holidays) as last_fetched_ist,
+       (select count(*) from public.nse_holidays where 'IPO' = any(segments)) as ipo_holidays,
+       (select count(*) from public.ipos where close_date >= current_date - 20 and est_listing_date is null) as without_estimate
+ where to_regclass('public.nse_holidays') is not null;

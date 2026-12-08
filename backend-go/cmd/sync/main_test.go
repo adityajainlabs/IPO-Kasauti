@@ -58,6 +58,8 @@ func (f *fakeNSE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			_, _ = w.Write([]byte(`{"status":"failed","reason":"Invalid Login Id/Password"}`))
 		}
+	case strings.Contains(p, "/v1/holidaymaster/"):
+		_, _ = w.Write([]byte(`{"status":"success","data":[{"date":"25-12-2026","desc":"CHRISTMAS","segmentEligibility":["IPO"]}]}`))
 	case strings.HasSuffix(p, "/v1/ipomaster"):
 		_, _ = w.Write(f.master)
 	case strings.Contains(p, "/mktdata/v1/catwise/ALPHAIND"):

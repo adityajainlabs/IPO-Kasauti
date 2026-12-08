@@ -35,7 +35,8 @@ type fakeRepo struct {
 func summary(d ipos.IPODetail) ipos.IPOSummary {
 	return ipos.IPOSummary{ID: d.ID, CompanyName: d.CompanyName, Symbol: d.Symbol, Board: d.Board,
 		Status: d.Status, PriceMin: d.PriceMin, PriceMax: d.PriceMax, LotSize: d.LotSize, MinBidQuantity: d.MinBidQuantity,
-		OpenDate: d.OpenDate, CloseDate: d.CloseDate, IssueSizeShares: d.IssueSizeShares, RegistrarName: d.RegistrarName}
+		OpenDate: d.OpenDate, CloseDate: d.CloseDate, IssueSizeShares: d.IssueSizeShares, RegistrarName: d.RegistrarName,
+		ExpectedAllotmentDate: d.ExpectedAllotmentDate, ExpectedListingDate: d.ExpectedListingDate}
 }
 
 // List mirrors the SQL: filter, order by (rank, key, id), keyset after the cursor, limit.
@@ -133,6 +134,7 @@ func fixtures() *fakeRepo {
 	minBid := int32(208)    // SME: 2 lot (lot 104)
 	items[3].MinBidQuantity = &minBid
 	items[3].Registrar, items[3].RegistrarName = strPtr("KARVY"), strPtr("KFin Technologies")
+	items[3].ExpectedAllotmentDate, items[3].ExpectedListingDate = dp(8), dp(10)
 	items[1].Registrar, items[1].RegistrarName = strPtr("NEWREG"), strPtr("NEWREG") // mapping nahi: code hi
 	return &fakeRepo{items: items, subs: map[string][]ipos.SubscriptionRow{
 		id(2): {
@@ -255,7 +257,8 @@ func TestListItemShape(t *testing.T) {
 		t.Fatalf("items %v", b.Data.Items)
 	}
 	got, _ := json.Marshal(b.Data.Items[0])
-	want := `{"board":"sme","close_date":"2026-12-07","company_name":"Company 4 Ltd","id":"` + id(4) + `",` +
+	want := `{"board":"sme","close_date":"2026-12-07","company_name":"Company 4 Ltd",` +
+		`"expected_allotment_date":"2026-12-08","expected_listing_date":"2026-12-10","id":"` + id(4) + `",` +
 		`"issue_size_shares":4000000,"lot_size":104,"min_bid_quantity":208,"min_investment":20904,"open_date":"2026-12-05",` +
 		`"price_max":100.5,"price_min":95,"registrar_name":"KFin Technologies","status":"open","symbol":"CO4"}`
 	if string(got) != want {
@@ -394,14 +397,19 @@ func TestDetail(t *testing.T) {
 		"price_min", "price_max", "issue_price", "face_value", "lot_size", "issue_size_shares",
 		"fresh_issue_shares", "ofs_shares", "fresh_issue_amount", "ofs_amount", "pricing_method",
 		"open_date", "close_date", "allotment_date", "listing_date", "registrar", "lead_managers",
-		"rhp_url", "updated_at", "min_bid_quantity", "min_investment", "registrar_name"} {
+		"rhp_url", "updated_at", "min_bid_quantity", "min_investment", "registrar_name",
+		"expected_allotment_date", "expected_listing_date"} {
 		if _, ok := b.Data[k]; !ok {
 			t.Fatalf("missing %q in %s", k, rec.Body)
 		}
 	}
-	if len(b.Data) != 29 {
-		t.Fatalf("want 29 fields, got %d", len(b.Data))
+	if len(b.Data) != 31 {
+		t.Fatalf("want 31 fields, got %d", len(b.Data))
 	}
+	if b.Data["expected_allotment_date"] != nil || b.Data["expected_listing_date"] != nil {
+		t.Fatal("expected dates must be null when unknown")
+	}
+
 	if b.Data["registrar"] != "NEWREG" || b.Data["registrar_name"] != "NEWREG" {
 		t.Fatalf("registrar %v %v", b.Data["registrar"], b.Data["registrar_name"])
 	}

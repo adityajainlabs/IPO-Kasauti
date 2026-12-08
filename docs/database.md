@@ -572,3 +572,28 @@ itself.
   drops the table). `verify_access.sql` V14 checks it.
 - Checked on a local PostgreSQL 18: apply, `ipo_api` reads `registrar_name` but is refused on
   `registrars`, rollback, apply again.
+
+## 13. NSE holidays and estimated dates (`20261210000100`)
+
+- `public.nse_holidays (holiday_date pk, description, segments text[], fetched_at)`: filled by
+  `cmd/sync` from NSE `holidaymaster` once per IST day (range today−30 … today+365; rows in that
+  range missing from NSE's answer are deleted). RLS on, nothing for PUBLIC/anon/authenticated/
+  `ipo_api`/`ipo_app`, `service_role` all.
+- `ipos.est_allotment_date`, `ipos.est_listing_date` (nullable): **estimates** written by the
+  sync (SEBI T+3): allotment = close + 1 working day, listing = close + 3 working days. A working
+  day is Mon–Fri and not an NSE holiday whose `segments` include `IPO`. The close day itself never
+  counts. Recomputed on every sync for IPOs that closed in the last 20 days or close later; only
+  changed rows are written (`field_sources` marks them `derived`).
+- If `nse_holidays` is empty (first sync failed to fetch, or migration just applied), the sync
+  writes **no** estimates (warning `nse_holidays khaali`) rather than guessing without holidays.
+  If a day's fetch fails, the old rows are used and the run continues.
+- `ipo_public` gets two more columns at the end (30 columns):
+  `expected_allotment_date = coalesce(allotment_date, est_allotment_date)` and
+  `expected_listing_date = coalesce(listing_date, est_listing_date)` — the real date when we
+  have one, otherwise the estimate.
+- Order: after `20261210000000`, before the new API and sync (both read/write these columns).
+  Not re-runnable. Rollback: `supabase/scripts/rollback_20261210000100_nse_holidays_expected_dates.sql`
+  (rebuilds both views in the `20261210000000` shape with every grant, drops the two columns and the
+  table). Run it before `rollback_20261210000000` (which refuses otherwise). `verify_access.sql`
+  V15 checks it.
+- Checked on a local PostgreSQL 18: apply, rollback, apply again; a second apply fails cleanly.

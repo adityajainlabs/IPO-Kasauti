@@ -179,7 +179,9 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos?status=open,upcoming&limit=2"
         "close_date": "2026-12-09",
         "issue_size_shares": 12500000,
         "min_investment": 14874.00,
-        "registrar_name": "KFin Technologies"
+        "registrar_name": "KFin Technologies",
+        "expected_allotment_date": "2026-12-10",
+        "expected_listing_date": "2026-12-14"
       },
       {
         "id": "a3f1b2c4-1d2e-4f50-8a9b-0c1d2e3f4a5b",
@@ -195,7 +197,9 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos?status=open,upcoming&limit=2"
         "close_date": "2026-12-16",
         "issue_size_shares": 4800000,
         "min_investment": 256000,
-        "registrar_name": "MAS Services"
+        "registrar_name": "MAS Services",
+        "expected_allotment_date": "2026-12-17",
+        "expected_listing_date": "2026-12-21"
       }
     ],
     "next_cursor": "eyJ2IjoxLCJyIjoxLCJrIjoyMDgwMCwiaSI6ImEzZjFi..."
@@ -275,7 +279,9 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7"
     "rhp_url": "https://example.com/rhp/safftile.pdf",
     "updated_at": "2026-12-08T11:45:00+05:30",
     "min_investment": 14874.00,
-    "registrar_name": "KFin Technologies"
+    "registrar_name": "KFin Technologies",
+    "expected_allotment_date": "2026-12-10",
+    "expected_listing_date": "2026-12-14"
   }
 }
 ```
@@ -286,6 +292,9 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7"
 | `registrar` / `registrar_name` | `registrar` = NSE ka chhota code (`KARVY`); `registrar_name` = poora naam (`KFin Technologies`). Hamare paas mapping na ho to `registrar_name` me code hi aata hai; registrar pata na ho to dono `null`. App `registrar_name` dikhaaye. List me bhi `registrar_name` aata hai. |
 | `min_bid_quantity` / `min_investment` | list wale jaise (upar dekhein) |
 | `issue_price` | final price (allotment ke baad); tab tak `null` |
+| `allotment_date` / `listing_date` | asli tareekh, jab humare paas ho; warna `null` |
+| `expected_allotment_date` / `expected_listing_date` | **Anumaan** (list me bhi aata hai): asli tareekh ho to wahi, warna SEBI T+3 ke hisaab se close ke baad 1 / 3 working day (Sat/Sun aur NSE ki IPO chhuttiyan chhod kar). Close date na ho ya NSE holidays abhi na aaye hon to `null`. App ise "anumaanit" likh kar dikhaaye. |
+
 | `fresh_issue_shares` / `ofs_shares` | naye shares / Offer For Sale shares |
 | `fresh_issue_amount` / `ofs_amount` | rupaye me, jab NSE shares ki jagah amount de |
 | `updated_at` | humare paas ye record aakhri baar kab badla |

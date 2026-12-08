@@ -600,3 +600,48 @@ func TestSampleQueryNonJSONPreviewIsRedacted(t *testing.T) {
 		t.Fatalf("khaali body: err=%v s=%+v", err, s)
 	}
 }
+
+func TestHolidaysDocSample(t *testing.T) {
+	var gotPath string
+	c, nse, _ := newClient(t, map[string]func(http.ResponseWriter, *http.Request, int){
+		"/v1/login": loginOK("t1"),
+		"/v1/holidaymaster/": func(w http.ResponseWriter, r *http.Request, _ int) {
+			gotPath = r.URL.Path
+			// NSE WEB API v1.20.7 p.73 ka sample.
+			_, _ = w.Write([]byte(`{"data":[{"date":"31-12-2025","desc":"NEW YEAR","segmentEligibility":["IPO","DEBT","RIGHTS","TENDER"]},
+				{"date":"21-02-2026","desc":"TEST","segmentEligibility":["NCB","GB"]}],"status":"success"}`))
+		},
+	})
+	from := time.Date(2025, 12, 21, 0, 0, 0, 0, IST)
+	to := time.Date(2026, 4, 1, 23, 0, 0, 0, IST)
+	hs, err := c.Holidays(context.Background(), from, to)
+	if err != nil || len(hs) != 2 {
+		t.Fatalf("%v %v", hs, err)
+	}
+	if gotPath != "/eipo/v1/holidaymaster/21-12-2025/01-04-2026" || nse.count("/v1/holidaymaster/") != 1 {
+		t.Fatalf("path %s", gotPath)
+	}
+	if string(hs[0].Date) != "31-12-2025" || !hs[0].AppliesToIPO() || hs[1].AppliesToIPO() {
+		t.Fatalf("%+v", hs)
+	}
+}
+
+func TestHolidaysNoRecordsAndFailure(t *testing.T) {
+	c, _, _ := newClient(t, map[string]func(http.ResponseWriter, *http.Request, int){
+		"/v1/login": loginOK("t1"),
+		"/v1/holidaymaster/": func(w http.ResponseWriter, _ *http.Request, n int) {
+			if n == 1 {
+				writeJSON(w, map[string]any{"status": "failed", "reason": "No Records Found"})
+				return
+			}
+			w.WriteHeader(500)
+		},
+	})
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, IST)
+	if hs, err := c.Holidays(context.Background(), now, now.AddDate(1, 0, 0)); err != nil || hs == nil || len(hs) != 0 {
+		t.Fatalf("no records: %v %v", hs, err)
+	}
+	if _, err := c.Holidays(context.Background(), now, now.AddDate(1, 0, 0)); err == nil {
+		t.Fatal("500 must be an error")
+	}
+}

@@ -90,6 +90,14 @@ func integrationTx(t *testing.T) pgx.Tx {
 		where id in ($1::uuid, $2::uuid)`, seedIDs[0], seedIDs[1]); err != nil {
 		t.Fatalf("seed registrar: %v", err)
 	}
+	// Anumaan: seed 0 sirf est; seed 1 me asli allotment_date est se jeetti hai.
+	if _, err := tx.Exec(ctx, `update public.ipos set est_allotment_date = date '2026-12-04', est_listing_date = date '2026-12-08'
+		where id in ($1::uuid, $2::uuid)`, seedIDs[0], seedIDs[1]); err != nil {
+		t.Fatalf("seed est: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `update public.ipos set allotment_date = date '2026-12-05' where id = $1::uuid`, seedIDs[1]); err != nil {
+		t.Fatalf("seed allotment: %v", err)
+	}
 	if _, err := tx.Exec(ctx, "set local role ipo_api"); err != nil {
 		t.Skipf("SET ROLE ipo_api nahi hua (role nahi ya haq nahi): %T", err)
 	}
@@ -189,15 +197,23 @@ func TestIntegrationDetail(t *testing.T) {
 	if sme, _ := repo.Get(ctx, seedIDs[1]); sme.RegistrarName == nil || *sme.RegistrarName != "NEWREG" {
 		t.Fatal("unmapped registrar must show the code")
 	}
-	if d, _ := repo.Get(ctx, seedIDs[2]); d.RegistrarName != nil {
-		t.Fatal("no registrar: null")
+	if d, _ := repo.Get(ctx, seedIDs[2]); d.RegistrarName != nil || d.ExpectedAllotmentDate != nil || d.ExpectedListingDate != nil {
+		t.Fatal("no registrar / no estimate: null")
+	}
+	if d.ExpectedAllotmentDate == nil || d.ExpectedAllotmentDate.String() != "2026-12-04" || d.ExpectedListingDate.String() != "2026-12-08" || d.AllotmentDate != nil {
+		t.Fatalf("estimates %v %v", d.ExpectedAllotmentDate, d.ExpectedListingDate)
+	}
+	if sme, _ := repo.Get(ctx, seedIDs[1]); sme.ExpectedAllotmentDate.String() != "2026-12-05" || sme.ExpectedListingDate.String() != "2026-12-08" {
+		t.Fatalf("actual date must win: %v", sme.ExpectedAllotmentDate)
 	}
 	items, err := repo.List(ctx, ListParams{Statuses: DefaultStatuses, Fetch: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, it := range items {
-		if it.ID == seedIDs[0] && (it.RegistrarName == nil || *it.RegistrarName != "KFin Technologies") {
+		if it.ID == seedIDs[0] && (it.RegistrarName == nil || *it.RegistrarName != "KFin Technologies" ||
+			it.ExpectedListingDate == nil || it.ExpectedListingDate.String() != "2026-12-08") {
+
 			t.Fatal("list registrar_name")
 		}
 	}
