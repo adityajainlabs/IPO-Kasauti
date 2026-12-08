@@ -220,5 +220,24 @@
         "type": "String"
       }
     }
-  }
+  },
+  "comingSoon": "Coming soon",
+  "loadingL": "Loading",
+  "est": "Est.",
+  "datesTba": "Dates not announced",
+  "applied": "Applied",
+  "minBidQty": "Min. bid",
+  "searchMin": "Type at least 2 letters to search.",
+  "loadMoreErr": "Couldn't load more.",
+  "endOfList": "That's all for now.",
+  "scoreSoonT": "IPO checklist score",
+  "scoreSoonB": "A transparent 7-point checklist from the RHP. We are building it.",
+  "minInvShort": "Min. investment",
+  "atUpper": "at the upper price",
+  "noOpenT": "No IPO is open for bidding right now",
+  "noOpenB": "Upcoming IPOs and their dates are below and in the calendar.",
+  "appsTitle": "My applications",
+  "appsSub": "Status and allotment of IPOs you applied for here",
+  "namaste": "Namaste",
+  "reminders": "Reminders"
 }

@@ -60,13 +60,12 @@ void main() {
   testWidgets('navigates home → detail → back and switches theme', (tester) async {
     final s = AppState();
     await pumpApp(tester, s, () async {
-      expect(find.text('Namaste, Rohan'), findsOneWidget);
+      expect(find.text('Namaste'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('View analysis'));
+      await tester.tap(find.bySemanticsLabel('IPO details'));
       await tester.pumpAndSettle();
       expect(s.screen, 'detail');
-      expect(s.dtab, 'analysis');
-      expect(find.text('5/7'), findsOneWidget);
+      expect(s.ipoId, s.openIpos.data!.items.first.id); // sabse pehle khula (API ka kram)
 
       await tester.tap(find.bySemanticsLabel('Back'));
       await tester.pumpAndSettle();
@@ -121,18 +120,18 @@ void main() {
   test('countdown and this-week summary', () {
     expect(countdownLabel(const Duration(days: 1, hours: 4, minutes: 32, seconds: 5)), '1d 04h 32m 05s');
     expect(countdownLabel(const Duration(minutes: 3)), '00h 03m 00s');
-    expect(biddingCloses('2026-12-04'), DateTime(2026, 12, 4, 17));
+    expect(biddingCloses('2026-12-04'), DateTime.utc(2026, 12, 4, 11, 30)); // 17:00 IST
     expect(weekCounts(), {'o': 2, 'c': 3, 'a': 5, 'l': 5});
   });
 
-  testWidgets('home greets by name, shows the countdown and This week', (tester) async {
+  testWidgets('home shows the countdown, the score as coming soon and This week from the calendar', (tester) async {
     await pumpApp(tester, AppState(), () async {
-      expect(find.text('Namaste, Rohan'), findsOneWidget);
+      expect(find.text('Namaste'), findsOneWidget);
       expect(find.text('Closes in'), findsOneWidget);
-      for (final unit in ['days', 'hrs', 'min', 'sec']) {
+      for (final unit in ['hrs', 'min', 'sec']) {
         expect(find.text(unit), findsOneWidget);
       }
-      expect(find.text('5/7', findRichText: true), findsOneWidget);
+      expect(find.text('Coming soon'), findsWidgets);
       expect(find.text('2 opening · 3 closing · 5 allotments · 5 listings'), findsOneWidget);
     });
   });
@@ -142,10 +141,10 @@ void main() {
     await tester.pumpWidget(IpoLagaoApp(state: s));
     await tester.pump();
     expect(find.bySemanticsLabel('Loading'), findsOneWidget);
-    expect(find.text('Namaste, Rohan'), findsNothing);
+    expect(find.text('Namaste'), findsNothing);
     s.set(() => s.ready = true);
     await tester.pump();
-    expect(find.text('Namaste, Rohan'), findsOneWidget);
+    expect(find.text('Namaste'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -196,6 +195,7 @@ void main() {
   testWidgets('home search shows results as you type', (tester) async {
     await pumpApp(tester, AppState(), () async {
       await tester.enterText(find.byType(TextField).first, 'cement');
+      await tester.pump(const Duration(milliseconds: 500)); // khoj 400 ms ruk kar
       await tester.pumpAndSettle();
       expect(find.text('Vindhya Cement Works'), findsWidgets);
       expect(find.text('Results'), findsOneWidget);

@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter_svg/flutter_svg.dart';
 
+import 'api/errors.dart';
+import 'api/models.dart';
 import 'logic.dart';
+import 'motion.dart';
 import 'state.dart';
 import 'theme.dart';
 
@@ -770,4 +773,214 @@ class Bleed extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, k) => OverflowBox(minWidth: k.maxWidth + 32, maxWidth: k.maxWidth + 32, fit: OverflowBoxFit.deferToChild, child: child),
   );
+}
+
+/// Load fail: saaf message, server ki galti par ref id, aur "Retry".
+class ErrorBox extends StatelessWidget {
+  const ErrorBox(this.error, {super.key, this.onRetry, this.compact = false});
+  final Object error;
+  final VoidCallback? onRetry;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = App.of(context), p = s.pal;
+    final ref = errorRef(error);
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: compact ? 12 : 20, horizontal: 16),
+      decoration: BoxDecoration(color: p.negbg, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          Ico('info', size: 18, color: p.neg),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  friendlyError(error, s.l),
+                  style: Fonts.body(size: 13, weight: FontWeight.w600, color: p.tx),
+                ),
+                if (ref != null) caption(s.l.errRef(ref), p),
+              ],
+            ),
+          ),
+          if (onRetry != null) LinkBtn(s.l.retry, onRetry!),
+        ],
+      ),
+    );
+  }
+}
+
+/// Jo abhi backend me nahi: chhota "Coming soon" card.
+class ComingSoon extends StatelessWidget {
+  const ComingSoon({super.key, required this.title, required this.body});
+  final String title, body;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = App.of(context), p = s.pal;
+    return Box(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const IconTile('clock', size: 36, radius: 10, iconSize: 18),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(title, style: Fonts.head(size: 15, color: p.tx)),
+                    ),
+                    const SizedBox(width: 8),
+                    Bdg(s.l.comingSoon, bg: p.tint, fg: p.acc),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(body, style: Fonts.body(size: 13, color: p.mut)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Load ho raha hai: [n] chamakte placeholder cards.
+class LoadingCards extends StatelessWidget {
+  const LoadingCards({super.key, this.n = 3, this.height = 76});
+  final int n;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: App.of(context).l.loadingL,
+    child: Shimmer(child: Gap(12, [for (var i = 0; i < n; i++) SkeletonCard(height: height)])),
+  );
+}
+
+/// Bahar wale scroll ke neeche pahunchne par [onNear] (agla page laane ke liye).
+class NearBottom extends StatefulWidget {
+  const NearBottom({super.key, required this.onNear, required this.enabled, required this.child});
+  final VoidCallback onNear;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<NearBottom> createState() => _NearBottomState();
+}
+
+class _NearBottomState extends State<NearBottom> {
+  ScrollPosition? _pos;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pos = Scrollable.maybeOf(context)?.position;
+    if (pos == _pos) return;
+    _pos?.removeListener(_check);
+    _pos = pos?..addListener(_check);
+  }
+
+  @override
+  void dispose() {
+    _pos?.removeListener(_check);
+    super.dispose();
+  }
+
+  void _check() {
+    final pos = _pos;
+    if (!mounted || !widget.enabled || pos == null || !pos.hasContentDimensions || pos.extentAfter > 600) return;
+    widget.onNear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Chhoti list scroll hi na ho to bhi agla page: har frame ke baad dekh lo.
+    if (widget.enabled) WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    return widget.child;
+  }
+}
+
+/// API IPO ki compact row (khoj, home sections).
+class IpoSummaryRow extends StatelessWidget {
+  const IpoSummaryRow(this.x, {super.key});
+  final IpoSummary x;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = App.of(context), p = s.pal, v = SummaryView(x, s);
+    return Btn(
+      onTap: () => s.openIpo(x.id),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: p.line)),
+        ),
+        child: Row(
+          children: [
+            Ini(v.ini),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    x.companyName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Fonts.head(weight: FontWeight.w700, color: p.tx),
+                  ),
+                  const SizedBox(height: 6),
+                  SummaryBadges(v),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  v.band,
+                  style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                ),
+                Text(v.when, style: Fonts.body(size: 12, color: p.mut)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SummaryBadges extends StatelessWidget {
+  const SummaryBadges(this.v, {super.key});
+  final SummaryView v;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    runSpacing: 4,
+    children: [
+      Bdg(v.segL, outlined: true),
+      Bdg(v.stL, bg: v.stBg, fg: v.stFg),
+    ],
+  );
+}
+
+/// "anumaanit" (estimated) chhota label.
+class EstTag extends StatelessWidget {
+  const EstTag({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = App.of(context), p = s.pal;
+    return Bdg(s.l.est, bg: p.surf2, fg: p.mut);
+  }
 }

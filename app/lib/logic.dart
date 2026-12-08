@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'api/models.dart';
 import 'data/models.dart';
 import 'data/sample_data.dart';
 import 'format.dart';
@@ -138,3 +139,32 @@ final List<CalEvent> kEvents = [..._unsorted]
     final c = a.date.compareTo(b.date);
     return c != 0 ? c : _unsorted.indexOf(a) - _unsorted.indexOf(b);
   });
+
+/// API IPO ke display values (list card, rows, detail header).
+class SummaryView {
+  SummaryView(this.x, AppState s) {
+    final p = s.pal, li = s.li;
+    segL = x.isSme ? 'SME' : s.l.mainboard;
+    stL = s.l.status(x.status);
+    final (bg, fg) = statusColors(x.status, p);
+    stBg = bg;
+    stFg = fg;
+    band = bandOf(x.priceMin, x.priceMax);
+    final o = x.openDate, c = x.closeDate;
+    dates = o == null || c == null ? s.l.datesTba : '${fd(o, li)} – ${fd(c, li)}';
+    minL = rupees(x.minInvestment);
+    lotL = x.lotSize == null ? '—' : '${localeIn(x.lotSize!)} ${s.l.shares}';
+    when = switch (x.status) {
+      'upcoming' when o != null => '${s.l.opens} ${fd(o, li)}',
+      'open' when c != null => c == s.today ? s.l.closesToday : '${s.l.closesOn} ${fd(c, li)}',
+      'listed' when x.expectedListingDate != null => '${s.l.stListed} ${fd(x.expectedListingDate!, li)}',
+      'closed' when x.expectedAllotmentDate != null => '${s.l.eAllot} ${fd(x.expectedAllotmentDate!, li)}',
+      _ => stL,
+    };
+  }
+
+  final IpoSummary x;
+  String get ini => initials(x.companyName.isEmpty ? '?' : x.companyName);
+  late final String segL, stL, band, dates, minL, lotL, when;
+  late final Color stBg, stFg;
+}

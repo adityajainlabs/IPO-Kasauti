@@ -5,9 +5,11 @@ import 'package:flutter/widgets.dart';
 import 'api/mock_repo.dart';
 import 'api/repo.dart';
 import 'auth/auth.dart';
+import 'api/models.dart';
 import 'config.dart';
 import 'data/models.dart';
 import 'data/sample_data.dart';
+import 'format.dart';
 import 'l10n/app_localizations.dart';
 import 'logic.dart';
 import 'state_data.dart';
@@ -27,7 +29,11 @@ class AppState extends ChangeNotifier with DataState {
        themeN = ValueNotifier(theme),
        screen = startScreen == 'analysis' ? 'detail' : startScreen,
        dtab = startScreen == 'analysis' ? 'analysis' : 'overview' {
+    appNow = cfg.mock ? demoNow : DateTime.now;
     this.auth.addListener(_onAuth);
+    q.addListener(_onQ);
+    hq.addListener(_onHq);
+    _enter(screen);
   }
 
   /// dart-define wala config; tests aur MOCK me [AppConfig.sample].
@@ -112,6 +118,130 @@ class AppState extends ChangeNotifier with DataState {
   String toastMsg = '';
   Timer? _toastTimer;
 
+  // Data loading
+  /// Aaj (IST); MOCK me sample data ka din.
+  String get today => istToday();
+
+  @override
+  DateTime clock() => appNow();
+
+  /// Home ka "This week": aaj se 7 din.
+  (String, String) get weekRange => (today, fdIso(DateTime.parse(today).add(const Duration(days: 6))));
+
+  /// Screen khulte hi uska data (fresh ho to dobara nahi).
+  void _enter(String sc) {
+    switch (sc) {
+      case 'home':
+        unawaited(loadHome());
+        unawaited(loadCal(weekRange.$1, weekRange.$2));
+      case 'ipos':
+        if (list.key != _listKey) unawaited(reloadList());
+      case 'detail':
+        unawaited(loadIpo(ipoId));
+        unawaited(loadSub(ipoId));
+    }
+  }
+
+  /// Pull-to-refresh: jo screen khuli hai uska data dobara.
+  Future<void> refreshScreen() => switch (screen) {
+    'home' => Future.wait([loadHome(force: true), loadCal(weekRange.$1, weekRange.$2, force: true)]),
+    'ipos' => reloadList(),
+    'detail' => Future.wait([loadIpo(ipoId, force: true), loadSub(ipoId, force: true)]),
+    _ => Future.value(),
+  };
+
+  // IPO list: tab (status), board aur search (q).
+  String? get board => switch (seg) {
+    'main' => 'mainboard',
+    'sme' => 'sme',
+    _ => null,
+  };
+
+  /// API ka q 2–50 akshar; usse chhota/lamba ho to khoj nahi.
+  static String validQ(String raw) {
+    final t = raw.trim();
+    return t.length >= 2 && t.length <= 50 ? t : '';
+  }
+
+  String get _listKey => '$ltab|${board ?? ''}|${validQ(q.text).toLowerCase()}';
+
+  Future<void> reloadList() => loadList(status: ltab, board: board, q: validQ(q.text));
+  Future<void> moreList() => loadList(status: ltab, board: board, q: validQ(q.text), more: true);
+
+  /// Tab ya board badla.
+  void setListFilter({String? tab, String? seg}) {
+    set(() {
+      if (tab != null) ltab = tab;
+      if (seg != null) this.seg = seg;
+    });
+    unawaited(reloadList());
+  }
+
+  Timer? _qTimer, _hqTimer;
+
+  void _onQ() {
+    _qTimer?.cancel();
+    _qTimer = Timer(const Duration(milliseconds: 400), () {
+      if (screen == 'ipos' && list.key != _listKey) unawaited(reloadList());
+    });
+  }
+
+  /// Home ki khoj: saare status me (API ka q bina status).
+  final searchRes = Loadable<IpoPage>();
+  String _searchQ = '';
+  int _searchGen = 0;
+
+  void _onHq() {
+    _hqTimer?.cancel();
+    _hqTimer = Timer(const Duration(milliseconds: 400), () => unawaited(_search(validQ(hq.text))));
+  }
+
+  Future<void> _search(String qv) async {
+    if (qv == _searchQ) return;
+    _searchQ = qv;
+    final gen = ++_searchGen;
+    if (qv.isEmpty) {
+      searchRes
+        ..data = null
+        ..error = null
+        ..loading = false;
+      return notifyListeners();
+    }
+    searchRes
+      ..loading = true
+      ..error = null;
+    notifyListeners();
+    try {
+      final page = await repo.ipos(q: qv, limit: 10);
+      if (gen == _searchGen) searchRes.data = page;
+    } catch (e) {
+      if (gen == _searchGen) searchRes.error = e;
+    } finally {
+      if (gen == _searchGen) {
+        searchRes.loading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Detail screen ka IPO: detail aaya ho to woh, warna list se mila summary.
+  IpoSummary? get cur => detailOf(ipoId).data ?? _summaryOf(ipoId);
+
+  IpoSummary? _summaryOf(String id) {
+    for (final l in [
+      list.items,
+      ...[openIpos, upcomingIpos, listedIpos, searchRes].map((x) => x.data?.items ?? const <IpoSummary>[]),
+    ]) {
+      for (final i in l) {
+        if (i.id == id) return i;
+      }
+    }
+    return null;
+  }
+
+  /// Kisi IPO ka naam (calendar/applications me jahan sirf id/symbol hai).
+  String? nameOf(String id) => detailOf(id).data?.companyName ?? _summaryOf(id)?.companyName;
+
   // Helpers
   int get li => lang == 'hi' ? 1 : 0;
   String L(List<String> p) => p[li];
@@ -127,20 +257,26 @@ class AppState extends ChangeNotifier with DataState {
     if (scroll.hasClients) scroll.jumpTo(0);
   }
 
-  void go(String s) => set(() {
-    screen = s;
-    sheet = false;
-    _top();
-  });
+  void go(String s) {
+    set(() {
+      screen = s;
+      sheet = false;
+      _top();
+    });
+    _enter(s);
+  }
 
-  void openIpo(String id, [String? tab]) => set(() {
-    back = screen == 'detail' ? back : screen;
-    screen = 'detail';
-    ipoId = id;
-    dtab = tab ?? 'overview';
-    chkOpen = null;
-    _top();
-  });
+  void openIpo(String id, [String? tab]) {
+    set(() {
+      back = screen == 'detail' ? back : screen;
+      screen = 'detail';
+      ipoId = id;
+      dtab = tab ?? 'overview';
+      chkOpen = null;
+      _top();
+    });
+    _enter('detail');
+  }
 
   void openNotifs() => set(() {
     nBack = screen == 'notifs' || screen == 'detail' ? 'home' : screen;
@@ -148,13 +284,16 @@ class AppState extends ChangeNotifier with DataState {
     _top();
   });
 
-  void toList(String tab) => set(() {
-    screen = 'ipos';
-    ltab = tab;
-    seg = 'all';
-    q.clear();
-    _top();
-  });
+  void toList(String tab) {
+    set(() {
+      screen = 'ipos';
+      ltab = tab;
+      seg = 'all';
+      q.clear();
+      _top();
+    });
+    unawaited(reloadList());
+  }
 
   void toast(String msg) {
     _toastTimer?.cancel();
@@ -221,6 +360,8 @@ class AppState extends ChangeNotifier with DataState {
       t.cancel();
     }
     _toastTimer?.cancel();
+    _qTimer?.cancel();
+    _hqTimer?.cancel();
     for (final c in [hq, q, nName, nPan]) {
       c.dispose();
     }

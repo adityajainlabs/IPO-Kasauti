@@ -90,7 +90,7 @@ class PopIn extends StatelessWidget {
   }
 }
 
-/// Live "1d 04h 32m 10s" countdown to [target] on the demo clock. Shows [ended] once it passes.
+/// Live "1d 04h 32m 10s" countdown to [target] on the app clock ([appNow]). Shows [ended] once it passes.
 class Countdown extends StatefulWidget {
   const Countdown({super.key, required this.target, required this.style, required this.ended, this.builder});
   final DateTime target;
@@ -121,7 +121,7 @@ class _CountdownState extends State<Countdown> {
 
   @override
   Widget build(BuildContext context) {
-    final left = widget.target.difference(demoNow());
+    final left = widget.target.difference(appNow());
     if (left.isNegative) return Text(widget.ended, style: widget.style);
     return widget.builder?.call(left) ?? Text(countdownLabel(left), style: widget.style);
   }

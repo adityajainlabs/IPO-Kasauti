@@ -42,8 +42,10 @@ void main() {
   });
 
   test('list: a filter change drops the old answer that comes late', () async {
-    final repo = GatedRepo()..gate = true;
+    final repo = GatedRepo();
     final s = AppState(repo: repo);
+    await Future<void>.delayed(Duration.zero); // home ka pehla load gate ke bina
+    repo.gate = true;
     final slow = s.loadList(status: 'open');
     final fast = s.loadList(status: 'closed');
     repo.gates[1].complete();

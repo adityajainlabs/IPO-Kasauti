@@ -48,7 +48,7 @@ String fd(String iso, int li) {
   return '${p[2]} ${kMon[li][p[1] - 1]}';
 }
 
-String initials(String name) => name.split(' ').take(2).map((w) => w[0]).join();
+String initials(String name) => name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0]).join();
 
 String pad2(int n) => n < 10 ? '0$n' : '$n';
 
@@ -56,13 +56,56 @@ String maskPan(String p) => '${p.substring(0, 2)}••••••${p.substring
 
 final _appStart = DateTime.now();
 
-/// The app's clock. shortcut: the sample data is pinned to 3 Dec 2026, so time starts at noon that day
-/// and then runs normally; switch to DateTime.now() once the data is live.
-DateTime demoNow() => DateTime(2026, 12, 3, 12).add(DateTime.now().difference(_appStart));
+/// Sample data 3 Dec 2026 par ruka hai: MOCK me ghadi us din dopahar 12 baje (IST) se chalti hai.
+DateTime demoNow() => DateTime.utc(2026, 12, 3, 6, 30).add(DateTime.now().difference(_appStart));
 
-/// When bidding opens (10:00) or closes (17:00) on an ISO date.
-DateTime biddingOpens(String iso) => DateTime.parse(iso).add(const Duration(hours: 10));
-DateTime biddingCloses(String iso) => DateTime.parse(iso).add(const Duration(hours: 17));
+/// App ki ghadi: asli mode me DateTime.now, MOCK me [demoNow] (AppState set karta hai).
+DateTime Function() appNow = DateTime.now;
+
+const _ist = Duration(hours: 5, minutes: 30);
+
+/// Kisi pal ka IST wala date/time (fields IST ke; timezone ka naam nahi).
+DateTime ist(DateTime t) => t.toUtc().add(_ist);
+
+/// Aaj ki tareekh IST me, '2026-12-09'.
+String istToday() => fdIso(ist(appNow()));
+
+/// IST me [iso] din ka [hour]:[minute] (asli pal, UTC me).
+DateTime istAt(String iso, int hour, [int minute = 0]) {
+  final d = DateTime.parse(iso);
+  return DateTime.utc(d.year, d.month, d.day, hour, minute).subtract(_ist);
+}
+
+/// When bidding opens (10:00 IST) or closes (17:00 IST) on an ISO date.
+DateTime biddingOpens(String iso) => istAt(iso, 10);
+DateTime biddingCloses(String iso) => istAt(iso, 17);
+
+/// Price/paisa: poora ho to bina decimal, warna 2 decimal ('100.50'), Indian grouping.
+String money(num v) {
+  if (v == v.roundToDouble()) return localeIn(v.round());
+  final s = v.abs().toStringAsFixed(2), dot = s.indexOf('.');
+  return '${v < 0 ? '-' : ''}${localeIn(int.parse(s.substring(0, dot)))}${s.substring(dot)}';
+}
+
+String rupees(num? v) => v == null ? '—' : '₹${money(v)}';
+
+/// Price band '₹95–100.50'; ek hi ho to woh; dono null to '—'.
+String bandOf(num? lo, num? hi) {
+  if (lo == null && hi == null) return '—';
+  if (lo == null || hi == null || lo == hi) return '₹${money((lo ?? hi)!)}';
+  return '₹${money(lo)}–${money(hi)}';
+}
+
+/// Bade number chhote: 1.25 Cr, 48 L, 9,500.
+String shortNum(num n) {
+  String two(double x) => x.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  if (n >= 1e7) return '${two(n / 1e7)} Cr';
+  if (n >= 1e5) return '${two(n / 1e5)} L';
+  return localeIn(n.round());
+}
+
+/// ₹ me bade amount: ₹1,240 Cr / ₹48 L.
+String rupeesShort(num n) => '₹${shortNum(n)}';
 
 /// 1d 04h 32m 05s (days are left out when zero).
 String countdownLabel(Duration d) {

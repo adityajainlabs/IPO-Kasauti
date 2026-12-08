@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'data/sample_data.dart';
 import 'motion.dart';
 import 'screens/allot.dart';
 import 'screens/calendar.dart';
@@ -22,6 +21,7 @@ class Shell extends StatelessWidget {
     final s = App.of(context), p = s.pal;
     if (!s.ready) return const _LoadingSkeleton();
     final isDetail = s.screen == 'detail';
+    final cur = isDetail ? s.cur : null;
     final screen = switch (s.screen) {
       'ipos' => const IposScreen(),
       'detail' => const DetailScreen(),
@@ -40,36 +40,42 @@ class Shell extends StatelessWidget {
           children: [
             Column(
               children: [
-                Container(
-                  height: 26,
-                  color: p.surf2,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Ico('info', size: 16, color: p.mut),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          s.l.sample,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Fonts.body(size: 12, weight: FontWeight.w500, spacing: 0.24, color: p.mut),
+                if (s.cfg.mock)
+                  Container(
+                    height: 26,
+                    color: p.surf2,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Ico('info', size: 16, color: p.mut),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            s.l.sample,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Fonts.body(size: 12, weight: FontWeight.w500, spacing: 0.24, color: p.mut),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    controller: s.scroll,
-                    child: FadeIn(key: ValueKey(s.screen + (isDetail ? s.ipoId : '')), child: screen),
+                  child: RefreshIndicator(
+                    onRefresh: s.refreshScreen,
+                    color: p.acc,
+                    backgroundColor: p.surf,
+                    child: SingleChildScrollView(
+                      controller: s.scroll,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: FadeIn(key: ValueKey(s.screen + (isDetail ? s.ipoId : '')), child: screen),
+                    ),
                   ),
                 ),
-                if (isDetail && s.ipo.status != 'listed') _DetailCta(),
+                if (cur != null) _DetailCta(cur.status),
                 if (!isDetail) _BottomNav(),
               ],
             ),
-            if (s.sheet) _BrokerSheet(),
             if (s.celebrate > 0) Positioned.fill(child: Confetti(key: ValueKey(s.celebrate))),
             if (s.toastMsg.isNotEmpty)
               Positioned(
@@ -182,13 +188,15 @@ class _LoadingSkeleton extends StatelessWidget {
 }
 
 class _DetailCta extends StatelessWidget {
+  const _DetailCta(this.st);
+  final String st;
+
   @override
   Widget build(BuildContext context) {
-    final s = App.of(context), p = s.pal, st = s.ipo.status;
+    final s = App.of(context), p = s.pal;
     final (label, icon, VoidCallback onTap) = switch (st) {
-      'open' => (s.l.apply, 'ext', () => s.set(() => s.sheet = true)),
-      'upcoming' => (s.l.remind, 'bell', () => s.toast(s.l.remindSet)),
-      _ => (s.l.checkAllot, 'right', () => s.go('allot')),
+      'open' || 'upcoming' => (s.l.remind, 'bell', () => s.toast(s.l.remindSet)),
+      _ => (s.l.appsTitle, 'right', () => s.go('allot')),
     };
     return Container(
       width: double.infinity,
@@ -217,7 +225,7 @@ class _BottomNav extends StatelessWidget {
       ('home', s.l.home, 'home'),
       ('ipos', s.l.ipos, 'trend'),
       ('calendar', s.l.nCal, 'calendar'),
-      ('allot', s.l.nAllot, 'allot'),
+      ('allot', s.l.applied, 'allot'),
       ('profile', s.l.nProfile, 'profile'),
     ];
     return Container(
@@ -263,107 +271,6 @@ class _BottomNav extends StatelessWidget {
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BrokerSheet extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final s = App.of(context), p = s.pal;
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Semantics(
-              button: true,
-              label: s.l.close,
-              child: GestureDetector(
-                onTap: () => s.set(() => s.sheet = false),
-                child: const ColoredBox(color: Pal.scrim),
-              ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 1, end: 0),
-              duration: const Duration(milliseconds: 300),
-              curve: const Cubic(0.2, 0.8, 0.2, 1),
-              builder: (_, v, child) => FractionalTranslation(translation: Offset(0, v), child: child),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                decoration: BoxDecoration(
-                  color: p.surf,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                ),
-                child: Gap(12, [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(2)),
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.l.sheetT,
-                        style: Fonts.head(size: 18, weight: FontWeight.w700, color: p.tx),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(s.l.sheetB, style: Fonts.body(size: 13, color: p.mut)),
-                    ],
-                  ),
-                  Box(
-                    color: Colors.transparent,
-                    child: Column(
-                      children: [
-                        for (final n in kBrokers)
-                          Btn(
-                            onTap: () {
-                              s.set(() => s.sheet = false);
-                              s.toast('${s.l.wouldOpen} $n');
-                            },
-                            child: Container(
-                              height: 56,
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              decoration: BoxDecoration(
-                                border: Border(bottom: BorderSide(color: p.line)),
-                              ),
-                              child: Row(
-                                children: [
-                                  Ini(n[0], size: 36, radius: 10),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      n,
-                                      style: Fonts.body(weight: FontWeight.w700, color: p.tx),
-                                    ),
-                                  ),
-                                  Ico('ext', size: 16, color: p.mut),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Ico('info', size: 16, color: p.mut),
-                      const SizedBox(width: 6),
-                      caption(s.l.sheetDemo, p),
-                    ],
-                  ),
-                ]),
-              ),
-            ),
-          ),
         ],
       ),
     );
