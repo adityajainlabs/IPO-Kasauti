@@ -197,5 +197,28 @@
   "wkC": "closing",
   "wkA": "allotments",
   "wkL": "listings",
-  "wkNone": "No IPO events in the next 7 days"
+  "wkNone": "No IPO events in the next 7 days",
+  "errSignInAgain": "Please sign in again.",
+  "errSignInNotAllowed": "Only a verified Google account can sign in. Please sign in with Google again.",
+  "errApplyDisabled": "Applying through IPOLagao is not enabled for your account yet.",
+  "errCancelDisabled": "Cancelling is not available yet.",
+  "errApplicationExists": "You already have an application in this IPO (from this account or with this PAN).",
+  "errCannotCancel": "This application can't be cancelled right now. Please try again in a minute.",
+  "errNoAllotment": "Allotment can be checked only for applications that reached NSE.",
+  "errNotFound": "Not found.",
+  "errCheckFields": "Please check the highlighted fields.",
+  "errKeyReused": "The form changed after the last try. Please submit again.",
+  "errTryLater": "Please try again in a little while.",
+  "errNetwork": "Couldn't reach IPOLagao. Check your internet and try again.",
+  "errServerSetup": "This isn't set up on our server yet. Please contact support.",
+  "errAppNumber": "We couldn't create your application. Nothing was sent to NSE. Please contact support.",
+  "errGeneric": "Something went wrong. Please try again.",
+  "errRef": "Ref: {id}",
+  "@errRef": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  }
 }
