@@ -6,15 +6,14 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Upload key for Play Store; android/key.properties is gitignored.
-val keyProps = Properties().apply {
-    val f = rootProject.file("key.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
+// Release signing: android/key.properties (gitignored) -> keystore aur password file, dono repo ke bahar.
+val keyPropsFile = rootProject.file("key.properties")
+val keyProps = Properties().apply { if (keyPropsFile.exists()) keyPropsFile.inputStream().use { load(it) } }
 
 android {
     namespace = "com.ipolagao.app"
-    compileSdk = 37 // flutter_local_notifications needs 37+
+    // flutter_local_notifications 23 aur androidx.core 1.19 compileSdk 37 maangte hain (targetSdk alag hai).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -25,7 +24,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.ipolagao.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -41,17 +39,22 @@ android {
 
     signingConfigs {
         create("release") {
-            keyAlias = keyProps.getProperty("keyAlias")
-            keyPassword = keyProps.getProperty("keyPassword")
-            storeFile = keyProps.getProperty("storeFile")?.let { file(it) }
-            storePassword = keyProps.getProperty("storePassword")
+            if (keyPropsFile.exists()) {
+                val pw = file(keyProps.getProperty("passwordFile")).readText().trim()
+                storeFile = file(keyProps.getProperty("storeFile"))
+                storePassword = pw
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = pw
+            }
         }
     }
 
     buildTypes {
         release {
-            // Upload key when key.properties exists, else debug key (local test builds only).
-            signingConfig = signingConfigs.getByName(if (keyProps.isEmpty) "debug" else "release")
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
@@ -68,4 +71,15 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+
+// key.properties ke bina release build saaf error de (debug key se chupchaap sign na ho).
+gradle.taskGraph.whenReady {
+    val wantsRelease = allTasks.any { it.project == project && it.name.contains("Release") }
+    if (wantsRelease && !keyPropsFile.exists()) {
+        throw GradleException(
+            "Release signing missing: android/key.properties nahi mili. " +
+                "android/key.properties.example copy karein aur docs/release.md dekhein.",
+        )
+    }
 }

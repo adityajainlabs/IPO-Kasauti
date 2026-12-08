@@ -58,7 +58,8 @@ flutter run \
   --dart-define=GOOGLE_IOS_CLIENT_ID=<ios-client-id>.apps.googleusercontent.com
 ```
 
-Release APK: same defines with `flutter build apk --release`.
+Release (signed `.aab` for Play, `.apk` for a phone), signing, versions and the Play Store
+checklist: [docs/release.md](../docs/release.md).
 
 On the web build (sample data only), add `?screen=ipos&theme=light` to open a given screen and theme.
 
