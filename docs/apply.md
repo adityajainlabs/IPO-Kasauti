@@ -89,6 +89,9 @@ function hataya to Supabase naye token nahi de paayega.
 | `APP_ENCRYPTION_KEY` | — | base64 32 byte. HKDF se do keys: AES-256-GCM (investor data) aur HMAC (PAN, request). Kabhi badalna mat |
 | `DATABASE_APP_URL` | — | role `ipo_app` |
 | `AUTH_DEV_TOKEN`, `AUTH_DEV_EMAIL` | — | sirf `APP_ENV=development`: Supabase ke bina ek dev user |
+| `QUEUE_ENABLED` | `false` | bidding samay ke bahar ki application `queued` (neeche "Pre-apply queue"). Migration 20261213000000 zaroori |
+| `QUEUE_BATCH` | `100` | sender ek DB query me kitni le (1-1000) |
+| `QUEUE_TICK_MAX` | `10m` | sender ke ek tick ki kul seema (1m-60m; `90` = seconds); bachi agli tick me |
 
 Live mode (`APPLY_DRY_RUN=false`): eIPO client API ke saath banta hai par login pehli zaroorat par;
 ghante me max 6 login; har login se pehle `.eipo_login_failures` (24 ghante me 2 failed = band).
@@ -110,7 +113,8 @@ ghante me max 6 login; har login se pehle `.eipo_login_failures` (24 ghante me 2
      (RETAIL / INDIV / NIB). Us band ke `allowCutOff`, `maxQuantity`, `maxUpiLimit` aur
      `APPLY_MAX_AMOUNT` laagu.
    - samay IST: bidding dates ke beech, us category ke `startTime`..`endTime`; aakhri din
-     `lastDayEndTime` (SME me 16:00).
+     `lastDayEndTime` (SME me 16:00). `QUEUE_ENABLED` par samay ke bahar = queue (neeche), baaki
+     saari jaanch waisi hi.
 5. DB me `pending` row (investor data encrypted, `pan_hmac`, bids, `application.created` event),
    **commit**. Ek user ya ek PAN ki ek IPO me pehle se chalti application = 409 `application_exists`
    (dry run rows nahi gini jaati).
@@ -235,3 +239,64 @@ NSE hamare server ko POST karta hai (JWT nahi; NSE ka apna header):
 ### Abhi baaki
 
 Asli NSE samples se cancel detection aur callbacks pakke karna; modify bids; dusri categories.
+
+
+## 4. Pre-apply queue (`QUEUE_ENABLED`, default false)
+
+Bidding samay ke bahar ki application poori validation ke baad `queued` hoti hai; API process ka
+sender agle bidding din NSE ko bhejta hai. Migration `20261213000000_applications_queue.sql`
+(statuses `queued`/`submitting`, `queued_for`, `sent_at`, `fail_code`; ipo_app ko `nse_holidays`
+par SELECT) **pehle**, phir `QUEUE_ENABLED=true` wala server.
+
+### Kab queue, kab mana
+
+Bidding din = ipomaster `biddingStartDate..biddingEndDate` ke working days (Sat/Sun nahi, aur
+`nse_holidays` me "IPO" segment wali chhutti nahi). Category ka samay `startTime..endTime`,
+aakhri din `lastDayEndTime`.
+
+| Abhi (IST) | Nateeja |
+|---|---|
+| bidding din, window khuli | pehle jaisa: turant NSE |
+| bidding shuru hone se pehle (upcoming) | queue, `queued_for` = pehla bidding din |
+| bidding din, category start se pehle | queue, aaj |
+| bidding din, band hone ke baad, aage bidding din bacha | queue, agla working day |
+| chhutti/weekend, aage bidding din bacha | queue, agla working day |
+| aakhri din band hone ke baad, ya end date ke baad, ya aage koi working day nahi | 422 `bidding_closed` |
+
+- `nse_holidays` khaali ho ya padh na saken: queue nahi, pehle wala 422 (log me warning).
+- IPO ipomaster me na ho (bahut pehle): 422 `not_open_on_nse`; price band jaane bina jaanch nahi ho sakti.
+- Queue me: DB row `status = 'queued'`, event `application.queued` (masked, `queued_for` ke saath). NSE call nahi.
+  Application number abhi hi banta hai (us waqt ka prefix).
+- "Ek user/PAN, ek IPO, ek chalti application" me `queued` aur `submitting` bhi gini jaati hain.
+
+### Sender (`internal/apply/queue.go`)
+
+API process me har minute ek tick, dry run me bhi (tab `DryRunNSE`, NSE ko kuch nahi).
+
+1. `submitting` jo 5 min se atki ho (sender beech me ruka) → `pending`; reconcile NSE se pakka karega.
+2. Aaj working day nahi → kuch nahi. Ipomaster ek baar taaza (cache todkar); na mile to tick chhodo.
+3. `queued_for <= aaj` wali, purani pehle, `QUEUE_BATCH` ke batch me jab tak queue khaali na ho ya
+   `QUEUE_TICK_MAX` na ho jaaye. Ek process me ek hi tick ek waqt me.
+4. Har application:
+   - Window abhi nahi khuli, ya category start + **1 min** nahi hua → agli tick. Aaj ka din nikal
+     gaya (server band tha) → `queued_for` agle working day par. Bidding hi khatam → `failed` `bidding_closed`.
+   - **Claim**: `queued → submitting` (`sent_at`), sirf jab row abhi bhi queued ho. Kai API instance
+     hon to bhi ek application ek hi baar NSE jaati hai.
+   - Investor data decrypt + dobara jaanch, bids taaza ipomaster se dobara jaanch. Koi bid amount,
+     sabse bada amount ya category badli → `failed` + `fail_code` (`price_band_changed`,
+     `category_changed`, ya validation ka code), event `queue.failed`, NSE nahi.
+   - Warna `transactions/add` **ek baar**, Submit jaisa. Jawab pakka na ho → `pending`; reconcile
+     (`sent_at` se ginti, created_at se nahi) pakka karta hai; NSE par na mile to 10 min baad `failed`.
+5. NSE rate limit: eipo client ka add limiter; sender sequential.
+6. Log har tick: `queue sender sent=.. failed=.. waiting=.. swept=.. remaining=..` (koi PAN/UPI/naam nahi).
+
+### Cancel
+
+`queued` → turant `cancelled` (DB, NSE nahi, `CANCEL_ENABLED` ki zaroorat nahi, event
+`application.queue_cancelled`). Agar usi pal sender ne claim kar liya → 409 `cannot_cancel`.
+`submitting` → 409. NSE par gayi applications ka niyam (`CANCEL_ENABLED`) waisa hi.
+
+### Admin
+
+`GET /api/v1/admin/ipos` me `queued_applications` (asli, dry run nahi).
+`verify_access.sql` V18 me `stuck_submitting` 0 hona chahiye.

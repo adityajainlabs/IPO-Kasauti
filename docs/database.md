@@ -662,3 +662,27 @@ Per-IPO application number prefix for the admin API (`docs/admin.md`).
 - Not run against a database here: the file was only written and checked by the static test in
   `backend-go/internal/admin/migration_test.go`. `store_integration_test.go` covers it once
   `TEST_DATABASE_URL` points at a disposable database with the migrations applied.
+
+## 16. Pre-apply queue (`20261213000000`)
+
+Applications outside the bidding window wait in the database until the next bidding day (`docs/apply.md` §4).
+
+- `applications.status` check now also allows `queued` (validated, not sent to NSE) and
+  `submitting` (claimed by the sender). New check: `status <> 'queued' or queued_for is not null`.
+- New columns: `queued_for date` (next bidding day, IST), `sent_at timestamptz` (sender claim; the
+  reconcile window and the 10-minute "not on NSE = failed" rule count from it) and
+  `fail_code text` (`^[a-z_]{3,40}$`, e.g. `price_band_changed`).
+- Both one-active-application partial unique indexes (user, PAN) now cover
+  `pending, submitted, queued, submitting` (still `not dry_run`). New indexes: queued by
+  `(queued_for, created_at, id)` and pending/submitting by `coalesce(sent_at, created_at)`.
+- `ipo_app` gets SELECT on `nse_holidays` (plus an ipo_app-only RLS policy) to count bidding days.
+  No write grant. anon/authenticated/ipo_api still get nothing.
+- The claim is `update ... set status = 'submitting' where id = $1 and status = 'queued'`. One row
+  changes for exactly one caller, so two API processes never send the same application.
+- Not re-runnable. `verify_access.sql` V18.
+- Rollback: `supabase/scripts/rollback_20261213000000_applications_queue.sql`. Set
+  `QUEUE_ENABLED=false` first. With queued/submitting rows it refuses unless
+  `set ipo_kasauti.drop_queue = 'yes';`. With the switch, queued rows become `cancelled` (never sent)
+  and submitting rows become `pending` (reconcile decides).
+- Not run against a database here. Static test: `TestQueueMigrationText`. DB test:
+  `TestIntegrationQueueStore` (needs `TEST_DATABASE_URL`).

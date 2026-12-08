@@ -454,7 +454,7 @@ par ek baar banayein, har tap par nahi.
 - Category server tay karta hai: sabse badi bid ka amount jis band me aaye (2 lakh tak RETAIL,
   SME me INDIV, upar NIB). Jawab ke `ca_code` me.
 
-Jawab (`201` = NSE ne jawab de diya, `202` = abhi pakka nahi):
+Jawab (`201` = NSE ne jawab de diya, `202` = abhi pakka nahi, ya queue me; neeche "Pre-apply"):
 
 ```json
 {
@@ -490,12 +490,46 @@ Jawab (`201` = NSE ne jawab de diya, `202` = abhi pakka nahi):
 
 | `status` | Matlab | App kya kare |
 |---|---|---|
+| `queued` | bidding abhi band hai; server ne poori jaanch karke application rakh li, **NSE ko abhi nahi gayi** | `message` dikhaayein ("Bidding khulne par bheja jaayega; UPI mandate tab aayega") aur `queued_for` din. Mandate us din aayega, abhi nahi |
+| `submitting` | bidding khulte hi server NSE ko bhej raha hai (kuch second) | "Bheja ja raha hai"; thodi der baad `GET` |
 | `submitted` | NSE ne application le li | "UPI app me mandate approve karein" dikhaayein |
 | `pending` | NSE ka pakka jawab nahi aaya | "Pakka ho raha hai" + thodi der baad `GET /applications/{id}`; **dobara apply mat karayein** |
-| `failed` | NSE ne nahi li / NSE tak nahi gayi | `nse.reason` dikhaayein; naye `Idempotency-Key` se dobara apply ho sakta hai |
+| `failed` | NSE ne nahi li / NSE tak nahi gayi / queue se bhejne se pehle jaanch fail (`fail_code`) | `nse.reason` ya `fail_code` dikhaayein; naye `Idempotency-Key` se dobara apply ho sakta hai |
 | `cancelled` | user ne cancel kiya, NSE ne maana | "Cancelled" dikhaayein; naya apply ho sakta hai |
 
 `bid_reference_number` string hai (16 ank, JS number me na toote). PAN/UPI jawab me kabhi poore nahi.
+
+Har application me teen aur fields: `queued_for` (`"2026-12-09"` ya `null`), `message` (sirf
+`queued` par) aur `fail_code` (`null`, ya queue se bhejne se pehle ki galti).
+
+### Pre-apply (queue): bidding samay ke bahar
+
+Server par `QUEUE_ENABLED` chalu ho to bidding band hone par bhi apply ho sakta hai:
+- IPO abhi khula nahi (upcoming, par NSE ipomaster me aa chuka),
+- aaj bidding ka din hai par samay se pehle (10:00 se pehle) ya band hone ke baad (17:00 ke baad), aur aage bidding din bacha hai,
+- aaj chhutti/weekend hai aur aage bidding din bacha hai.
+
+Saari jaanch abhi hi hoti hai (lot, price band, amount, PAN, UPI). Sab theek ho to jawab **`202`**:
+
+```json
+{"data": {"id": "...", "application_number": "KAS0000000000043", "status": "queued",
+  "queued_for": "2026-12-09", "message": "Bidding khulne par bheja jaayega; UPI mandate tab aayega",
+  "fail_code": null, "nse": {"status": null, "...": "..."}, "bids": [{"bid_reference_number": null, "...": "..."}]}}
+```
+
+App kya dikhaaye: "Application save ho gayi. `queued_for` ko bidding khulte hi (10:01 ke baad) NSE
+ko bheji jaayegi; **UPI mandate tab aayega**, aaj nahi." Phir us din `GET /applications/{id}` se
+`submitted` / `failed` dekhein (push abhi nahi hai).
+
+- Queue me rehte hue bhi "ek IPO me ek chalti application" ka niyam lagta hai: dobara apply = `409 application_exists`.
+- Bhejne se pehle server NSE se IPO ki taaza jaankari dobara jaanchta hai. Price band ya cut-off price
+  badla (amount badal jaata), ya category badli, to application `failed` hoti hai, `fail_code`
+  `price_band_changed` / `category_changed` / `bidding_closed` / `ipo_not_on_nse`. NSE ko kuch nahi jaata;
+  user naye amount se dobara apply kar sakta hai.
+- Cancel: `queued` application turant cancel hoti hai (NSE ko kuch nahi jaata, `cancel_disabled` lagu nahi). `submitting` par `409 cannot_cancel`; minute bhar baad dobara.
+- Kab mana (422, queue nahi): aakhri bidding din ka samay nikal gaya ya IPO band ho gaya
+  (`bidding_closed`); IPO NSE ipomaster me hi nahi (`not_open_on_nse`). Queue band ho to pehle jaisa
+  `bidding_not_started` / `outside_bidding_hours`.
 
 ### `GET /api/v1/applications` — meri applications
 
@@ -508,8 +542,9 @@ application = 404.
 
 ### `POST /api/v1/applications/{id}/cancel` — poori application cancel
 
-Abhi server par band hai (`403 cancel_disabled`): NSE ke asli jawab dekh kar chalu hoga. Body
-nahi. Sirf `submitted` application, aur sirf us IPO ki bidding ke samay. Saari bids ek saath cancel
+`queued` application (NSE ko nahi gayi) hamesha turant cancel hoti hai: `200`, `status: "cancelled"`,
+NSE ko kuch nahi jaata. Baaki ke liye abhi server par band hai (`403 cancel_disabled`): NSE ke asli
+jawab dekh kar chalu hoga. Body nahi. Sirf `submitted` application, aur sirf us IPO ki bidding ke samay. Saari bids ek saath cancel
 hoti hain; UPI block NSE/bank chhodta hai (`upi_payment_status` 110).
 
 | HTTP | Matlab |
@@ -517,7 +552,7 @@ hoti hain; UPI block NSE/bank chhodta hai (`upi_payment_status` 110).
 | 200 | `status: "cancelled"` (pehle se cancelled ho to bhi 200, dobara kuch nahi bhejta) |
 | 202 | NSE ka pakka jawab nahi; `cancel_requested_at` set. Thodi der baad `GET /applications/{id}` (ya yahi call): dobara bhejti nahi, sirf haal dekhti hai |
 | 403 | `cancel_disabled` |
-| 409 | `cannot_cancel` (submitted nahi / NSE par bid nahi) ya `cancel_rejected` (NSE ne mana kiya; `message` me wajah) |
+| 409 | `cannot_cancel` (submitted nahi / NSE par bid nahi / `submitting`: abhi NSE ko bheji ja rahi hai) ya `cancel_rejected` (NSE ne mana kiya; `message` me wajah) |
 | 422 | `validation_error`, `details[0].code`: `bidding_closed`, `outside_bidding_hours` ... |
 | 503 | `cancel_not_sent`: NSE tak nahi pahuncha, dobara try kar sakte hain |
 
