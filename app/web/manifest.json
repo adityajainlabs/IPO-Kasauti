@@ -1,6 +1,6 @@
 {
-    "name": "ipo_kasauti",
-    "short_name": "ipo_kasauti",
+    "name": "IPOLagao",
+    "short_name": "IPOLagao",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

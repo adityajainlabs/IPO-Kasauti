@@ -1,6 +1,6 @@
-# IPO Kasauti app (Flutter)
+# IPOLagao app (Flutter)
 
-The IPO Kasauti mobile app: Home, IPO list, IPO detail (overview, analysis, demand), calendar,
+The IPOLagao mobile app: Home, IPO list, IPO detail (overview, analysis, demand), calendar,
 allotment checker, notifications and profile, in dark/light themes and English/Hindi.
 One codebase for Android, iOS, web, macOS and Windows.
 

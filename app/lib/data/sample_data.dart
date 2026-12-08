@@ -1,4 +1,4 @@
-// Generated from the IPO Kasauti prototype (Main.dc.html). Sample data only.
+// Generated from the IPOLagao prototype (Main.dc.html). Sample data only.
 
 import 'models.dart';
 
@@ -524,7 +524,7 @@ const List<List<String>> kPrivacy = [
 ];
 
 const List<List<String>> kAbout = [
-  ['IPO Kasauti explains Indian IPOs in simple Hindi and English.', 'IPO कसौटी भारतीय IPO को सरल हिंदी और अंग्रेज़ी में समझाता है।'],
+  ['IPOLagao explains Indian IPOs in simple Hindi and English.', 'IPOLagao भारतीय IPO को सरल हिंदी और अंग्रेज़ी में समझाता है।'],
   [
     'It is educational and informational. It does not give buy, apply or avoid advice.',
     'यह शैक्षिक और सूचनात्मक है। यह ख़रीदने, आवेदन करने या बचने की सलाह नहीं देता।',

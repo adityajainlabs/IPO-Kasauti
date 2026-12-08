@@ -2,7 +2,7 @@
     <!-- Needed in release builds to reach the backend. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="ipo_kasauti"
+        android:label="IPOLagao"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

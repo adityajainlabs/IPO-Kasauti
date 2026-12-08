@@ -8,14 +8,14 @@ import 'state.dart';
 void main() {
   final q = Uri.base.queryParameters;
   runApp(
-    KasautiApp(
+    IpoLagaoApp(
       state: AppState(theme: q['theme'] ?? 'dark', startScreen: q['screen'] ?? 'home'),
     ),
   );
 }
 
-class KasautiApp extends StatelessWidget {
-  const KasautiApp({super.key, required this.state});
+class IpoLagaoApp extends StatelessWidget {
+  const IpoLagaoApp({super.key, required this.state});
   final AppState state;
 
   @override
@@ -27,7 +27,7 @@ class KasautiApp extends StatelessWidget {
       builder: (context, _, _) {
         final p = state.pal;
         return MaterialApp(
-          title: 'IPO Kasauti',
+          title: 'IPOLagao',
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             brightness: p.dark ? Brightness.dark : Brightness.light,

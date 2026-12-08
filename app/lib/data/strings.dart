@@ -1,4 +1,4 @@
-// Generated from the IPO Kasauti prototype (Main.dc.html). Sample data only.
+// Generated from the IPOLagao prototype (Main.dc.html). Sample data only.
 
 /// UI strings: [English, Hindi].
 const Map<String, List<String>> kStrings = {
@@ -26,8 +26,8 @@ const Map<String, List<String>> kStrings = {
   'recent': ['Recently listed', 'हाल में लिस्टेड'],
   'seeAll': ['See all', 'सभी देखें'],
   'disclaimer': [
-    'IPO Kasauti is for education and information only. It is not investment advice.',
-    'IPO कसौटी केवल शिक्षा और जानकारी के लिए है। यह निवेश सलाह नहीं है।',
+    'IPOLagao is for education and information only. It is not investment advice.',
+    'IPOLagao केवल शिक्षा और जानकारी के लिए है। यह निवेश सलाह नहीं है।',
   ],
   'st_open': ['Open', 'खुला'],
   'st_upcoming': ['Upcoming', 'आगामी'],
@@ -192,12 +192,12 @@ const Map<String, List<String>> kStrings = {
   'language': ['Language', 'भाषा'],
   'notifPrefs': ['Notification preferences', 'सूचना प्राथमिकताएँ'],
   'privacy': ['Privacy & data security', 'गोपनीयता और डेटा सुरक्षा'],
-  'about': ['About IPO Kasauti', 'IPO कसौटी के बारे में'],
+  'about': ['About IPOLagao', 'IPOLagao के बारे में'],
   'version': ['Version 1.0 · prototype with sample data', 'संस्करण 1.0 · नमूना डेटा वाला प्रोटोटाइप'],
   'sheetT': ['Continue in your broker app', 'अपने ब्रोकर ऐप में जारी रखें'],
   'sheetB': [
-    'IPO Kasauti does not accept applications or payments. You will leave this app.',
-    'IPO कसौटी आवेदन या भुगतान नहीं लेता। आप इस ऐप से बाहर जाएँगे।',
+    'IPOLagao does not accept applications or payments. You will leave this app.',
+    'IPOLagao आवेदन या भुगतान नहीं लेता। आप इस ऐप से बाहर जाएँगे।',
   ],
   'sheetDemo': ['Prototype: no external app will open', 'प्रोटोटाइप: कोई बाहरी ऐप नहीं खुलेगा'],
   'wouldOpen': ['Demo: this would open', 'डेमो: यह खुलता'],
@@ -215,7 +215,7 @@ const Map<String, List<String>> kStrings = {
   'opensIn': ['Opens in', 'खुलने में'],
   'biddingEnded': ['Bidding has ended', 'बिडिंग समाप्त'],
   'thisWeek': ['This week', 'इस हफ़्ते'],
-  'kScore': ['Kasauti score', 'कसौटी स्कोर'],
+  'kScore': ['IPOLagao score', 'IPOLagao स्कोर'],
   'live': ['Live', 'लाइव'],
   'hrs': ['hrs', 'घंटे'],
   'mins': ['min', 'मिनट'],

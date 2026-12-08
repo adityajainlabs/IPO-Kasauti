@@ -3,20 +3,20 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ipo_kasauti/data/sample_data.dart';
-import 'package:ipo_kasauti/format.dart';
-import 'package:ipo_kasauti/logic.dart';
-import 'package:ipo_kasauti/main.dart';
-import 'package:ipo_kasauti/motion.dart';
-import 'package:ipo_kasauti/screens/home.dart';
-import 'package:ipo_kasauti/state.dart';
+import 'package:ipolagao/data/sample_data.dart';
+import 'package:ipolagao/format.dart';
+import 'package:ipolagao/logic.dart';
+import 'package:ipolagao/main.dart';
+import 'package:ipolagao/motion.dart';
+import 'package:ipolagao/screens/home.dart';
+import 'package:ipolagao/state.dart';
 
 /// Pumps the app at the prototype's 390×844 size.
 Future<void> pumpApp(WidgetTester tester, AppState s, Future<void> Function() body) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(KasautiApp(state: s));
+  await tester.pumpWidget(IpoLagaoApp(state: s));
   await tester.pumpAndSettle();
   await body();
 }
@@ -139,7 +139,7 @@ void main() {
 
   testWidgets('shows glowing placeholders until ready', (tester) async {
     final s = AppState(ready: false);
-    await tester.pumpWidget(KasautiApp(state: s));
+    await tester.pumpWidget(IpoLagaoApp(state: s));
     await tester.pump();
     expect(find.bySemanticsLabel('Loading'), findsOneWidget);
     expect(find.text('Namaste, Rohan'), findsNothing);

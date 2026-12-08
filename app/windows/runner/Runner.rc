@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.ipokasauti" "\0"
-            VALUE "FileDescription", "ipo_kasauti" "\0"
+            VALUE "CompanyName", "com.ipolagao" "\0"
+            VALUE "FileDescription", "IPOLagao" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "ipo_kasauti" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.ipokasauti. All rights reserved." "\0"
-            VALUE "OriginalFilename", "ipo_kasauti.exe" "\0"
-            VALUE "ProductName", "ipo_kasauti" "\0"
+            VALUE "InternalName", "IPOLagao" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.ipolagao. All rights reserved." "\0"
+            VALUE "OriginalFilename", "ipolagao.exe" "\0"
+            VALUE "ProductName", "IPOLagao" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
