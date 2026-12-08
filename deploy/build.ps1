@@ -1,12 +1,13 @@
 <#
 .SYNOPSIS
-  Windows se linux/amd64 binaries (api, sync, allotment, eipo-probe) + deploy files ka ek tar.gz.
+  Windows se linux binaries (api, sync, allotment, eipo-probe) + deploy files ka ek tar.gz.
+  -Arch amd64 (default) ya arm64 (jaise Oracle Ampere: server par `uname -m` = aarch64).
 
 .DESCRIPTION
   1. Git tree saaf ho (warna ruk jaata hai; -AllowDirty se chhoot).
   2. go vet ./... aur go test ./... (-SkipTests se chhoot). Koi NSE call nahi.
-  3. CGO_ENABLED=0 GOOS=linux GOARCH=amd64, -trimpath, version + git commit ldflags se.
-  4. dist/ipo-kasauti-<version>.tar.gz: bin/, deploy/ (install.sh, systemd, nginx, *.env.example ...),
+  3. CGO_ENABLED=0 GOOS=linux GOARCH=<Arch>, -trimpath, version + git commit ldflags se.
+  4. dist/ipo-kasauti-<version>-<Arch>.tar.gz: bin/, deploy/ (install.sh, systemd, nginx, *.env.example ...),
      VERSION, SHA256SUMS. Asli .env kabhi andar nahi.
 
   Version: -Version, warna yyyyMMdd-HHmm-<short sha>.
@@ -14,9 +15,13 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File deploy\build.ps1
 .EXAMPLE
+  powershell -ExecutionPolicy Bypass -File deploy\build.ps1 -Arch arm64
+.EXAMPLE
   .\deploy\build.ps1 -Version 20261210-1000-abc1234 -SkipTests
 #>
 param(
+  [ValidateSet("amd64", "arm64")]
+  [string]$Arch = "amd64",
   [string]$Version = "",
   [switch]$SkipTests,
   [switch]$AllowDirty
@@ -65,16 +70,16 @@ try {
       Invoke-Checked "go test" { go test ./... }
     }
 
-    $Out = Join-Path $Repo "dist/ipo-kasauti-$Version"
+    $Out = Join-Path $Repo "dist/ipo-kasauti-$Version-$Arch"
     if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
     New-Item -ItemType Directory -Force (Join-Path $Out "bin") | Out-Null
 
     $saved = @{ GOOS = $env:GOOS; GOARCH = $env:GOARCH; CGO_ENABLED = $env:CGO_ENABLED }
-    $env:GOOS = "linux"; $env:GOARCH = "amd64"; $env:CGO_ENABLED = "0"
+    $env:GOOS = "linux"; $env:GOARCH = $Arch; $env:CGO_ENABLED = "0"
     try {
       $ld = "-s -w -X $Module/internal/buildinfo.Version=$Version -X $Module/internal/buildinfo.Commit=$commit"
       foreach ($c in $Commands) {
-        Write-Host "build $c (linux/amd64)"
+        Write-Host "build $c (linux/$Arch)"
         Invoke-Checked "go build $c" { go build -trimpath -ldflags $ld -o (Join-Path $Out "bin/$c") "./cmd/$c" }
       }
     } finally {
@@ -94,19 +99,19 @@ try {
   }
 
   $utf8 = New-Object Text.UTF8Encoding($false)
-  [IO.File]::WriteAllText((Join-Path $Out "VERSION"), "version=$Version`ncommit=$commit`n", $utf8)
+  [IO.File]::WriteAllText((Join-Path $Out "VERSION"), "version=$Version`ncommit=$commit`narch=$Arch`n", $utf8)
   $sums = foreach ($c in $Commands) {
     $h = (Get-FileHash -Algorithm SHA256 (Join-Path $Out "bin/$c")).Hash.ToLower()
     "$h  bin/$c"
   }
   [IO.File]::WriteAllText((Join-Path $Out "SHA256SUMS"), (($sums -join "`n") + "`n"), $utf8)
 
-  $Tar = Join-Path $Repo "dist/ipo-kasauti-$Version.tar.gz"
+  $Tar = Join-Path $Repo "dist/ipo-kasauti-$Version-$Arch.tar.gz"
   if (Test-Path $Tar) { Remove-Item -Force $Tar }
-  Invoke-Checked "tar" { tar.exe -C (Join-Path $Repo "dist") -czf $Tar "ipo-kasauti-$Version" }
+  Invoke-Checked "tar" { tar.exe -C (Join-Path $Repo "dist") -czf $Tar "ipo-kasauti-$Version-$Arch" }
 
   Write-Host ""
   Write-Host "Ban gaya: $Tar"
-  Write-Host "version $Version  commit $commit"
+  Write-Host "version $Version  commit $commit  arch linux/$Arch"
   Write-Host "Server par: scp `"$Tar`" ubuntu@<server>:~/   (docs/deploy.md)"
 } finally { Pop-Location }

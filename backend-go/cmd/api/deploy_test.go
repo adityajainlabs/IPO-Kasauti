@@ -195,7 +195,7 @@ func TestDeployFiles(t *testing.T) {
 		}
 	}
 	for _, want := range []string{"--dry-run", "'yes'", "sport = :$API_PORT", "/etc/nginx/sites-available/", "install -m 600",
-		`[ -f "$ETC/$e.env" ] || install -m 600`} {
+		`[ -f "$ETC/$e.env" ] || install -m 600`, `die "bundle linux/${ARCH:-amd64} ka hai`} {
 		if !strings.Contains(inst, want) {
 			t.Errorf("install.sh: %q nahi", want)
 		}

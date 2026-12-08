@@ -45,6 +45,10 @@ VERSION=$(sed -n 's/^version=//p' "$SRC/VERSION")
 COMMIT=$(sed -n 's/^commit=//p' "$SRC/VERSION")
 [[ "$VERSION" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || die "VERSION file me galat version"
 for c in "${COMMANDS[@]}"; do [ -f "$SRC/bin/$c" ] || die "bin/$c nahi"; done
+# Bundle ka arch server se mile (warna systemd "Exec format error" deta hai).
+ARCH=$(sed -n 's/^arch=//p' "$SRC/VERSION")
+case "$(uname -m)" in x86_64) HOST_ARCH=amd64 ;; aarch64|arm64) HOST_ARCH=arm64 ;; *) HOST_ARCH=$(uname -m) ;; esac
+[ "${ARCH:-amd64}" = "$HOST_ARCH" ] || die "bundle linux/${ARCH:-amd64} ka hai, server $HOST_ARCH hai: build.ps1 -Arch $HOST_ARCH se dobara banao"
 for u in "${UNITS[@]}"; do [ -f "$SRC/deploy/systemd/$u" ] || die "deploy/systemd/$u nahi"; done
 (cd "$SRC" && sha256sum --quiet -c SHA256SUMS) || die "SHA256SUMS match nahi: tar.gz dobara copy karo"
 

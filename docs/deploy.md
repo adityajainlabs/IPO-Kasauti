@@ -28,14 +28,18 @@ Repo me: `deploy/build.ps1`, `install.sh`, `rollback.sh`, `probe.sh`, `smoke-tes
 
 ### 1.1 Windows par: build
 
+Hamara server **ARM** hai (Oracle Ampere, `uname -m` = `aarch64`), isliye `-Arch arm64`. x86 server par
+`-Arch amd64` (default). Galat arch ka bundle ho to `install.sh` kuch badalne se pehle ruk jaati hai
+(warna systemd `Exec format error` deta).
+
 ```powershell
 cd C:\IPO-Kasauti
 git status                       # saaf hona chahiye (build.ps1 warna rukta hai)
-powershell -ExecutionPolicy Bypass -File deploy\build.ps1
+powershell -ExecutionPolicy Bypass -File deploy\build.ps1 -Arch arm64
 ```
 
-Ye `go vet` + `go test` chalata hai, phir linux/amd64 binaries (`CGO_ENABLED=0`) banata hai. Har binary
-me version aur git commit hota hai. Nateeja: `dist\ipo-kasauti-<version>.tar.gz`. Usme `bin/`,
+Ye `go vet` + `go test` chalata hai, phir linux binaries (`CGO_ENABLED=0`) banata hai. Har binary
+me version aur git commit hota hai. Nateeja: `dist\ipo-kasauti-<version>-arm64.tar.gz`. Usme `bin/`,
 `deploy/`, `VERSION`, `SHA256SUMS` hain. Koi asli `.env` andar nahi jaata. `dist/` git me nahi hai.
 
 ### 1.2 DNS (Cloudflare)
@@ -59,13 +63,13 @@ Port 8000 bahar kabhi mat kholiye: API sirf localhost par hai.
 ### 1.4 Server par copy
 
 ```powershell
-scp dist\ipo-kasauti-<version>.tar.gz ubuntu@<server-ip>:~/
+scp dist\ipo-kasauti-<version>-arm64.tar.gz ubuntu@<server-ip>:~/
 ```
 
 ```sh
 ssh ubuntu@<server-ip>
-tar -xzf ipo-kasauti-<version>.tar.gz
-cd ipo-kasauti-<version>
+tar -xzf ipo-kasauti-<version>-arm64.tar.gz
+cd ipo-kasauti-<version>-arm64
 ```
 
 ### 1.5 install.sh
@@ -175,12 +179,12 @@ sudo nginx -t
 ## 2. Update
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File deploy\build.ps1
-scp dist\ipo-kasauti-<version>.tar.gz ubuntu@<server-ip>:~/
+powershell -ExecutionPolicy Bypass -File deploy\build.ps1 -Arch arm64
+scp dist\ipo-kasauti-<version>-arm64.tar.gz ubuntu@<server-ip>:~/
 ```
 
 ```sh
-tar -xzf ipo-kasauti-<version>.tar.gz && cd ipo-kasauti-<version>
+tar -xzf ipo-kasauti-<version>-arm64.tar.gz && cd ipo-kasauti-<version>-arm64
 sudo bash deploy/install.sh        # list dekhein, "yes"
 bash deploy/smoke-test.sh
 ```
