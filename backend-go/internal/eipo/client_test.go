@@ -530,6 +530,46 @@ func TestHeartbeatRunsUntilStopped(t *testing.T) {
 	_ = c.Close()
 }
 
+// stop() chalti heartbeat ko beech me nahi chhodta: uske poora hone tak rukta hai. Isliye stop ke
+// baad server par koi heartbeat nahi aata (CI me pehle kabhi-kabhi aa jaata tha).
+func TestHeartbeatStopWaitsForCallInFlight(t *testing.T) {
+	inHandler := make(chan struct{}, 1)
+	release := make(chan struct{})
+	c, nse, _ := newClient(t, map[string]func(http.ResponseWriter, *http.Request, int){
+		"/v1/login":     loginOK("t1"),
+		"/v1/ipomaster": masterOK(),
+		"/v1/heartbeat": func(w http.ResponseWriter, _ *http.Request, _ int) {
+			select {
+			case inHandler <- struct{}{}:
+			default:
+			}
+			<-release
+			writeJSON(w, map[string]any{"status": "success"})
+		},
+		"/v1/logout": status(200),
+	}, WithClock(realClock{}), WithMinInterval(0))
+	if _, err := c.IPOMaster(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	stop := c.StartHeartbeat(context.Background(), time.Millisecond)
+	<-inHandler
+	stopped := make(chan struct{})
+	go func() { stop(); close(stopped) }()
+	select {
+	case <-stopped:
+		t.Fatal("stop() chalti heartbeat ke poora hone se pehle laut aaya")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	<-stopped
+	n := nse.count("/v1/heartbeat")
+	time.Sleep(30 * time.Millisecond)
+	if got := nse.count("/v1/heartbeat"); got != n {
+		t.Fatalf("stop ke baad heartbeat: %d -> %d", n, got)
+	}
+	_ = c.Close()
+}
+
 func TestHeartbeatNeverLogsIn(t *testing.T) {
 	c, nse, _ := newClient(t, map[string]func(http.ResponseWriter, *http.Request, int){
 		"/v1/login": loginOK("t1"),

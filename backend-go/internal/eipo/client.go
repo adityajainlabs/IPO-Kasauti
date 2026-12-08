@@ -29,6 +29,8 @@ const (
 	defaultMaxLogins         = 2 // CLI: ek client ki poori umar me; API WithLoginLimit se
 	maxBodyBytes             = 32 << 20
 	logoutTimeout            = 10 * time.Second
+	// heartbeatCallTimeout: ek heartbeat call ki seema; stop() itni der tak ruk sakta hai.
+	heartbeatCallTimeout = 10 * time.Second
 )
 
 // Clock: samay aur intezaar. Tests nakli clock dete hain.
@@ -492,7 +494,12 @@ func (c *Client) StartHeartbeat(ctx context.Context, interval time.Duration) (st
 			if !hasToken {
 				continue
 			}
-			if err := c.Heartbeat(ctx); err != nil {
+			// Chalti call stop se cancel nahi hoti: stop() iske poora hone tak rukta hai, taaki stop
+			// (aur Close ka logout) ke baad koi heartbeat NSE tak na pahunche.
+			hctx, hcancel := context.WithTimeout(context.WithoutCancel(ctx), heartbeatCallTimeout)
+			err := c.Heartbeat(hctx)
+			hcancel()
+			if err != nil {
 				if ctx.Err() != nil {
 					return
 				}
