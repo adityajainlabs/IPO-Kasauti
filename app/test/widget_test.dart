@@ -62,7 +62,7 @@ void main() {
     await pumpApp(tester, s, () async {
       expect(find.text('Namaste, Rohan'), findsOneWidget);
 
-      await tester.tap(find.text('View analysis'));
+      await tester.tap(find.bySemanticsLabel('View analysis'));
       await tester.pumpAndSettle();
       expect(s.screen, 'detail');
       expect(s.dtab, 'analysis');
@@ -128,8 +128,11 @@ void main() {
   testWidgets('home greets by name, shows the countdown and This week', (tester) async {
     await pumpApp(tester, AppState(), () async {
       expect(find.text('Namaste, Rohan'), findsOneWidget);
-      expect(find.text('CLOSES IN'), findsOneWidget);
-      expect(find.textContaining(RegExp(r'^1d \d\dh \d\dm \d\ds$')), findsOneWidget);
+      expect(find.text('Closes in'), findsOneWidget);
+      for (final unit in ['days', 'hrs', 'min', 'sec']) {
+        expect(find.text(unit), findsOneWidget);
+      }
+      expect(find.text('5/7', findRichText: true), findsOneWidget);
       expect(find.text('2 opening · 3 closing · 5 allotments · 5 listings'), findsOneWidget);
     });
   });

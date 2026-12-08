@@ -88,7 +88,7 @@ class HomeScreen extends StatelessWidget {
         Btn(
           onTap: () => s.go('profile'),
           label: s.t('profile'),
-          child: Ini(initials(s.userName), size: 44, radius: 22, fontSize: 14, bg: Pal.lav, fg: Pal.brand),
+          child: Ini(initials(s.userName), size: 44, radius: 14, fontSize: 14, bg: Pal.lav, fg: Pal.brand),
         ),
       ],
     );
@@ -166,34 +166,16 @@ class HomeScreen extends StatelessWidget {
       ],
     );
 
-    TextStyle lavSmall([double size = 12]) => Fonts.body(size: size, color: Pal.lav);
-    final heroNum = Fonts.head(size: 16, color: Pal.onhero);
-    Widget heroStat(String l, Widget v) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l, style: lavSmall()),
-        v,
-      ],
-    );
     final upcomingHero = fx.status == 'upcoming';
-    final countdown = Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-      decoration: BoxDecoration(color: Pal.heroline, borderRadius: BorderRadius.circular(12)),
-      child: Row(
+    final passed = passedCount(fx, s);
+    Widget timeBox(int v, String unit) => Container(
+      constraints: const BoxConstraints(minWidth: 44),
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+      decoration: BoxDecoration(color: Pal.nav, borderRadius: BorderRadius.circular(10)),
+      child: Column(
         children: [
-          const Ico('clock', size: 16, color: Pal.lav),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              s.t(upcomingHero ? 'opensIn' : 'closesIn').toUpperCase(),
-              style: Fonts.body(size: 11, weight: FontWeight.w700, spacing: 1, color: Pal.lav),
-            ),
-          ),
-          Countdown(
-            target: upcomingHero ? biddingOpens(fx.openDate) : biddingCloses(fx.closeDate),
-            ended: s.t('biddingEnded'),
-            style: Fonts.body(size: 20, weight: FontWeight.w700, height: 1.2, color: Pal.onhero),
-          ),
+          Text(pad2(v), style: Fonts.body(size: 18, weight: FontWeight.w700, height: 1.2, color: Pal.onhero)),
+          Text(s.t(unit), style: Fonts.body(size: 11, height: 1.2, color: Pal.heromut)),
         ],
       ),
     );
@@ -202,89 +184,112 @@ class HomeScreen extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: Pal.hero,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: p.brandline),
+        border: Border.all(color: Pal.heroline),
         boxShadow: p.shadows,
       ),
       child: Gap(12, [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Flexible(
+            Expanded(
               child: Text(
-                s.t('featured').toUpperCase(),
-                style: Fonts.body(size: 12, weight: FontWeight.w700, spacing: 1.2, color: Pal.lav),
+                s.t(upcomingHero ? 'opensIn' : 'closesIn'),
+                style: Fonts.body(size: 12, weight: FontWeight.w500, color: Pal.heromut),
               ),
             ),
-            const SizedBox(width: 8),
-            Bdg('${f.segL} · ${f.stL}', bg: Pal.heroline, fg: Pal.lav),
+            Bdg(upcomingHero ? f.stL : s.t('live'), bg: Pal.heroline, fg: Pal.lav),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              f.n,
+              style: Fonts.head(size: 18, weight: FontWeight.w700, spacing: -0.18, height: 1.25, color: Pal.onhero),
+            ),
+            Text('${f.segL} · ${f.band}', style: Fonts.body(size: 12, color: Pal.heromut)),
           ],
         ),
         Row(
           children: [
-            Ini(f.ini, size: 44, fontSize: 15, bg: Pal.lav, fg: Pal.brand),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Countdown(
+              target: upcomingHero ? biddingOpens(fx.openDate) : biddingCloses(fx.closeDate),
+              ended: s.t('biddingEnded'),
+              style: Fonts.body(size: 16, weight: FontWeight.w700, color: Pal.onhero),
+              builder: (d) => Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    f.n,
-                    style: Fonts.head(size: 18, weight: FontWeight.w700, spacing: -0.18, height: 1.25, color: Pal.onhero),
-                  ),
+                  if (d.inDays > 0) ...[timeBox(d.inDays, 'days'), const SizedBox(width: 6)],
+                  timeBox(d.inHours % 24, 'hrs'),
+                  const SizedBox(width: 6),
+                  timeBox(d.inMinutes % 60, 'mins'),
+                  const SizedBox(width: 6),
+                  timeBox(d.inSeconds % 60, 'secs'),
                 ],
               ),
             ),
-          ],
-        ),
-        countdown,
-        Grid(
-          cols: 3,
-          gap: 8,
-          children: [
-            heroStat(s.t('priceBand'), Text(f.band, style: heroNum)),
-            heroStat(
-              s.t('subscription'),
-              fx.sub == null ? Text(f.subL, style: heroNum) : CountUp(tot(fx.sub!), format: mult, style: heroNum),
+            const Spacer(),
+            Btn(
+              onTap: () => s.openIpo(fx.id, 'analysis'),
+              label: s.t('viewAnalysis'),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(color: Pal.lav, borderRadius: BorderRadius.circular(14)),
+                child: const Center(child: Ico('right', color: Pal.brand)),
+              ),
             ),
-            heroStat(s.t('minInv'), CountUp(fx.hi * fx.lot, format: (v) => inr(v.round()), style: heroNum)),
           ],
-        ),
-        Container(
-          padding: const EdgeInsets.only(top: 12),
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: Pal.heroline)),
-          ),
-          child: Row(
-            children: [
-              const Ico('allot', size: 16, color: Pal.lav),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  scoreLabel(passedCount(fx, s), s),
-                  style: Fonts.body(size: 13, weight: FontWeight.w500, height: 1.35, color: Pal.lav),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Btn(
-                onTap: () => s.openIpo(fx.id, 'analysis'),
-                child: Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(color: Pal.lav, borderRadius: BorderRadius.circular(12)),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(s.t('viewAnalysis'), style: Fonts.head(color: Pal.brand)),
-                      const SizedBox(width: 6),
-                      const Ico('right', size: 16, color: Pal.brand),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ]),
+    );
+
+    Widget tile(String l, Widget v, Widget foot) => Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: p.surf,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l, style: Fonts.body(size: 12, color: p.mut)),
+          const SizedBox(height: 2),
+          v,
+          const SizedBox(height: 4),
+          foot,
+        ],
+      ),
+    );
+    final bigNum = Fonts.head(size: 24, weight: FontWeight.w700, height: 1.2, color: p.tx);
+    TextStyle footStyle() => Fonts.body(size: 11, height: 1.3, color: p.mut);
+    final tiles = Grid(
+      cols: 2,
+      equalHeight: true,
+      children: [
+        Btn(
+          onTap: () => s.openIpo(fx.id, 'analysis'),
+          child: tile(
+            s.t('kScore'),
+            Text.rich(
+              TextSpan(
+                text: '$passed',
+                children: [TextSpan(text: '/${kChecks.length}', style: Fonts.body(size: 14, color: p.mut))],
+              ),
+              style: bigNum,
+            ),
+            Text(scoreLabel(passed, s), maxLines: 2, overflow: TextOverflow.ellipsis, style: footStyle()),
+          ),
+        ),
+        Btn(
+          onTap: () => s.openIpo(fx.id, 'demand'),
+          child: tile(
+            s.t('subscription'),
+            fx.sub == null ? Text(f.subL, style: bigNum) : CountUp(tot(fx.sub!), format: mult, style: bigNum.copyWith(color: p.pos)),
+            Text('${s.t('minInv')} ${inr(fx.hi * fx.lot)}', maxLines: 2, style: footStyle()),
+          ),
+        ),
+      ],
     );
 
     Widget openCard(IpoView o) => Btn(
@@ -463,31 +468,55 @@ class HomeScreen extends StatelessWidget {
 
     final week = weekCounts();
     final weekL = week.isEmpty ? s.t('wkNone') : week.entries.map((e) => '${e.value} ${s.t('wk_${e.key}')}').join(' · ');
+    final day0 = DateTime.parse(today);
+    final days = [for (var d = 0; d < 7; d++) day0.add(Duration(days: d))];
+    final perDay = [for (final d in days) kEvents.where((e) => e.date == fdIso(d)).length];
+    final most = perDay.fold(1, (a, b) => a > b ? a : b);
     final thisWeek = Btn(
       onTap: () => s.set(() {
         s.calView = 'list';
         s.go('calendar');
       }),
+      label: s.t('thisWeek'),
       child: Box(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-        child: Row(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const IconTile('bell', size: 36, iconSize: 18),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    s.t('thisWeek'),
-                    style: Fonts.head(weight: FontWeight.w700, color: p.tx),
-                  ),
-                  caption(weekL, p),
-                ],
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(s.t('thisWeek'), style: Fonts.head(weight: FontWeight.w700, color: p.tx)),
+                ),
+                Ico('right', size: 16, color: p.mut),
+              ],
             ),
-            const SizedBox(width: 8),
-            Ico('right', size: 16, color: p.mut),
+            caption(weekL, p),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final (i, d) in days.indexed)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
+                        children: [
+                          Container(
+                            height: 6 + 38 * perDay[i] / most,
+                            decoration: BoxDecoration(
+                              color: i == 0 ? Pal.lav : p.bar,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(kWd[s.li][d.weekday - 1], style: Fonts.body(size: 11, height: 1.2, color: i == 0 ? p.acc : p.mut)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -502,6 +531,7 @@ class HomeScreen extends StatelessWidget {
         slide(header),
         search,
         slide(hero),
+        slide(tiles),
         slide(thisWeek),
         slide(openSection),
         if (openList.isEmpty) DashedBox(padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16), child: emptySeg()),

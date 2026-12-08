@@ -92,10 +92,13 @@ class PopIn extends StatelessWidget {
 
 /// Live "1d 04h 32m 10s" countdown to [target] on the demo clock. Shows [ended] once it passes.
 class Countdown extends StatefulWidget {
-  const Countdown({super.key, required this.target, required this.style, required this.ended});
+  const Countdown({super.key, required this.target, required this.style, required this.ended, this.builder});
   final DateTime target;
   final TextStyle style;
   final String ended;
+
+  /// Draws the time left yourself (e.g. as boxes); [ended] text is still shown once it hits zero.
+  final Widget Function(Duration left)? builder;
 
   @override
   State<Countdown> createState() => _CountdownState();
@@ -119,7 +122,8 @@ class _CountdownState extends State<Countdown> {
   @override
   Widget build(BuildContext context) {
     final left = widget.target.difference(demoNow());
-    return Text(left.isNegative ? widget.ended : countdownLabel(left), style: widget.style);
+    if (left.isNegative) return Text(widget.ended, style: widget.style);
+    return widget.builder?.call(left) ?? Text(countdownLabel(left), style: widget.style);
   }
 }
 
@@ -157,7 +161,7 @@ class _Bit {
       vy = 0.35 + r.nextDouble() * 0.5,
       spin = (r.nextDouble() - 0.5) * 14,
       w = 6 + r.nextDouble() * 5,
-      color = const [Pal.lav, Color(0xFF39B879), Color(0xFFF5B841), Color(0xFFC9AED3), Color(0xFFFFFFFF)][r.nextInt(5)];
+      color = const [Pal.lav, Color(0xFF5BD6A0), Color(0xFFFFC46B), Color(0xFF8C90B5), Color(0xFFFFFFFF)][r.nextInt(5)];
   final double x, vx, vy, spin, w;
   final Color color;
 }

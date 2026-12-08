@@ -46,7 +46,7 @@ class ProfileScreen extends StatelessWidget {
                       s.userName,
                       style: Fonts.body(size: 17, weight: FontWeight.w700, color: Pal.onhero),
                     ),
-                    Text(s.t('guestB'), style: Fonts.body(size: 12, color: Pal.lav)),
+                    Text(s.t('guestB'), style: Fonts.body(size: 12, color: Pal.heromut)),
                   ],
                 ),
               ),

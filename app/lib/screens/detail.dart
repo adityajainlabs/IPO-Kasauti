@@ -702,7 +702,7 @@ class _Demand extends StatelessWidget {
           children: [
             Text(
               s.t('totalSub'),
-              style: Fonts.body(size: 12, weight: FontWeight.w500, color: Pal.lav),
+              style: Fonts.body(size: 12, weight: FontWeight.w500, color: Pal.heromut),
             ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -714,7 +714,7 @@ class _Demand extends StatelessWidget {
                   style: Fonts.body(size: 40, weight: FontWeight.w700, spacing: -0.8, height: 1.15, color: Pal.onhero),
                 ),
                 const SizedBox(width: 8),
-                Text(s.t('times'), style: Fonts.body(color: Pal.lav)),
+                Text(s.t('times'), style: Fonts.body(color: Pal.heromut)),
               ],
             ),
             const SizedBox(height: 8),
@@ -723,7 +723,7 @@ class _Demand extends StatelessWidget {
                 const Ico('clock', size: 16, color: Pal.lav),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(s.t('updated'), style: Fonts.body(size: 12, color: Pal.lav)),
+                  child: Text(s.t('updated'), style: Fonts.body(size: 12, color: Pal.heromut)),
                 ),
               ],
             ),

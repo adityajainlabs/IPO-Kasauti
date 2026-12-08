@@ -27,65 +27,66 @@ class Pal {
   final bool dark;
   final Color bg, surf, surf2, line, tx, mut, acc, tint, bar, pos, neg, posbg, negbg, cta, oncta, selpos, brandline, shadow;
 
-  // Shared across both themes.
-  static const brand = Color(0xFF4A0D57);
-  static const lav = Color(0xFFE8D5EF);
-  static const onhero = Color(0xFFF7F2F8);
-  static const heroline = Color(0x33E8D5EF);
-  static const nav = Color(0xFF120F14);
-  static const navline = Color(0xFF39313D);
-  static const navmut = Color(0xFFA79DAB);
+  // Shared across both themes: "Midnight and saffron".
+  static const brand = Color(0xFF181B36); // midnight panel; also the ink on saffron
+  static const lav = Color(0xFFFF9933); // saffron, the one bright accent
+  static const onhero = Color(0xFFECEEFA);
+  static const heromut = Color(0xFF8C90B5);
+  static const heroline = Color(0xFF262A4D);
+  static const nav = Color(0xFF0B0D1E);
+  static const navline = Color(0xFF262A4D);
+  static const navmut = Color(0xFF8C90B5);
   static const scrim = Color(0x99000000);
   static const hero = LinearGradient(
     begin: Alignment(-0.5, -0.87), // CSS 150deg
     end: Alignment(0.5, 0.87),
-    colors: [Color(0xFF4A0D57), Color(0xFF35103F)],
+    colors: [Color(0xFF1D2142), Color(0xFF151832)],
   );
 
   List<BoxShadow> get shadows => [BoxShadow(color: shadow, blurRadius: 24, offset: const Offset(0, 8))];
 
   static const darkPal = Pal(
     dark: true,
-    bg: Color(0xFF171419),
-    surf: Color(0xFF241F27),
-    surf2: Color(0xFF29232C),
-    line: Color(0xFF39313D),
-    tx: Color(0xFFF7F2F8),
-    mut: Color(0xFFB8AEBB),
-    acc: Color(0xFFE8D5EF),
-    tint: Color(0xFF33263A),
-    bar: Color(0xFF6A3A76),
-    pos: Color(0xFF39B879),
-    neg: Color(0xFFEE8A84),
-    posbg: Color(0xFF1C3229),
-    negbg: Color(0xFF3A2426),
-    cta: Color(0xFFE8D5EF),
-    oncta: Color(0xFF4A0D57),
-    selpos: Color(0xFF1B7A4B),
-    brandline: Color(0x2EE8D5EF),
-    shadow: Color(0x59000000),
+    bg: Color(0xFF0E1024),
+    surf: Color(0xFF181B36),
+    surf2: Color(0xFF1E2242),
+    line: Color(0xFF262A4D),
+    tx: Color(0xFFECEEFA),
+    mut: Color(0xFF8C90B5),
+    acc: Color(0xFFFF9933),
+    tint: Color(0xFF33261F),
+    bar: Color(0xFF3A3F6B),
+    pos: Color(0xFF5BD6A0),
+    neg: Color(0xFFFF8A80),
+    posbg: Color(0xFF12302A),
+    negbg: Color(0xFF3A1E2A),
+    cta: Color(0xFFFF9933),
+    oncta: Color(0xFF2A1300),
+    selpos: Color(0xFF1F7A55),
+    brandline: Color(0xFF262A4D),
+    shadow: Color(0x66000000),
   );
 
   static const lightPal = Pal(
     dark: false,
-    bg: Color(0xFFF7F2F8),
+    bg: Color(0xFFF5F6FB),
     surf: Color(0xFFFFFFFF),
-    surf2: Color(0xFFF0E9F2),
-    line: Color(0xFFE3D9E6),
-    tx: Color(0xFF171419),
-    mut: Color(0xFF635A67),
-    acc: Color(0xFF4A0D57),
-    tint: Color(0xFFE8D5EF),
-    bar: Color(0xFFC9AED3),
-    pos: Color(0xFF1B7A4B),
-    neg: Color(0xFFB5352E),
-    posbg: Color(0xFFE1F3EA),
-    negbg: Color(0xFFF9E6E4),
-    cta: Color(0xFF4A0D57),
-    oncta: Color(0xFFFFFFFF),
-    selpos: Color(0xFF9FE0BD),
+    surf2: Color(0xFFEEF0F8),
+    line: Color(0xFFDFE2EF),
+    tx: Color(0xFF0E1024),
+    mut: Color(0xFF565B80),
+    acc: Color(0xFFB35600), // darker saffron so text passes contrast on white
+    tint: Color(0xFFFFEBD6),
+    bar: Color(0xFFC9CCE3),
+    pos: Color(0xFF0E7A52),
+    neg: Color(0xFFC0392B),
+    posbg: Color(0xFFE1F5EC),
+    negbg: Color(0xFFFBE7E5),
+    cta: Color(0xFFFF9933),
+    oncta: Color(0xFF2A1300),
+    selpos: Color(0xFFA8E6C9),
     brandline: Color(0x00000000),
-    shadow: Color(0x141B1B1B),
+    shadow: Color(0x140E1024),
   );
 }
 
