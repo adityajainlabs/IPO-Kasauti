@@ -35,54 +35,69 @@ Galti (4xx/5xx):
 - Har response me header `X-Request-ID` aata hai, error body ke `request_id` jaisa hi. Bug report
   me yahi bhejein. App chahe to apna `X-Request-ID` (`A-Z a-z 0-9 . _ -`, 64 tak) bhej sakta hai.
 
-## Login (Firebase Auth, phone OTP)
+## Login (Supabase Auth, phone OTP)
 
-Login Firebase Auth ke phone OTP se hota hai. Server sirf Firebase ka **ID token** jaanchta hai;
-OTP, password ya Firebase ki koi aur cheez server par nahi aati.
+Login Supabase Auth ke phone OTP se hota hai; OTP ka SMS hamara server MSG91 se bhejta hai (app
+ko isse kuch lena-dena nahi). App seedhe Supabase Auth se login karta hai, aur hamari API ko sirf
+Supabase ka **access token** bhejta hai. OTP ya password kabhi hamari API par nahi aata.
 
-Har protected request (`/api/v1/me`, `/api/v1/applications...`) me ye header bhejein:
-
-```
-Authorization: Bearer <Firebase ID token>
-```
-
-Flutter me:
+Flutter (`supabase_flutter`):
 
 ```dart
-final token = await FirebaseAuth.instance.currentUser!.getIdToken();
-final res = await http.get(
+final supabase = Supabase.instance.client;
+
+// 1. OTP bhejo. Number E.164 me, sirf +91.
+await supabase.auth.signInWithOtp(phone: '+919876543210');
+
+// 2. User ka daala OTP jaancho -> session.
+final res = await supabase.auth.verifyOTP(
+  type: OtpType.sms,
+  phone: '+919876543210',
+  token: otpFromUser,
+);
+
+// 3. Har protected request me access token.
+final token = supabase.auth.currentSession!.accessToken;
+final r = await http.get(
   Uri.parse('$baseUrl/api/v1/me'),
   headers: {'Authorization': 'Bearer $token'},
 );
 ```
 
-- ID token **1 ghante me expire** hota hai. `getIdToken()` zaroorat par khud naya token deta hai,
-  isliye har request se pehle ise bulaayein (token app me khud store na karein). `401` aaye to
-  `getIdToken(true)` se naya token lekar **ek baar** dobara bhejein; phir bhi `401` ho to user ko
-  dobara login karaayein.
-- Token me phone number (`phone_number`, E.164 jaise `+919876543210`) hona chahiye, yaani user
-  phone OTP se login ho.
-- Server ki ghadi aur phone ki ghadi me 60 second tak ka antar chal jaata hai.
+```
+Authorization: Bearer <session.accessToken>
+```
+
+- Har request se pehle `currentSession!.accessToken` padhein (token khud store na karein).
+  `supabase_flutter` expire hone se pehle session khud refresh karta hai. `401` aaye to
+  `await supabase.auth.refreshSession()` karke **ek baar** dobara bhejein; phir bhi `401` ho to
+  user ko dobara login karaayein.
+- OTP sirf **+91** numbers par jaata hai. Dusre desh ka number: `signInWithOtp` error deta hai.
+- OTP ki seema: ek number par **10 minute me 3** aur **din me 10** OTP. Seema par `signInWithOtp`
+  error (`AuthException`, status 429) deta hai: user ko "thodi der baad try karein" dikhaayein,
+  baar-baar button na dabwaayein.
+- Token me phone (`phone` claim) hota hai; anonymous sign-in wale token nahi chalte.
+- Server aur phone ki ghadi me 60 second tak ka antar chal jaata hai.
 - Token kabhi URL/query me na bhejein, sirf header me.
 
 | HTTP | `code` | Kab |
 |---|---|---|
-| 401 | `unauthorized` | header nahi, ya token galat/expire/dusre Firebase project ka. Response me `WWW-Authenticate: Bearer` |
+| 401 | `unauthorized` | header nahi, ya token galat/expire/dusre Supabase project ka. Response me `WWW-Authenticate: Bearer` |
 | 503 | `auth_not_configured` | server par login set nahi (server team ko batayein) |
 
 ### `GET /api/v1/me` — login hua user
 
 ```bash
-curl -s -H "Authorization: Bearer $ID_TOKEN" "http://127.0.0.1:8000/api/v1/me"
+curl -s -H "Authorization: Bearer $ACCESS_TOKEN" "http://127.0.0.1:8000/api/v1/me"
 ```
 
 ```json
-{"data": {"user_id": "kX9pQ2abcDEF", "phone_masked": "+91******3210", "can_apply": false}}
+{"data": {"user_id": "8ccaa7af-909f-44e7-84cb-67cdccb56be6", "phone_masked": "+91******3210", "can_apply": false}}
 ```
 
 | Field | Matlab |
 |---|---|
-| `user_id` | Firebase uid |
+| `user_id` | Supabase user id (UUID) |
 | `phone_masked` | token ka phone, beech ke ank chhupe; phone na ho to `null` |
 | `can_apply` | is user ke liye IPO apply chalu hai ya nahi. `false` ho to apply button na dikhaayein |
 
@@ -312,12 +327,12 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7/
 | HTTP | `code` | Kab | App kya kare |
 |---|---|---|---|
 | 422 | `validation_error` | galat query param / id / cursor | request theek karein; `details` me `loc` batata hai kaunsa (jaise `["query","status[1]"]`, `["path","id"]`, `["query","cursor"]`) |
-| 401 | `unauthorized` | login wale endpoint par token nahi / galat / expire | naya token (`getIdToken(true)`) lekar ek baar dobara; phir login screen |
+| 401 | `unauthorized` | login wale endpoint par token nahi / galat / expire | `refreshSession()` ke baad ek baar dobara; phir login screen |
 | 404 | `not_found` | IPO nahi mila, ya galat URL | "IPO nahi mila" dikhaayein |
 | 405 | `method_not_allowed` | GET ke alawa koi method | — |
 | 503 | `database_unavailable` | database abhi jawab nahi de raha (timeout/down) | thodi der baad dobara (retry with backoff) |
 | 503 | `database_not_configured` | server ka database set nahi | server team ko batayein |
-| 503 | `auth_not_configured` | server par login (Firebase) set nahi | server team ko batayein |
+| 503 | `auth_not_configured` | server par login (Supabase) set nahi | server team ko batayein |
 | 500 | `internal_error` | server ki galti | `request_id` ke saath report karein |
 
 422 ka example (submitted value kabhi wapas nahi bheji jaati):

@@ -20,8 +20,8 @@ import (
 )
 
 const (
-	testIssuer   = "https://securetoken.google.com/demo-project"
-	testAudience = "demo-project"
+	testIssuer   = "https://abcdefghijklmnopqrst.supabase.co/auth/v1"
+	testAudience = "authenticated"
 )
 
 var (
@@ -39,10 +39,11 @@ func keys(t *testing.T) (*rsa.PrivateKey, *rsa.PrivateKey) {
 	return rsaKey, rsaKey2
 }
 
-// fakeJWKS: nakli Google JWKS. keys map kid -> public key; hits gine jaate hain.
+// fakeJWKS: nakli Supabase JWKS. keys map kid -> public key; hits gine jaate hain.
 type fakeJWKS struct {
 	mu           sync.Mutex
 	keys         map[string]*rsa.PublicKey
+	ec           map[string]*ecdsa.PublicKey
 	cacheControl string
 	status       int
 	hits         atomic.Int32
@@ -67,6 +68,14 @@ func newFakeJWKS(t *testing.T, keys map[string]*rsa.PublicKey) *fakeJWKS {
 				"kty": "RSA", "alg": "RS256", "use": "sig", "kid": kid,
 				"n": base64.RawURLEncoding.EncodeToString(pk.N.Bytes()),
 				"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(pk.E)).Bytes()),
+			})
+		}
+		for kid, pk := range f.ec {
+			b, _ := pk.Bytes() // 0x04 || X || Y
+			out.Keys = append(out.Keys, map[string]string{
+				"kty": "EC", "crv": "P-256", "alg": "ES256", "use": "sig", "kid": kid,
+				"x": base64.RawURLEncoding.EncodeToString(b[1:33]),
+				"y": base64.RawURLEncoding.EncodeToString(b[33:]),
 			})
 		}
 		w.Header().Set("Cache-Control", f.cacheControl)
@@ -102,8 +111,8 @@ func goodClaims(now time.Time) jwt.MapClaims {
 	return jwt.MapClaims{
 		"iss": testIssuer, "aud": testAudience, "sub": "uid-123",
 		"iat": now.Add(-time.Minute).Unix(), "exp": now.Add(59 * time.Minute).Unix(),
-		"auth_time":    now.Add(-time.Hour).Unix(),
-		"phone_number": "+919876543210",
+		"role": "authenticated", "is_anonymous": false,
+		"phone": "919876543210", // Supabase: bina "+"
 	}
 }
 
@@ -120,7 +129,7 @@ func sign(t *testing.T, key *rsa.PrivateKey, kid string, c jwt.MapClaims) string
 	return s
 }
 
-func TestVerifyValidFirebaseToken(t *testing.T) {
+func TestVerifyValidSupabaseToken(t *testing.T) {
 	k1, _ := keys(t)
 	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
 	c := &clock{base}
@@ -163,9 +172,10 @@ func TestVerifyRejects(t *testing.T) {
 		"no exp":              sign(t, k1, "k1", with(func(c jwt.MapClaims) { delete(c, "exp") })),
 		"iat future":          sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["iat"] = now.Add(5 * time.Minute).Unix() })),
 		"no iat":              sign(t, k1, "k1", with(func(c jwt.MapClaims) { delete(c, "iat") })),
-		"no auth_time":        sign(t, k1, "k1", with(func(c jwt.MapClaims) { delete(c, "auth_time") })),
-		"auth_time future":    sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["auth_time"] = now.Add(5 * time.Minute).Unix() })),
-		"wrong issuer":        sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["iss"] = "https://securetoken.google.com/other" })),
+		"anonymous user":      sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["is_anonymous"] = true })),
+		"role anon":           sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["role"] = "anon" })),
+		"aud anon":            sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["aud"] = "anon" })),
+		"wrong issuer":        sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["iss"] = "https://zzzz.supabase.co/auth/v1" })),
 		"wrong audience":      sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["aud"] = "other" })),
 		"empty sub":           sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["sub"] = "" })),
 		"blank sub":           sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["sub"] = "   " })),
@@ -173,7 +183,7 @@ func TestVerifyRejects(t *testing.T) {
 		"unknown kid":         sign(t, k1, "nope", goodClaims(now)),
 		"wrong key, same kid": sign(t, k2, "k1", goodClaims(now)),
 		"HS256":               hs,
-		"ES256":               es,
+		"ES256 on an RSA kid": es,
 		"none":                none,
 		"malformed":           "not.a.jwt",
 	}
@@ -193,30 +203,52 @@ func TestClockSkewLeeway(t *testing.T) {
 	cl := goodClaims(c.t)
 	cl["exp"] = c.t.Add(-30 * time.Second).Unix() // 60s ke andar
 	cl["iat"] = c.t.Add(30 * time.Second).Unix()
-	cl["auth_time"] = c.t.Add(30 * time.Second).Unix()
 	if _, err := v.Verify(context.Background(), sign(t, k1, "k1", cl)); err != nil {
 		t.Fatalf("within leeway: %v", err)
 	}
 }
 
-func TestBadPhoneClaimIsDropped(t *testing.T) {
+func TestPhoneClaimNormalised(t *testing.T) {
 	k1, _ := keys(t)
 	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
 	c := &clock{base}
 	v := newVerifier(t, f, c)
-	for _, p := range []any{"9876543210", "+91 98765 43210", 919876543210, ""} {
+	for in, want := range map[any]string{
+		"919876543210": "+919876543210", "+919876543210": "+919876543210",
+		"9876543210": "", "+91 98765 43210": "", 919876543210.0: "", "": "",
+	} {
 		cl := goodClaims(c.t)
-		cl["phone_number"] = p
+		cl["phone"] = in
 		u, err := v.Verify(context.Background(), sign(t, k1, "k1", cl))
-		if err != nil || u.Phone != "" {
-			t.Fatalf("%v: %+v %v", p, u, err)
+		if err != nil || u.Phone != want {
+			t.Fatalf("%v: %+v %v", in, u, err)
 		}
 	}
 	cl := goodClaims(c.t)
-	delete(cl, "phone_number")
-	cl["phone"] = "+919876543210" // Supabase wala naam: nahi padhte
+	delete(cl, "phone")
+	cl["phone_number"] = "+919876543210" // Firebase wala naam: nahi padhte
 	if u, _ := v.Verify(context.Background(), sign(t, k1, "k1", cl)); u.Phone != "" {
-		t.Fatal("phone claim must be ignored")
+		t.Fatal("phone_number claim must be ignored")
+	}
+}
+
+func TestES256TokenAccepted(t *testing.T) {
+	ecKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	f := newFakeJWKS(t, nil)
+	f.ec = map[string]*ecdsa.PublicKey{"e1": &ecKey.PublicKey}
+	c := &clock{base}
+	v := newVerifier(t, f, c)
+	tok := jwt.NewWithClaims(jwt.SigningMethodES256, goodClaims(c.t))
+	tok.Header["kid"] = "e1"
+	s, _ := tok.SignedString(ecKey)
+	u, err := v.Verify(context.Background(), s)
+	if err != nil || u.ID != "uid-123" || u.Phone != "+919876543210" {
+		t.Fatalf("%+v %v", u, err)
+	}
+	// RS256 header par EC kid: key ki kism nahi milti.
+	k1, _ := keys(t)
+	if _, err := v.Verify(context.Background(), sign(t, k1, "e1", goodClaims(c.t))); err == nil {
+		t.Fatal("RS256 with an EC key accepted")
 	}
 }
 
@@ -347,8 +379,8 @@ func TestParseJWKSSkipsWeakAndForeignKeys(t *testing.T) {
 
 func TestParsePhoneAndMask(t *testing.T) {
 	for in, want := range map[string]string{
-		"+919876543210": "+919876543210", " +919876543210 ": "+919876543210",
-		"919876543210": "", "+91 9876543210": "", "+0123456789": "", "+1234567": "",
+		"+919876543210": "+919876543210", " +919876543210 ": "+919876543210", "919876543210": "+919876543210",
+		"9876543210": "", "+91 9876543210": "", "+0123456789": "", "+1234567": "",
 	} {
 		if got, _ := ParsePhone(in); got != want {
 			t.Errorf("%q: %q want %q", in, got, want)

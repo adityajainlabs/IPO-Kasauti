@@ -20,6 +20,7 @@ import (
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/db"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/ipos"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/logging"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/smshook"
 )
 
 // Version of the API.
@@ -44,10 +45,12 @@ type App struct {
 	Ready ReadinessChecker
 	// IPOs backs /api/v1/ipos. Nil = database not configured (503). Tests may replace it.
 	IPOs ipos.Repository
-	// Auth verifies Firebase ID tokens on /me and /applications. Nil = not configured (503).
+	// Auth verifies Supabase access tokens on /me and /applications. Nil = not configured (503).
 	Auth *auth.Verifier
 	// CanApply backs /me can_apply. Nil = false.
 	CanApply func(auth.User) bool
+	// SMSHook serves the Supabase "Send SMS" hook. Nil = not configured (404).
+	SMSHook http.Handler
 
 	Router chi.Router
 	// API is the root Huma API; V1 is the /api/v1 group that feature modules register on.
@@ -92,11 +95,33 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 		appLog.Warn("AUTH_* is not set: /api/v1/me and /api/v1/applications will return 503")
 	}
 
+	if s.SMSHookConfigured() {
+		var raw []string
+		for _, sec := range s.SMSHookSecrets {
+			raw = append(raw, sec.Reveal())
+		}
+		keys, err := config.HookSecretKeys(strings.Join(raw, "|"))
+		if err != nil {
+			return nil, err
+		}
+		limits := smshook.DefaultLimits
+		limits.PerHourTotal = s.SMSHookMaxPerHour
+		sender := &smshook.MSG91{AuthKey: s.MSG91AuthKey.Reveal(), TemplateID: s.MSG91TemplateID.Reveal()}
+		a.SMSHook = smshook.New(keys, sender, limits, logging.Named(root, "app.smshook"), nil)
+	}
+
 	installHumaErrors(a.errorLog)
 
 	router := chi.NewRouter()
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, apierr.NotFound("Not Found"), logging.RequestID(r.Context()))
+	})
+	router.Post(smshook.Path, func(w http.ResponseWriter, r *http.Request) {
+		if a.SMSHook == nil {
+			apierr.Write(w, apierr.NotFound("Not Found"), logging.RequestID(r.Context()))
+			return
+		}
+		a.SMSHook.ServeHTTP(w, r)
 	})
 	router.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, apierr.New(http.StatusMethodNotAllowed, "method_not_allowed", "Method Not Allowed", nil),

@@ -198,14 +198,14 @@ func TestDBRoleName(t *testing.T) {
 	}
 }
 
-func TestAuthFirebaseSettings(t *testing.T) {
+func TestAuthSupabaseSettings(t *testing.T) {
 	fb := map[string]string{
-		"AUTH_JWKS_URL": "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
-		"AUTH_ISSUER":   "https://securetoken.google.com/demo-project",
-		"AUTH_AUDIENCE": "demo-project",
+		"AUTH_JWKS_URL": "https://abcdefghijklmnopqrst.supabase.co/auth/v1/.well-known/jwks.json",
+		"AUTH_ISSUER":   "https://abcdefghijklmnopqrst.supabase.co/auth/v1",
+		"AUTH_AUDIENCE": "authenticated",
 	}
 	s := mustLoad(t, fb)
-	if !s.AuthConfigured() || s.AuthIssuer != fb["AUTH_ISSUER"] || s.AuthAudience != "demo-project" {
+	if !s.AuthConfigured() || s.AuthIssuer != fb["AUTH_ISSUER"] || s.AuthAudience != "authenticated" {
 		t.Fatalf("%+v", s)
 	}
 	if s := mustLoad(t, nil); s.AuthConfigured() {
@@ -220,11 +220,49 @@ func TestAuthFirebaseSettings(t *testing.T) {
 		return m
 	}
 	mustFail(t, with("AUTH_AUDIENCE", ""), "set together")
-	mustFail(t, with("AUTH_ISSUER", "https://securetoken.google.com/<FIREBASE_PROJECT_ID>"), "placeholder")
-	mustFail(t, with("AUTH_JWKS_URL", "http://www.googleapis.com/x"), "https")
+	mustFail(t, with("AUTH_ISSUER", "https://<ref>.supabase.co/auth/v1"), "placeholder")
+	mustFail(t, with("AUTH_JWKS_URL", "http://abc.supabase.co/auth/v1/.well-known/jwks.json"), "https")
 	mustFail(t, with("AUTH_JWKS_URL", "not a url"), "https")
 	// http sirf local/test me localhost par.
 	mustLoad(t, with("AUTH_JWKS_URL", "http://127.0.0.1:9999/jwks"))
 	prod := deployed(with("AUTH_JWKS_URL", "http://127.0.0.1:9999/jwks"))
 	mustFail(t, prod, "https")
+}
+
+func TestSMSHookSettings(t *testing.T) {
+	hook := map[string]string{
+		"SUPABASE_SMS_HOOK_SECRET": "v1,whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+		"MSG91_AUTH_KEY":           "fake-key", "MSG91_TEMPLATE_ID": "tmpl",
+	}
+	s := mustLoad(t, hook)
+	if !s.SMSHookConfigured() || len(s.SMSHookSecrets) != 1 || s.SMSHookMaxPerHour != 300 {
+		t.Fatalf("%+v", s)
+	}
+	if strings.Contains(fmt.Sprintf("%v %+v", s, s), "fake-key") || strings.Contains(fmt.Sprintf("%+v", s), "whsec_") {
+		t.Fatal("secret printed")
+	}
+	if mustLoad(t, nil).SMSHookConfigured() {
+		t.Fatal("hook must be off by default")
+	}
+	with := func(k, v string) map[string]string {
+		m := map[string]string{}
+		for a, b := range hook {
+			m[a] = b
+		}
+		m[k] = v
+		return m
+	}
+	mustFail(t, with("MSG91_TEMPLATE_ID", ""), "set together")
+	mustFail(t, with("SUPABASE_SMS_HOOK_SECRET", "whsec_abc"), "v1,whsec_")
+	mustFail(t, with("SUPABASE_SMS_HOOK_SECRET", "v1,whsec_c2hvcnQ="), "24 to 64")
+	mustFail(t, with("MSG91_AUTH_KEY", "<MSG91_AUTH_KEY>"), "placeholder")
+	mustFail(t, with("SMS_HOOK_MAX_PER_HOUR", "0"), "SMS_HOOK_MAX_PER_HOUR")
+	rot := mustLoad(t, with("SUPABASE_SMS_HOOK_SECRET",
+		"v1,whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw|v1,whsec_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"))
+	if len(rot.SMSHookSecrets) != 2 {
+		t.Fatal("rotation")
+	}
+	if k, err := HookSecretKeys(rot.SMSHookSecrets[0].Reveal()); err != nil || len(k) != 1 || len(k[0]) != 24 {
+		t.Fatal(err)
+	}
 }

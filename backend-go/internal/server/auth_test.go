@@ -33,8 +33,8 @@ func authApp(t *testing.T) (testApp, func(claims jwt.MapClaims) string) {
 	}))
 	t.Cleanup(jwks.Close)
 	a := newApp(t, nil)
-	v, err := auth.NewVerifier(auth.Config{JWKSURL: jwks.URL, Issuer: "https://securetoken.google.com/p",
-		Audience: "p", HTTPClient: jwks.Client()})
+	v, err := auth.NewVerifier(auth.Config{JWKSURL: jwks.URL, Issuer: "https://ref.supabase.co/auth/v1",
+		Audience: "authenticated", HTTPClient: jwks.Client()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,9 +53,8 @@ func authApp(t *testing.T) (testApp, func(claims jwt.MapClaims) string) {
 
 func claims() jwt.MapClaims {
 	now := time.Now()
-	return jwt.MapClaims{"iss": "https://securetoken.google.com/p", "aud": "p", "sub": "uid-1",
-		"iat": now.Unix(), "exp": now.Add(time.Hour).Unix(), "auth_time": now.Unix(),
-		"phone_number": "+919876543210"}
+	return jwt.MapClaims{"iss": "https://ref.supabase.co/auth/v1", "aud": "authenticated", "sub": "uid-1",
+		"iat": now.Unix(), "exp": now.Add(time.Hour).Unix(), "role": "authenticated", "phone": "919876543210"}
 }
 
 func TestMeWithValidToken(t *testing.T) {
@@ -137,5 +136,25 @@ func TestOpenAPIMarksMeAsBearer(t *testing.T) {
 	}
 	if len(doc.Paths["/api/v1/ipos"]["get"].Security) != 0 {
 		t.Fatal("ipos must stay public")
+	}
+}
+
+func TestSMSHookRoute(t *testing.T) {
+	a := newApp(t, nil)
+	rec := a.do(t, http.MethodPost, "/hooks/supabase/send-sms", nil)
+	if rec.Code != 404 {
+		t.Fatalf("unconfigured: %d", rec.Code)
+	}
+	// Configured from env: unsigned request is 401 in the hook format, MSG91 never called.
+	a = newApp(t, map[string]string{
+		"SUPABASE_SMS_HOOK_SECRET": "v1,whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+		"MSG91_AUTH_KEY":           "fake-key", "MSG91_TEMPLATE_ID": "tmpl",
+	})
+	rec = a.do(t, http.MethodPost, "/hooks/supabase/send-sms", nil)
+	if rec.Code != 401 || !strings.Contains(rec.Body.String(), `"http_code":401`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if strings.Contains(a.logs.String(), "fake-key") || strings.Contains(a.logs.String(), "whsec_") {
+		t.Fatal("secret in logs")
 	}
 }

@@ -19,7 +19,8 @@ internal/
   apierr/                  {"data": ...} / {"error": {...}} envelopes and error constructors
   db/                      pgx pool, SELECT 1 + ipo_public readiness checks, error classification
   ipos/                    GET /api/v1/ipos, /ipos/{id}, /ipos/{id}/subscription (views only)
-  auth/                    Firebase ID token (RS256, JWKS cache) middleware; GET /api/v1/me
+  auth/                    Supabase access token (RS256/ES256, JWKS cache) middleware; GET /api/v1/me
+  smshook/                 POST /hooks/supabase/send-sms: Supabase Send SMS hook -> MSG91 OTP
   server/
     server.go              App (New): router, Huma config, error mapping, /api/v1 group
     middleware.go          request id, nosniff, access log, panic -> 500 envelope
@@ -79,14 +80,20 @@ apply it before running either, otherwise the IPO endpoints answer 500. Every qu
 failures and timeouts are 503 `database_unavailable`; other database errors (missing grant, SQL
 bug) are a generic 500 and only the SQLSTATE / error type is logged.
 
-## Login (Firebase)
+## Login (Supabase Auth + MSG91)
 
 Protected routes (`/api/v1/me`, later `/api/v1/applications`) need
-`Authorization: Bearer <Firebase ID token>`. Set `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE`
-(Firebase values in `.env.example`); unset = those routes answer 503 `auth_not_configured`.
-Only RS256; `iss`, `aud`, `exp`, `iat`, `auth_time` and a non-empty `sub` are checked with 60 s
+`Authorization: Bearer <Supabase access token>`. Set `AUTH_JWKS_URL`, `AUTH_ISSUER`,
+`AUTH_AUDIENCE` (Supabase values in `.env.example`); unset = those routes answer 503
+`auth_not_configured`. Only RS256/ES256 keys from the JWKS (HS256 refused); `iss`, `aud`, `exp`,
+`iat`, a non-empty `sub`, `role=authenticated` and non-anonymous users are checked with 60 s
 leeway. JWKS keys are cached for the response's `max-age` (1 min to 24 h); an unknown `kid`
-triggers at most one refresh per minute. Tokens are never logged. Client docs: `../docs/api.md`.
+triggers at most one refresh per minute. Tokens are never logged.
+
+OTP SMS: Supabase calls `POST /hooks/supabase/send-sms` (Standard Webhooks signature,
+`SUPABASE_SMS_HOOK_SECRET`); the API sends the OTP through MSG91 (`MSG91_AUTH_KEY`,
+`MSG91_TEMPLATE_ID`), only to +91 numbers, at most 3 per phone per 10 min and 10 per day.
+Details: `../docs/apply.md`; client docs: `../docs/api.md`.
 
 ## NSE eIPO client
 

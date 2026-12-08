@@ -1,5 +1,7 @@
-// Package auth verifies Firebase ID tokens (phone OTP login) sent as "Authorization: Bearer" and
-// puts the user in the request context. Tokens are never logged.
+// Package auth verifies Supabase Auth access tokens (phone OTP login) sent as
+// "Authorization: Bearer" and puts the user in the request context. Only asymmetric JWT signing
+// keys (RS256, ES256) from the project JWKS; HS256 (legacy shared secret) is refused. Tokens are
+// never logged.
 package auth
 
 import (
@@ -18,19 +20,19 @@ import (
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/logging"
 )
 
-// Leeway: ghadi ke chhote antar ke liye exp/iat/auth_time par chhoot.
+// Leeway: ghadi ke chhote antar ke liye exp/iat par chhoot.
 const Leeway = 60 * time.Second
 
-// Firebase defaults (docs aur .env.example ke liye).
-const (
-	FirebaseJWKSURL      = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
-	FirebaseIssuerPrefix = "https://securetoken.google.com/"
-)
+// Supabase access token ka aud.
+const SupabaseAudience = "authenticated"
+
+// Algorithms: sirf asymmetric. Key ki kism bhi milni chahiye (RS256 = RSA, ES256 = P-256).
+var Algorithms = []string{"RS256", "ES256"}
 
 // User is the verified caller.
 type User struct {
-	ID    string // token ka sub (Firebase uid)
-	Phone string // phone_number claim, E.164 (+919876543210); "" agar nahi ya galat format
+	ID    string // token ka sub (Supabase user id)
+	Phone string // "phone" claim, E.164 me (+919876543210); "" agar nahi ya galat
 }
 
 // Config for a Verifier. HTTPClient nil = default; Now nil = time.Now (tests).
@@ -61,7 +63,7 @@ func NewVerifier(cfg Config) (*Verifier, error) {
 	return &Verifier{
 		keys: newKeySet(cfg.JWKSURL, cfg.HTTPClient, now),
 		parser: jwt.NewParser(
-			jwt.WithValidMethods([]string{"RS256"}), // sirf RS256: HS256/none/ES256 mana
+			jwt.WithValidMethods(Algorithms), // HS256/none mana
 			jwt.WithIssuer(cfg.Issuer),
 			jwt.WithAudience(cfg.Audience),
 			jwt.WithExpirationRequired(),
@@ -76,8 +78,9 @@ func NewVerifier(cfg Config) (*Verifier, error) {
 // ErrInvalidToken: koi bhi token galti. Wajah client ko nahi batate.
 var ErrInvalidToken = errors.New("invalid token")
 
-// Verify parses and checks a raw Firebase ID token: RS256 with a JWKS key (kid), iss, aud, exp,
-// iat (zaroori, bhavishya me nahi), auth_time (zaroori, bhavishya me nahi), sub (khaali nahi).
+// Verify parses and checks a raw Supabase access token: RS256/ES256 with a JWKS key (kid), iss,
+// aud, exp, iat (zaroori, bhavishya me nahi), sub (khaali nahi), role authenticated, anonymous
+// user nahi.
 func (v *Verifier) Verify(ctx context.Context, raw string) (User, error) {
 	claims := jwt.MapClaims{}
 	tok, err := v.parser.ParseWithClaims(raw, claims, func(t *jwt.Token) (any, error) {
@@ -93,24 +96,34 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (User, error) {
 	if _, ok := claims["iat"]; !ok { // WithIssuedAt sirf maujood iat jaanchta hai
 		return User{}, ErrInvalidToken
 	}
-	authTime, ok := claims["auth_time"].(float64)
-	if !ok || authTime <= 0 || time.Unix(int64(authTime), 0).After(v.now().Add(Leeway)) {
+	if role, ok := claims["role"].(string); ok && role != "authenticated" {
+		return User{}, ErrInvalidToken
+	}
+	if anon, _ := claims["is_anonymous"].(bool); anon { // bina phone ka "anonymous sign-in"
 		return User{}, ErrInvalidToken
 	}
 	sub, _ := claims.GetSubject()
 	if strings.TrimSpace(sub) == "" || len(sub) > 128 {
 		return User{}, ErrInvalidToken
 	}
-	phone, _ := claims["phone_number"].(string)
+	phone, _ := claims["phone"].(string) // Supabase aksar bina "+" ke: 919876543210
 	phone, _ = ParsePhone(phone)
 	return User{ID: sub, Phone: phone}, nil
 }
 
 var e164 = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
 
-// ParsePhone: sirf E.164 ("+919876543210"). Token claim aur APPLY_ALLOWED_PHONES dono isi se.
+// ParsePhone: E.164 me badalta hai. "+919876543210" aur "919876543210" (Supabase) dono
+// "+919876543210". Country code zaroori: 10 ank wala "9876543210" galat. Token claim aur
+// APPLY_ALLOWED_PHONES dono isi se, taaki dono ek jaise milein.
 func ParsePhone(s string) (string, bool) {
 	s = strings.TrimSpace(s)
+	if !strings.HasPrefix(s, "+") {
+		if len(s) == 10 {
+			return "", false
+		}
+		s = "+" + s
+	}
 	if !e164.MatchString(s) {
 		return "", false
 	}
@@ -150,7 +163,7 @@ func Protect(api huma.API, g *huma.Group, verifier func() *Verifier) {
 	}
 	oa.Components.SecuritySchemes[SecurityScheme] = &huma.SecurityScheme{
 		Type: "http", Scheme: "bearer", BearerFormat: "JWT",
-		Description: "Firebase ID token (getIdToken()), 1 ghante me expire.",
+		Description: "Supabase Auth access token (session.accessToken).",
 	}
 	g.UseModifier(func(o *huma.Operation, next func(*huma.Operation)) {
 		o.Security = []map[string][]string{{SecurityScheme: {}}}
