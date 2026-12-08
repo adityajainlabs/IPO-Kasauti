@@ -26,6 +26,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/buildinfo"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/db"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
@@ -127,6 +128,7 @@ func run(args []string, d deps) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log := slog.New(slog.NewTextHandler(d.stderr, nil))
+	log.Info("start", "version", buildinfo.Version, "commit", buildinfo.Commit)
 
 	client, err := eipo.New(eipoCfg, append([]eipo.Option{eipo.WithLogger(log),
 		nseguard.Observer(d.failuresPath, d.now, d.stderr)}, d.clientOpts...)...)

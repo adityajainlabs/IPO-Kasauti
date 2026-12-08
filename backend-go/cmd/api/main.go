@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/buildinfo"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/server"
 )
@@ -48,7 +49,7 @@ func run() error {
 
 	serveErr := make(chan error, 1)
 	go func() {
-		app.Log.Info("listening", "addr", srv.Addr)
+		app.Log.Info("listening", "addr", srv.Addr, "version", buildinfo.Version, "commit", buildinfo.Commit)
 		serveErr <- srv.ListenAndServe()
 	}()
 

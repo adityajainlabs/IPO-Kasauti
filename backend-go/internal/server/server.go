@@ -18,14 +18,12 @@ import (
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apply"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/buildinfo"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/db"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/ipos"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/logging"
 )
-
-// Version of the API.
-const Version = "0.1.0"
 
 // APIV1Prefix is where every versioned route lives.
 const APIV1Prefix = "/api/v1"
@@ -144,7 +142,7 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 			logging.RequestID(r.Context()))
 	})
 
-	cfg := huma.DefaultConfig("IPO Kasauti API", Version)
+	cfg := huma.DefaultConfig("IPO Kasauti API", buildinfo.Version)
 	cfg.CreateHooks = nil // no "$schema" fields or Link headers in responses
 	cfg.SchemasPath = ""
 	cfg.Transformers = []huma.Transformer{addRequestIDToErrors}

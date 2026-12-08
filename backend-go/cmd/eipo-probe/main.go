@@ -32,6 +32,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/buildinfo"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/nseguard"
@@ -99,6 +100,7 @@ func run(args []string, d deps) int {
 
 	observer := nseguard.Observer(d.failuresPath, d.now, d.stderr)
 	log := slog.New(slog.NewTextHandler(d.stderr, nil))
+	log.Info("start", "version", buildinfo.Version, "commit", buildinfo.Commit)
 	opts := append([]eipo.Option{eipo.WithLogger(log), observer}, d.clientOpts...)
 	client, err := eipo.New(settings, opts...)
 	if err != nil {
