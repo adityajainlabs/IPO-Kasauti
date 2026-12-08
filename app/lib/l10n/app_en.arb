@@ -283,5 +283,12 @@
   },
   "catEmp": "Employees",
   "catSha": "Shareholders",
-  "srcNseBids": "Source: NSE bid data"
+  "srcNseBids": "Source: NSE bid data",
+  "monthL": "Month",
+  "weekL": "Week",
+  "todayL": "Today",
+  "prevMonth": "Previous month",
+  "nextMonth": "Next month",
+  "prevWeek": "Previous week",
+  "nextWeek": "Next week"
 }

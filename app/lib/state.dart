@@ -93,9 +93,14 @@ class AppState extends ChangeNotifier with DataState {
   final acc = {'rhp': true, 'ofs': false, 'fin': false, 'chk': false};
   int? chkOpen;
 
-  // Calendar
-  String calView = 'month', day = '2026-12-03';
-  int mOff = 0;
+  // Calendar: 'month' ya 'week'; mOff/wOff = aaj ke mahine/hafte se kitna aage-peeche.
+  String calView = 'month';
+  String? _day;
+  int mOff = 0, wOff = 0;
+
+  /// Chuna hua din (month view); pehle aaj.
+  String get day => _day ?? today;
+  set day(String v) => _day = v;
 
   // Allotment
   final pans = <SavedPan>[
@@ -128,6 +133,30 @@ class AppState extends ChangeNotifier with DataState {
   /// Home ka "This week": aaj se 7 din.
   (String, String) get weekRange => (today, fdIso(DateTime.parse(today).add(const Duration(days: 6))));
 
+  /// Calendar ka mahina: pehla aur aakhri din.
+  (String, String) get monthRange {
+    final t = DateTime.parse(today), a = DateTime(t.year, t.month + mOff, 1), b = DateTime(a.year, a.month + 1, 0);
+    return (fdIso(a), fdIso(b));
+  }
+
+  /// Calendar ka hafta: Somvaar se Ravivaar.
+  (String, String) get calWeek {
+    final t = DateTime.parse(today), a = t.subtract(Duration(days: t.weekday - 1)).add(Duration(days: 7 * wOff));
+    return (fdIso(a), fdIso(a.add(const Duration(days: 6))));
+  }
+
+  (String, String) get calRange => calView == 'week' ? calWeek : monthRange;
+
+  /// View ya mahina/hafta badla: naya range load.
+  void setCal({String? view, int? month, int? week}) {
+    set(() {
+      if (view != null) calView = view;
+      if (month != null) mOff = month;
+      if (week != null) wOff = week;
+    });
+    unawaited(loadCal(calRange.$1, calRange.$2));
+  }
+
   /// Screen khulte hi uska data (fresh ho to dobara nahi).
   void _enter(String sc) {
     switch (sc) {
@@ -139,6 +168,8 @@ class AppState extends ChangeNotifier with DataState {
       case 'detail':
         unawaited(loadIpo(ipoId));
         unawaited(loadSub(ipoId));
+      case 'calendar':
+        unawaited(loadCal(calRange.$1, calRange.$2));
     }
   }
 
@@ -146,6 +177,7 @@ class AppState extends ChangeNotifier with DataState {
   Future<void> refreshScreen() => switch (screen) {
     'home' => Future.wait([loadHome(force: true), loadCal(weekRange.$1, weekRange.$2, force: true)]),
     'ipos' => reloadList(),
+    'calendar' => loadCal(calRange.$1, calRange.$2, force: true),
     'detail' => Future.wait([loadIpo(ipoId, force: true), loadSub(ipoId, force: true)]),
     _ => Future.value(),
   };

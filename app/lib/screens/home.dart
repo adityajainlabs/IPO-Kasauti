@@ -295,10 +295,10 @@ class HomeScreen extends StatelessWidget {
     final perDay = [for (final d in days) week.data?.on(fdIso(d)).length ?? 0];
     final most = perDay.fold(1, (a, b) => a > b ? a : b);
     final thisWeek = Btn(
-      onTap: () => s.set(() {
-        s.calView = 'week';
+      onTap: () {
         s.go('calendar');
-      }),
+        s.setCal(view: 'week', week: 0);
+      },
       label: s.l.thisWeek,
       child: Box(
         padding: const EdgeInsets.all(14),
