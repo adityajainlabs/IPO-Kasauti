@@ -26,6 +26,7 @@ const kIcons = {
   'x': 'M6 6l12 12M18 6L6 18',
   'minus': 'M6 12h12',
   'plus': 'M12 5v14M5 12h14',
+  'edit': 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
   'lock': 'M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V8a4 4 0 0 1 8 0v3',
   'trash': 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   'refresh': 'M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4',
@@ -453,9 +454,10 @@ class SectionHead extends StatelessWidget {
 }
 
 class LinkBtn extends StatelessWidget {
-  const LinkBtn(this.label, this.onTap, {super.key});
+  const LinkBtn(this.label, this.onTap, {super.key, this.color});
   final String label;
   final VoidCallback onTap;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Btn(
@@ -464,7 +466,7 @@ class LinkBtn extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 44),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       alignment: Alignment.center,
-      child: Text(label, style: Fonts.head(size: 13, color: App.of(context).pal.acc)),
+      child: Text(label, style: Fonts.head(size: 13, color: color ?? App.of(context).pal.acc)),
     ),
   );
 }

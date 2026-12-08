@@ -12,6 +12,7 @@ import 'data/sample_data.dart';
 import 'format.dart';
 import 'l10n/app_localizations.dart';
 import 'logic.dart';
+import 'pans/pan_store.dart';
 import 'state_data.dart';
 import 'theme.dart';
 
@@ -21,11 +22,13 @@ class AppState extends ChangeNotifier with DataState {
     this.cfg = AppConfig.sample,
     Repo? repo,
     AuthService? auth,
+    PanStore? pans,
     String theme = 'dark',
     String startScreen = 'home',
     this.ready = true,
   }) : repo = repo ?? MockRepo(latency: Duration.zero),
        auth = auth ?? FakeAuth(),
+       panStore = pans ?? MemoryPanStore(cfg.mock ? kSamplePans : const []),
        themeN = ValueNotifier(theme),
        screen = startScreen == 'analysis' ? 'detail' : startScreen,
        dtab = startScreen == 'analysis' ? 'analysis' : 'overview' {
@@ -34,6 +37,7 @@ class AppState extends ChangeNotifier with DataState {
     q.addListener(_onQ);
     hq.addListener(_onHq);
     _enter(screen);
+    unawaited(_loadPans());
   }
 
   /// dart-define wala config; tests aur MOCK me [AppConfig.sample].
@@ -57,7 +61,7 @@ class AppState extends ChangeNotifier with DataState {
 
   // Navigation
   String screen;
-  String back = 'home', nBack = 'home', ipoId = 'aarohan', dtab;
+  String back = 'home', nBack = 'home', pBack = 'profile', ipoId = 'aarohan', dtab;
 
   /// UI ki bhasha. V1 sirf English; Hindi strings app_hi.arb me hain.
   String get lang => _lang;
@@ -103,11 +107,10 @@ class AppState extends ChangeNotifier with DataState {
   set day(String v) => _day = v;
 
   // Allotment
-  final pans = <SavedPan>[
-    const SavedPan('p1', 'Rohan Mehta', 'ABCPM1234K'),
-    const SavedPan('p2', 'Asha Mehta', 'BXTPM5678L'),
-    const SavedPan('p3', 'Dev Mehta (HUF)', 'AAGHM9012Q'),
-  ];
+  /// Saved PANs (sirf phone me, [panStore]). MOCK me sample PANs.
+  final PanStore panStore;
+  List<SavedPan> pans = [];
+  bool pansReady = false;
   bool addOpen = false, ran = false;
   final nName = TextEditingController(), nPan = TextEditingController();
   String nErr = '';
@@ -310,6 +313,13 @@ class AppState extends ChangeNotifier with DataState {
     _enter('detail');
   }
 
+  /// Saved PANs; wapas wahi jahan se aaye (profile ya apply).
+  void openPans() => set(() {
+    if (screen != 'pans') pBack = screen;
+    screen = 'pans';
+    _top();
+  });
+
   void openNotifs() => set(() {
     nBack = screen == 'notifs' || screen == 'detail' ? 'home' : screen;
     screen = 'notifs';
@@ -365,13 +375,47 @@ class AppState extends ChangeNotifier with DataState {
     _timers.add(Timer(const Duration(milliseconds: 1500), () => _setRun('mithila', 'done')));
   }
 
-  void savePan() {
-    final name = nName.text.trim(), pan = nPan.text;
-    if (name.isEmpty) return set(() => nErr = l.errName);
-    if (!RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(pan)) return set(() => nErr = l.errPan);
-    if (pans.any((p) => p.pan == pan)) return set(() => nErr = l.errDup);
+  Future<void> _loadPans() async {
+    try {
+      pans = await panStore.load();
+    } on Object {
+      pans = []; // storage na khule to khaali; PAN kabhi log nahi
+    }
+    pansReady = true;
+    notifyListeners();
+  }
+
+  /// Naya ya badla PAN. Galti ho to field → code (PanRules); sab theek to save karke khaali map.
+  Future<Map<String, String>> putPan(SavedPan p) async {
+    final errs = PanRules.check(p, pans);
+    if (errs.isNotEmpty) return errs;
+    final i = pans.indexWhere((o) => o.id == p.id);
+    final next = [...pans];
+    i < 0 ? next.add(p) : next[i] = p;
+    await panStore.save(next);
+    set(() => pans = next);
+    return const {};
+  }
+
+  Future<void> deletePan(String id) async {
+    final next = pans.where((o) => o.id != id).toList();
+    await panStore.save(next);
+    set(() => pans = next);
+  }
+
+  /// Prototype (MOCK registrar demo) ka chhota form.
+  Future<void> savePan() async {
+    final errs = await putPan(SavedPan('p${DateTime.now().millisecondsSinceEpoch}', nName.text.trim(), nPan.text));
+    if (errs.isNotEmpty) {
+      return set(
+        () => nErr = switch (errs.entries.first) {
+          MapEntry(key: 'name') => l.errName,
+          MapEntry(key: 'pan', value: 'duplicate') => l.errDup,
+          _ => l.errPan,
+        },
+      );
+    }
     set(() {
-      pans.add(SavedPan('p${DateTime.now().millisecondsSinceEpoch}', name, pan));
       addOpen = false;
       nErr = '';
       nName.clear();

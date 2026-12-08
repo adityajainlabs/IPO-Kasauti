@@ -1,3 +1,5 @@
+export '../pans/pan_store.dart' show SavedPan;
+
 /// An IPO and its RHP figures. Field names follow the prototype's sample data.
 class Ipo {
   const Ipo(
@@ -56,9 +58,4 @@ class Notif {
   const Notif({required this.id, required this.cat, required this.ipo, required this.title, required this.body, required this.time});
   final String id, cat, ipo;
   final List<String> title, body, time;
-}
-
-class SavedPan {
-  const SavedPan(this.id, this.name, this.pan);
-  final String id, name, pan;
 }

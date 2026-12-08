@@ -555,3 +555,10 @@ const List<List<String>> kWd = [
   ['सो', 'मं', 'बु', 'गु', 'शु', 'श', 'र'],
 ];
 const List<String> kBrokers = ['Zerodha Kite', 'Groww', 'Upstox', 'Angel One'];
+
+/// Sirf MOCK: nakli PANs (asli kabhi nahi).
+const kSamplePans = [
+  SavedPan('p1', 'Rohan Mehta', 'ABCPM1234K'),
+  SavedPan('p2', 'Asha Mehta', 'BXTPM5678L'),
+  SavedPan('p3', 'Dev Mehta (HUF)', 'AAGHM9012Q'),
+];

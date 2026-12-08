@@ -55,6 +55,28 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ),
+        Btn(
+          onTap: s.openPans,
+          child: Box(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const IconTile('profile'),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.l.savedPans, style: Fonts.head(color: p.tx)),
+                      caption(s.pansReady ? '${s.pans.length} PAN · ${s.l.onThisPhone}' : s.l.loadingL, p),
+                    ],
+                  ),
+                ),
+                Ico('right', size: 16, color: p.mut),
+              ],
+            ),
+          ),
+        ),
         Box(
           padding: const EdgeInsets.all(16),
           child: Gap(16, [

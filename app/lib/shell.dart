@@ -7,6 +7,7 @@ import 'screens/detail.dart';
 import 'screens/home.dart';
 import 'screens/ipos.dart';
 import 'screens/notifs.dart';
+import 'screens/pans.dart';
 import 'screens/profile.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -29,6 +30,7 @@ class Shell extends StatelessWidget {
       'allot' => const AllotScreen(),
       'notifs' => const NotifsScreen(),
       'profile' => const ProfileScreen(),
+      'pans' => const PansScreen(),
       _ => const HomeScreen(),
     };
 

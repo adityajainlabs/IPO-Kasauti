@@ -203,21 +203,22 @@ void main() {
     });
   });
 
-  test('PAN form rejects bad, empty and duplicate PANs', () {
+  test('PAN form rejects bad, empty and duplicate PANs', () async {
     final s = AppState();
+    await Future<void>.delayed(Duration.zero); // sample PANs load
     s.nName.text = 'Mother';
     s.nPan.text = 'ABC123';
-    s.savePan();
+    await s.savePan();
     expect(s.nErr, s.l.errPan);
     s.nPan.text = 'ABCPM1234K'; // already saved for Rohan
-    s.savePan();
+    await s.savePan();
     expect(s.nErr, s.l.errDup);
     s.nName.text = '  ';
     s.nPan.text = 'QWERT5678Z';
-    s.savePan();
+    await s.savePan();
     expect(s.nErr, s.l.errName);
     s.nName.text = 'Mother';
-    s.savePan();
+    await s.savePan();
     expect(s.nErr, '');
     expect(s.pans.last.pan, 'QWERT5678Z');
     expect(s.pans.length, 4);

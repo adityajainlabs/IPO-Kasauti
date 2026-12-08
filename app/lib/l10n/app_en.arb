@@ -290,5 +290,27 @@
   "prevMonth": "Previous month",
   "nextMonth": "Next month",
   "prevWeek": "Previous week",
-  "nextWeek": "Next week"
+  "nextWeek": "Next week",
+  "panSaved": "Saved on this phone",
+  "edit": "Edit",
+  "editPan": "Edit PAN",
+  "removeQ": "Remove {name} from this phone?",
+  "@removeQ": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dematOpt": "Demat account (optional, used when you apply)",
+  "none": "None",
+  "dpId": "DP ID",
+  "clientId": "Client ID",
+  "boId": "BO ID",
+  "errDpId": "DP ID is IN followed by 6 digits, like IN301234.",
+  "errNsdlClient": "NSDL client ID is 8 digits.",
+  "errCdslBo": "CDSL BO ID is 16 digits.",
+  "pansPrivacy": "PANs stay encrypted on this phone. IPOLagao gets a PAN only inside an application you submit.",
+  "noPanB2": "Add your own and family PANs to pick them quickly when you apply.",
+  "onThisPhone": "only on this phone"
 }
