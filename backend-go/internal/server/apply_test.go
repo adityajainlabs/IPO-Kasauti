@@ -84,3 +84,24 @@ func TestApplyAndAdminShareAppDB(t *testing.T) {
 		t.Fatal("log leaks password")
 	}
 }
+
+// QUEUE_ENABLED: sender dry run me bhi chalta hai; Close use rokta hai.
+func TestQueueSenderWiring(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "ipomaster.json")
+	if err := os.WriteFile(f, []byte(`{"data":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(t, map[string]string{
+		"APP_ENV": "development", "APPLY_ENABLED": "true", "APPLY_ALLOWED_EMAILS": "dev@example.com",
+		"APPLY_MAX_AMOUNT": "200000", "APPLICATION_NUMBER_PREFIX": "KAS", "APPLY_IPOMASTER_FILE": f,
+		"APP_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))),
+		"DATABASE_APP_URL":   "postgresql://ipo_app:not-a-real-password@127.0.0.1:1/postgres",
+		"QUEUE_ENABLED":      "true", "QUEUE_BATCH": "50",
+	})
+	if a.stopQueue == nil || !a.Apply.QueueEnabled || a.Apply.QueueBatch != 50 || a.stopReconcile != nil {
+		t.Fatal("wiring")
+	}
+	if !strings.Contains(a.logs.String(), "QUEUE_ENABLED=true") {
+		t.Fatal(a.logs.String())
+	}
+}

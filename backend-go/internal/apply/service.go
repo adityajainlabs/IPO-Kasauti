@@ -398,7 +398,12 @@ func (s *Service) reconcileCtx(ctx context.Context, app *Application, cancelable
 		return false
 	}
 	now := s.now()
-	last := app.CreatedAt
+	// Queue se aayi: NSE ko bhejne ka samay sent_at, created_at (kal) nahi.
+	sent := app.CreatedAt
+	if app.SentAt != nil {
+		sent = *app.SentAt
+	}
+	last := sent
 	if app.NSECheckedAt != nil {
 		last = *app.NSECheckedAt
 	}
@@ -438,7 +443,7 @@ func (s *Service) reconcileCtx(ctx context.Context, app *Application, cancelable
 			o.Status = "cancelled" // cancel bheja tha, ab koi bid nahi bachi
 		}
 		s.event(bg, app.ID, "nse.fetch.response", 200, transactionEvent(t))
-	case noRecords && app.Status == "pending" && now.Sub(app.CreatedAt) >= notFoundFailedIn:
+	case noRecords && app.Status == "pending" && now.Sub(sent) >= notFoundFailedIn:
 		reason := "NSE par application nahi mili"
 		o = Outcome{Status: "failed", NSEReason: &reason}
 		s.event(bg, app.ID, "nse.fetch.not_found", 0, map[string]any{})

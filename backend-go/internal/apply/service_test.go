@@ -38,6 +38,8 @@ type fakeStore struct {
 	// hol: nse_holidays (nil = table khaali). holErr: DB galti.
 	hol    nsecal.Holidays
 	holErr error
+	// dueCalls: DueQueued kitni baar (batch).
+	dueCalls int
 }
 
 func newFakeStore() *fakeStore {
@@ -166,7 +168,7 @@ func (f *fakeStore) PendingForReconcile(_ context.Context, since time.Time, limi
 	defer f.mu.Unlock()
 	var list []*Application
 	for _, a := range f.apps {
-		if a.Status == "pending" && !a.DryRun && !a.CreatedAt.Before(since) {
+		if a.Status == "pending" && !a.DryRun && !sentOrCreated(a).Before(since) {
 			list = append(list, a)
 		}
 	}

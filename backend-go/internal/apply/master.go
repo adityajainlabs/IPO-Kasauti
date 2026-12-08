@@ -103,3 +103,17 @@ func (l *LiveMasters) Get(ctx context.Context, symbol string) (*eipo.IPOMaster, 
 	}
 	return nil, nil
 }
+
+// Refresher: Masters jo cache tod kar NSE se taaza la sake (queue sender, tick me ek baar).
+type Refresher interface {
+	Refresh(ctx context.Context) error
+}
+
+// Refresh: cache chahe taaza ho, NSE se dobara.
+func (l *LiveMasters) Refresh(ctx context.Context) error {
+	l.mu.Lock()
+	l.rows = nil
+	l.mu.Unlock()
+	_, err := l.Get(ctx, "")
+	return err
+}

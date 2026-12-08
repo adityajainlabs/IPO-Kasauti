@@ -76,6 +76,12 @@ func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 
 		a.Log.Warn("APPLY_DRY_RUN=false: applications are sent to NSE eIPO", "eipo_env", s.Apply.EIPO.Env)
 	}
+	if s.Apply.QueueEnabled {
+		// Dry run me bhi (DryRunNSE): queued applications ka poora raasta bina NSE ke.
+		a.stopQueue = svc.StartQueueSender(apply.QueueEvery)
+		a.Log.Info("QUEUE_ENABLED=true: applications outside bidding hours are queued",
+			"batch", s.Apply.QueueBatch, "tick_max", s.Apply.QueueTickMax.String())
+	}
 	if s.Apply.CallbackPassword != nil {
 		if cb := apply.NewCallbacks(s.Apply.CallbackPassword.Reveal(), store, logging.Named(root, "app.callbacks")); cb != nil {
 			a.Callbacks = cb

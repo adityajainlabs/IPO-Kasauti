@@ -152,6 +152,34 @@ type Store interface {
 	Holidays(ctx context.Context) (nsecal.Holidays, error)
 	// CancelQueued: sirf status queued ho to cancelled. false = queued nahi (jaise sender le gaya).
 	CancelQueued(ctx context.Context, id string) (bool, error)
+
+	// --- queue sender ---
+	// DueQueued: status queued, queued_for <= day, (created_at, id) cursor ke baad, purani pehle.
+	DueQueued(ctx context.Context, day time.Time, after QueueCursor, limit int) ([]QueuedRef, error)
+	// CountDueQueued: abhi bachi (queued, queued_for <= day).
+	CountDueQueued(ctx context.Context, day time.Time) (int, error)
+	// ClaimQueued: queued -> submitting + sent_at. false = koi aur le gaya / queued nahi.
+	ClaimQueued(ctx context.Context, id string, at time.Time) (bool, error)
+	// FailQueued: queued ya submitting -> failed + fail_code (+ event). false = in dono me nahi.
+	FailQueued(ctx context.Context, id, code string) (bool, error)
+	// Requeue: queued ka queued_for badlo (jaise server us din band tha).
+	Requeue(ctx context.Context, id string, day time.Time) error
+	// MarkPending: submitting -> pending (NSE ka jawab pakka nahi; reconcile dekhega). Warna no-op.
+	MarkPending(ctx context.Context, id string) error
+	// SweepSubmitting: sent_at before se purani submitting -> pending (sender beech me ruka).
+	SweepSubmitting(ctx context.Context, before time.Time) (int, error)
+}
+
+// QueueCursor: DueQueued ka keyset (zero = shuru se).
+type QueueCursor struct {
+	CreatedAt time.Time
+	ID        string
+}
+
+// QueuedRef: sender ke liye (investor_enc nahi).
+type QueuedRef struct {
+	ID, UserID string
+	CreatedAt  time.Time
 }
 
 // PendingRef: background reconcile ke liye (investor_enc nahi).
@@ -514,9 +542,10 @@ func (s *PGStore) UpdatePay(ctx context.Context, id string, status *int32, block
 func (s *PGStore) PendingForReconcile(ctx context.Context, since time.Time, limit int) ([]PendingRef, error) {
 	ctx, cancel := s.ctx(ctx)
 	defer cancel()
+	// Queue se aayi application ka samay sent_at (bhejne ki koshish), created_at nahi.
 	rows, err := s.Pool.Query(ctx, `select id::text, user_id from public.applications
-		where status = 'pending' and not dry_run and created_at >= $1
-		order by created_at, id limit $2`, since, limit)
+		where status = 'pending' and not dry_run and coalesce(sent_at, created_at) >= $1
+		order by coalesce(sent_at, created_at), id limit $2`, since, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -566,4 +595,84 @@ func (s *PGStore) CancelQueued(ctx context.Context, id string) (bool, error) {
 		return false, nil
 	}
 	return true, addEvent(ctx, s.Pool, id, "application.queue_cancelled", 0, map[string]any{})
+}
+
+// --- queue sender ---
+
+func (s *PGStore) DueQueued(ctx context.Context, day time.Time, after QueueCursor, limit int) ([]QueuedRef, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	afterAt, afterID := after.CreatedAt, after.ID
+	if after.ID == "" {
+		afterAt, afterID = time.Unix(0, 0), "00000000-0000-0000-0000-000000000000"
+	}
+	rows, err := s.Pool.Query(ctx, `select id::text, user_id::text, created_at from public.applications
+		where status = 'queued' and queued_for <= $1::date and (created_at, id) > ($2, $3::uuid)
+		order by created_at, id limit $4`, nsecal.Key(day), afterAt, afterID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (QueuedRef, error) {
+		var q QueuedRef
+		err := r.Scan(&q.ID, &q.UserID, &q.CreatedAt)
+		return q, err
+	})
+}
+
+func (s *PGStore) CountDueQueued(ctx context.Context, day time.Time) (int, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	var n int
+	err := s.Pool.QueryRow(ctx, `select count(*) from public.applications
+		where status = 'queued' and queued_for <= $1::date`, nsecal.Key(day)).Scan(&n)
+	return n, err
+}
+
+func (s *PGStore) ClaimQueued(ctx context.Context, id string, at time.Time) (bool, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	tag, err := s.Pool.Exec(ctx, `update public.applications set status = 'submitting', sent_at = $2, updated_at = now()
+		where id = $1 and status = 'queued'`, id, at)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+func (s *PGStore) FailQueued(ctx context.Context, id, code string) (bool, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	tag, err := s.Pool.Exec(ctx, `update public.applications set status = 'failed', fail_code = $2, updated_at = now()
+		where id = $1 and status in ('queued', 'submitting')`, id, code)
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, err
+	}
+	return true, addEvent(ctx, s.Pool, id, "queue.failed", 0, map[string]any{"fail_code": code})
+}
+
+func (s *PGStore) Requeue(ctx context.Context, id string, day time.Time) error {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	_, err := s.Pool.Exec(ctx, `update public.applications set queued_for = $2::date, updated_at = now()
+		where id = $1 and status = 'queued'`, id, nsecal.Key(day))
+	return err
+}
+
+func (s *PGStore) MarkPending(ctx context.Context, id string) error {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	_, err := s.Pool.Exec(ctx, `update public.applications set status = 'pending', updated_at = now()
+		where id = $1 and status = 'submitting'`, id)
+	return err
+}
+
+func (s *PGStore) SweepSubmitting(ctx context.Context, before time.Time) (int, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	tag, err := s.Pool.Exec(ctx, `update public.applications set status = 'pending', updated_at = now()
+		where status = 'submitting' and sent_at < $1`, before)
+	if err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), nil
 }
