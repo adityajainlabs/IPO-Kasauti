@@ -108,7 +108,7 @@ func TestDeployAPIEnvExampleNeedsSecrets(t *testing.T) {
 }
 
 func TestDeployFiles(t *testing.T) {
-	lf := []string{"install.sh", "rollback.sh", "probe.sh", "api.env.example",
+	lf := []string{"install.sh", "rollback.sh", "probe.sh", "smoke-test.sh", "api.env.example",
 		"sync.env.example", "allotment.env.example", "nginx/ipolagao-api.conf", "nginx/ipolagao-api.http.conf",
 		"systemd/ipo-api.service", "systemd/ipo-sync.service", "systemd/ipo-sync.timer",
 		"systemd/ipo-allotment.service", "systemd/ipo-allotment.timer"}
