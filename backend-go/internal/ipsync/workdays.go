@@ -7,14 +7,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/nsecal"
 )
 
 // Anumaanit tareekhein (SEBI T+3): allotment = close ke baad 1 working day, listing = 3.
 // Working day = Saturday/Sunday nahi, aur NSE holidaymaster me "IPO" segment wali chhutti nahi.
 
 const (
-	AllotmentWorkingDays = 1
-	ListingWorkingDays   = 3
+	AllotmentWorkingDays = nsecal.AllotmentWorkingDays
+	ListingWorkingDays   = nsecal.ListingWorkingDays
 	// HolidayPast / HolidayAhead: holidaymaster ki range (aaj se).
 	HolidayPast  = 30
 	HolidayAhead = 365
@@ -22,34 +23,8 @@ const (
 	EstimateWindowDays = 20
 )
 
-// Holidays: IPO segment ki chhuttiyan, "2006-01-02" (IST) se.
-type Holidays map[string]bool
-
-// IsWorkingDay: Sat/Sun nahi aur chhutti nahi.
-func (h Holidays) IsWorkingDay(d time.Time) bool {
-	d = TodayIST(d)
-	if wd := d.Weekday(); wd == time.Saturday || wd == time.Sunday {
-		return false
-	}
-	return !h[DateString(d)]
-}
-
-// AddWorkingDays: close ke BAAD n-va working day (close khud nahi ginta, chahe working ho ya nahi).
-func (h Holidays) AddWorkingDays(close time.Time, n int) time.Time {
-	d := TodayIST(close)
-	for n > 0 {
-		d = d.AddDate(0, 0, 1)
-		if h.IsWorkingDay(d) {
-			n--
-		}
-	}
-	return d
-}
-
-// Estimates: close date se (allotment, listing).
-func (h Holidays) Estimates(close time.Time) (allot, listing time.Time) {
-	return h.AddWorkingDays(close, AllotmentWorkingDays), h.AddWorkingDays(close, ListingWorkingDays)
-}
+// Holidays: IPO segment ki chhuttiyan (nsecal; apply bhi wahi use karta hai).
+type Holidays = nsecal.Holidays
 
 // --- DB ---
 

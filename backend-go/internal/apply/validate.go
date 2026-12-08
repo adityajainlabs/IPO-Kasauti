@@ -46,7 +46,25 @@ type Rules struct {
 
 // Validate: NSE ipomaster ke niyam (pure function, NSE call nahi). Pehli galtiyan lautata hai.
 // Amount/category sabse badi bid se (user ka faisla); sirf IND category, sirf UPI.
+// = validateBids + bidding window (aaj, abhi).
 func Validate(m *eipo.IPOMaster, bids []BidInput, now time.Time, r Rules) (*Plan, []FieldError) {
+	plan, errs := validateBids(m, bids, r)
+	if plan == nil {
+		return nil, errs
+	}
+	if code := windowError(m, plan.CaCode, now); code != "" {
+		errs = append(errs, FieldError{Field: "ipo_id", Code: code})
+	}
+	if len(errs) > 0 {
+		return nil, errs
+	}
+	return plan, nil
+}
+
+// validateBids: window ke bina saari jaanch (lot, price band, category, UPI/max amount, cut-off).
+// plan nil = category tak pahunche hi nahi; plan ke saath errs = category mili par niyam toote
+// (Validate tab bhi window jaanchta hai, pehle jaisa).
+func validateBids(m *eipo.IPOMaster, bids []BidInput, r Rules) (*Plan, []FieldError) {
 	var errs []FieldError
 	fail := func(field, code string) { errs = append(errs, FieldError{Field: field, Code: code}) }
 
@@ -153,13 +171,7 @@ func Validate(m *eipo.IPOMaster, bids []BidInput, now time.Time, r Rules) (*Plan
 			fail(fmt.Sprintf("bids[%d].quantity", i), "above_max_quantity")
 		}
 	}
-	if code := windowError(m, plan.CaCode, now); code != "" {
-		fail("ipo_id", code)
-	}
-	if len(errs) > 0 {
-		return nil, errs
-	}
-	return plan, nil
+	return plan, errs
 }
 
 // chooseSub: IND + UPI wali subCategory jiske band me amount aaye (RETAIL/INDIV/NIB).
@@ -211,22 +223,8 @@ func windowError(m *eipo.IPOMaster, caCode string, now time.Time) string {
 	if day.After(end) {
 		return "bidding_closed"
 	}
-	from, okF := eipo.ParseTime(string(m.DailyStartTime))
-	to, okT := eipo.ParseTime(string(m.DailyEndTime))
-	if c := categoryDetail(m, caCode); c != nil {
-		if t, ok := eipo.ParseTime(string(c.StartTime)); ok {
-			from, okF = t, true
-		}
-		if t, ok := eipo.ParseTime(string(c.EndTime)); ok {
-			to, okT = t, true
-		}
-		if day.Equal(end) {
-			if t, ok := eipo.ParseTime(string(c.LastDayEndTime)); ok {
-				to, okT = t, true
-			}
-		}
-	}
-	if !okF || !okT {
+	from, to, ok := dayWindow(m, caCode, day.Equal(end))
+	if !ok {
 		return "ipo_master_incomplete"
 	}
 	tod := n.Sub(day)
@@ -240,4 +238,24 @@ func windowError(m *eipo.IPOMaster, caCode string, now time.Time) string {
 		return "outside_bidding_hours"
 	}
 	return ""
+}
+
+// dayWindow: us category ka us din ka samay (aadhi raat se). Aakhri din lastDayEndTime.
+func dayWindow(m *eipo.IPOMaster, caCode string, lastDay bool) (from, to time.Duration, ok bool) {
+	from, okF := eipo.ParseTime(string(m.DailyStartTime))
+	to, okT := eipo.ParseTime(string(m.DailyEndTime))
+	if c := categoryDetail(m, caCode); c != nil {
+		if t, ok := eipo.ParseTime(string(c.StartTime)); ok {
+			from, okF = t, true
+		}
+		if t, ok := eipo.ParseTime(string(c.EndTime)); ok {
+			to, okT = t, true
+		}
+		if lastDay {
+			if t, ok := eipo.ParseTime(string(c.LastDayEndTime)); ok {
+				to, okT = t, true
+			}
+		}
+	}
+	return from, to, okF && okT
 }
