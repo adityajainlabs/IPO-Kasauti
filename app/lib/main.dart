@@ -5,7 +5,10 @@ import 'api/mock_repo.dart';
 import 'api/repo.dart';
 import 'auth/auth.dart';
 import 'config.dart';
+import 'kv.dart';
 import 'l10n/app_localizations.dart';
+import 'pans/pan_store.dart';
+import 'reminders/reminders.dart';
 import 'shell.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -21,7 +24,17 @@ void main() {
   final q = Uri.base.queryParameters;
   runApp(
     IpoLagaoApp(
-      state: AppState(cfg: cfg, repo: repo, auth: auth, theme: q['theme'] ?? 'dark', startScreen: q['screen'] ?? 'home'),
+      state: AppState(
+        cfg: cfg,
+        repo: repo,
+        auth: auth,
+        // MOCK me sample PANs (memory); asli me phone ka secure storage.
+        pans: cfg.mock ? null : SecurePanStore(),
+        kv: SecureKv(),
+        notifier: LocalNotifier(),
+        theme: q['theme'] ?? 'dark',
+        startScreen: q['screen'] ?? 'home',
+      ),
     ),
   );
 }

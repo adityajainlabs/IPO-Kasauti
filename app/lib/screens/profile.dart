@@ -104,7 +104,7 @@ class ProfileScreen extends StatelessWidget {
                 Btn(
                   selected: s.prefs[k],
                   label: s.l.notifCat(k),
-                  onTap: () => s.set(() => s.prefs[k] = !s.prefs[k]!),
+                  onTap: () => s.setPref(k),
                   child: Container(
                     height: 56,
                     padding: const EdgeInsets.symmetric(horizontal: 16),

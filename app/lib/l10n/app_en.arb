@@ -69,9 +69,9 @@
   "listingAt": "Listing at",
   "srcRhp": "Source: RHP and exchange filings (sample) · Updated 3 Dec 2026",
   "apply": "Apply via broker app",
-  "remind": "Remind me when it opens",
+  "remind": "Remind me",
   "checkAllot": "Check allotment",
-  "remindSet": "Reminder set (demo)",
+  "remindSet": "Reminder set. We'll notify you on this phone.",
   "notAdvice": "A transparent checklist, not a recommendation. Read the RHP before deciding.",
   "rhp": "RHP summary",
   "rhpSub": "Business, use of funds and risks",
@@ -370,5 +370,46 @@
   "cancelQ": "Cancel this application? All its bids are withdrawn.",
   "keepIt": "Keep it",
   "cancelledT": "Application cancelled",
-  "cancelReqT": "Cancel sent. The status updates shortly."
+  "cancelReqT": "Cancel sent. The status updates shortly.",
+  "remindOn": "Reminder on",
+  "remindOff": "Reminder removed",
+  "remindNothing": "Reminder saved. Nothing left to remind for this IPO.",
+  "remindersOffT": "Reminders are off. Turn them on in Profile.",
+  "notifDenied": "Notifications are blocked for IPOLagao. Allow them in your phone's settings.",
+  "rmOpenT": "{name} opens today",
+  "@rmOpenT": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rmOpenB": "Bidding opens at 10 AM.",
+  "rmCloseT": "Last day for {name}",
+  "@rmCloseT": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rmCloseB": "Bidding closes at 5 PM today.",
+  "rmAllotT": "{name}: allotment expected today",
+  "@rmAllotT": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rmAllotB": "Check your allotment in IPOLagao.",
+  "rmListT": "{name} lists today",
+  "@rmListT": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rmListB": "Expected listing day."
 }

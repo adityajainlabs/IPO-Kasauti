@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 
@@ -12,8 +13,10 @@ import 'data/models.dart';
 import 'data/sample_data.dart';
 import 'format.dart';
 import 'l10n/app_localizations.dart';
+import 'kv.dart';
 import 'logic.dart';
 import 'pans/pan_store.dart';
+import 'reminders/reminders.dart';
 import 'state_data.dart';
 import 'theme.dart';
 
@@ -24,12 +27,16 @@ class AppState extends ChangeNotifier with DataState {
     Repo? repo,
     AuthService? auth,
     PanStore? pans,
+    Kv? kv,
+    Notifier? notifier,
     String theme = 'dark',
     String startScreen = 'home',
     this.ready = true,
   }) : repo = repo ?? MockRepo(latency: Duration.zero),
        auth = auth ?? FakeAuth(),
        panStore = pans ?? MemoryPanStore(cfg.mock ? kSamplePans : const []),
+       kv = kv ?? MemoryKv(),
+       notifier = notifier ?? FakeNotifier(),
        themeN = ValueNotifier(theme),
        screen = startScreen == 'analysis' ? 'detail' : startScreen,
        dtab = startScreen == 'analysis' ? 'analysis' : 'overview' {
@@ -39,6 +46,7 @@ class AppState extends ChangeNotifier with DataState {
     hq.addListener(_onHq);
     _enter(screen);
     unawaited(_loadPans());
+    unawaited(_loadReminders());
   }
 
   /// dart-define wala config; tests aur MOCK me [AppConfig.sample].
@@ -123,7 +131,9 @@ class AppState extends ChangeNotifier with DataState {
   // Notifications + settings
   String nf = 'all';
   final read = {'n4', 'n5', 'n6', 'n7'};
-  final prefs = {'open': true, 'closing': true, 'allot': true, 'listing': false};
+
+  /// Reminder ke prakar (kReminderKinds); Profile se on/off.
+  final prefs = {'open': true, 'closing': true, 'allot': true, 'listing': true};
   final info = {'priv': false, 'about': false};
   bool sheet = false;
   String toastMsg = '';
@@ -172,7 +182,8 @@ class AppState extends ChangeNotifier with DataState {
       case 'ipos':
         if (list.key != _listKey) unawaited(reloadList());
       case 'detail':
-        unawaited(loadIpo(ipoId));
+        final id = ipoId;
+        unawaited(loadIpo(id).then((_) => _syncReminder(id)));
         unawaited(loadSub(ipoId));
       case 'calendar':
         unawaited(loadCal(calRange.$1, calRange.$2));
@@ -354,6 +365,104 @@ class AppState extends ChangeNotifier with DataState {
   Future<void> signOut() async {
     authNote = null;
     await auth.signOut();
+  }
+
+  // Reminders ("Remind me"): sirf is phone par local notifications.
+  final Kv kv;
+  final Notifier notifier;
+  Map<String, RemindedIpo> reminded = {};
+  bool remindersOn = true;
+  static const _remKey = 'reminders_v1';
+
+  Future<void> _loadReminders() async {
+    try {
+      await notifier.init(openIpo);
+      final raw = await kv.read(_remKey);
+      if (raw != null) {
+        final j = jsonDecode(raw) as Map<String, dynamic>;
+        remindersOn = j['on'] as bool? ?? true;
+        for (final MapEntry(:key, :value) in ((j['prefs'] as Map?) ?? const {}).entries) {
+          if (prefs.containsKey(key) && value is bool) prefs[key as String] = value;
+        }
+        reminded = {for (final r in (j['ipos'] as List?) ?? const []) (r as Map<String, dynamic>)['id'] as String: RemindedIpo.fromJson(r)}
+          ..removeWhere((_, x) => x.over(today));
+      }
+    } on Object {
+      // settings na padh paaye: default (sab on, koi IPO nahi)
+    }
+    notifyListeners();
+  }
+
+  Future<void> _saveReminders() => kv.write(
+    _remKey,
+    jsonEncode({
+      'on': remindersOn,
+      'prefs': prefs,
+      'ipos': [for (final x in reminded.values) x.toJson()],
+    }),
+  );
+
+  /// Is IPO ke purane cancel, phir (on ho to) naye schedule.
+  Future<void> _schedule(RemindedIpo x) async {
+    for (final k in kReminderKinds) {
+      await notifier.cancel(reminderId(x.id, k));
+    }
+    if (!remindersOn) return;
+    for (final r in planReminders(x, prefs, appNow(), l)) {
+      await notifier.schedule(r);
+    }
+  }
+
+  bool isReminded(String id) => reminded.containsKey(id);
+
+  /// "Remind me" on/off is IPO ke liye.
+  Future<void> toggleRemind(IpoSummary x) async {
+    final old = reminded.remove(x.id);
+    if (old != null) {
+      notifyListeners();
+      for (final k in kReminderKinds) {
+        await notifier.cancel(reminderId(x.id, k));
+      }
+      await _saveReminders();
+      return toast(l.remindOff);
+    }
+    if (!remindersOn) return toast(l.remindersOffT);
+    if (!await notifier.askPermission()) return toast(l.notifDenied);
+    final r = RemindedIpo.of(x);
+    set(() => reminded[x.id] = r);
+    await _schedule(r);
+    await _saveReminders();
+    toast(planReminders(r, prefs, appNow(), l).isEmpty ? l.remindNothing : l.remindSet);
+  }
+
+  /// Ek prakar (open/closing/allot/listing) on/off: sab IPO dobara.
+  Future<void> setPref(String k) async {
+    set(() => prefs[k] = !(prefs[k] ?? true));
+    for (final x in reminded.values) {
+      await _schedule(x);
+    }
+    await _saveReminders();
+  }
+
+  /// Saare reminders on/off (Profile).
+  Future<void> setRemindersOn(bool on) async {
+    if (on && !await notifier.askPermission()) return toast(l.notifDenied);
+    set(() => remindersOn = on);
+    for (final x in reminded.values) {
+      await _schedule(x);
+    }
+    await _saveReminders();
+  }
+
+  /// Detail aaya: asli allotment/listing date aa gayi ho to dobara schedule.
+  Future<void> _syncReminder(String id) async {
+    final d = detailOf(id).data, old = reminded[id];
+    if (d == null || old == null) return;
+    final fresh = RemindedIpo.of(d);
+    if (jsonEncode(fresh.toJson()) == jsonEncode(old.toJson())) return;
+    reminded[id] = fresh;
+    await _schedule(fresh);
+    await _saveReminders();
   }
 
   /// Saved PANs; wapas wahi jahan se aaye (profile ya apply).

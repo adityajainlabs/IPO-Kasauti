@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'api/models.dart';
 import 'motion.dart';
 import 'screens/applications.dart';
 import 'screens/calendar.dart';
@@ -75,7 +76,7 @@ class Shell extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (cur != null) _DetailCta(cur.status),
+                if (cur != null) _DetailCta(cur),
                 if (!isDetail) _BottomNav(),
               ],
             ),
@@ -191,14 +192,14 @@ class _LoadingSkeleton extends StatelessWidget {
 }
 
 class _DetailCta extends StatelessWidget {
-  const _DetailCta(this.st);
-  final String st;
+  const _DetailCta(this.x);
+  final IpoSummary x;
 
   @override
   Widget build(BuildContext context) {
-    final s = App.of(context), p = s.pal;
-    final (label, icon, VoidCallback onTap) = switch (st) {
-      'open' || 'upcoming' => (s.l.remind, 'bell', () => s.toast(s.l.remindSet)),
+    final s = App.of(context), p = s.pal, on = s.isReminded(x.id);
+    final (label, icon, VoidCallback onTap) = switch (x.status) {
+      'open' || 'upcoming' || 'closed' => (on ? s.l.remindOn : s.l.remind, on ? 'check' : 'bell', () => s.toggleRemind(x)),
       _ => (s.l.appsTitle, 'right', () => s.go('allot')),
     };
     return Container(
