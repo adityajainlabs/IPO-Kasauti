@@ -115,3 +115,11 @@ String countdownLabel(Duration d) {
 
 /// DateTime → '2026-12-09'.
 String fdIso(DateTime d) => '${d.year}-${pad2(d.month)}-${pad2(d.day)}';
+
+/// ISO timestamp → IST '8 Dec, 4:00 PM'.
+String fdTime(String isoTs) {
+  final t = DateTime.tryParse(isoTs);
+  if (t == null) return isoTs;
+  final d = ist(t), h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  return '${d.day} ${kMon[0][d.month - 1]}, $h:${pad2(d.minute)} ${d.hour < 12 ? 'AM' : 'PM'}';
+}

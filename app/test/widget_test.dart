@@ -102,7 +102,8 @@ void main() {
     await pumpApp(tester, s, () async {
       s.set(() => s.dtab = 'demand');
       await tester.pumpAndSettle();
-      expect(find.text('3.47x'), findsWidgets);
+      expect(find.text('Shares bid so far'), findsOneWidget);
+      expect(find.textContaining('QIB'), findsWidgets);
 
       s.go('allot');
       await tester.pumpAndSettle();

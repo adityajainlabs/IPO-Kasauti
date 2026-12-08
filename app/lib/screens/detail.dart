@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../api/models.dart';
 import '../data/models.dart';
 import '../data/sample_data.dart';
+import '../features.dart';
 import '../format.dart';
 import '../l10n/labels.dart';
 import '../logic.dart';
@@ -12,16 +14,28 @@ import '../theme.dart';
 import '../motion.dart';
 import '../widgets.dart';
 
+/// IPO detail: overview (asli data), analysis (Coming soon), demand (subscription).
 class DetailScreen extends StatelessWidget {
   const DetailScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final s = App.of(context), p = s.pal, x = s.ipo, v = IpoView(x, s);
+    final s = App.of(context), p = s.pal, d = s.detailOf(s.ipoId), x = s.cur;
+    final back = BackHeader(title: s.l.details, onBack: () => s.go(s.back));
+    if (x == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        child: Gap(16, [
+          back,
+          if (d.error != null) ErrorBox(d.error!, onRetry: () => s.loadIpo(s.ipoId, force: true)) else const LoadingCards(n: 3, height: 96),
+        ]),
+      );
+    }
+    final v = SummaryView(x, s);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       child: Gap(16, [
-        BackHeader(title: s.l.details, onBack: () => s.go(s.back)),
+        back,
         Row(
           children: [
             Ini(v.ini, size: 56, radius: 16, fontSize: 18),
@@ -31,16 +45,17 @@ class DetailScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    v.n,
+                    x.companyName,
                     style: Fonts.head(size: 20, weight: FontWeight.w700, spacing: -0.2, height: 1.25, color: p.tx),
                   ),
                   const SizedBox(height: 6),
-                  IpoBadges(v),
+                  SummaryBadges(v),
                 ],
               ),
             ),
           ],
         ),
+        if (d.error != null && d.data == null) ErrorBox(d.error!, onRetry: () => s.loadIpo(s.ipoId, force: true), compact: true),
         SegTabs(
           items: [
             for (final k in ['overview', 'analysis', 'demand']) (k, s.l.detailTab(k)),
@@ -51,9 +66,9 @@ class DetailScreen extends StatelessWidget {
         FadeIn(
           key: ValueKey('${x.id}-${s.dtab}'),
           child: switch (s.dtab) {
-            'analysis' => _Analysis(x),
-            'demand' => _Demand(x),
-            _ => _Overview(x, v),
+            'analysis' => const _AnalysisTab(),
+            'demand' => _DemandTab(x),
+            _ => _Overview(x, d.data, v),
           },
         ),
       ]),
@@ -62,14 +77,16 @@ class DetailScreen extends StatelessWidget {
 }
 
 class _Overview extends StatelessWidget {
-  const _Overview(this.x, this.v);
-  final Ipo x;
-  final IpoView v;
+  const _Overview(this.x, this.d, this.v);
+  final IpoSummary x;
+
+  /// Poora detail; aane tak sirf list wala summary.
+  final IpoDetail? d;
+  final SummaryView v;
 
   @override
   Widget build(BuildContext context) {
-    final s = App.of(context), p = s.pal;
-    final fp = x.fresh / x.size * 100;
+    final s = App.of(context), p = s.pal, li = s.li;
     Widget stat(String l, String val, String sub) => Box(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -77,16 +94,23 @@ class _Overview extends StatelessWidget {
         children: [
           caption(l, p),
           const SizedBox(height: 2),
-          Text(
-            val,
-            style: Fonts.body(size: 18, weight: FontWeight.w700, color: p.tx),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              val,
+              style: Fonts.body(size: 18, weight: FontWeight.w700, color: p.tx),
+            ),
           ),
           caption(sub, p),
         ],
       ),
     );
-    Widget step(String l, String iso) {
-      final done = iso.compareTo(today) <= 0;
+    String shares(int? n) => n == null ? '—' : '${localeIn(n)} ${s.l.shares}';
+
+    /// Timeline ki line; [est] = asli tareekh nahi, anumaan.
+    Widget step(String l, String? iso, {bool est = false}) {
+      final done = iso != null && iso.compareTo(s.today) <= 0;
       return SizedBox(
         height: 40,
         child: Row(
@@ -107,8 +131,9 @@ class _Overview extends StatelessWidget {
                 style: Fonts.body(weight: FontWeight.w500, color: p.tx),
               ),
             ),
+            if (est && iso != null) ...[const EstTag(), const SizedBox(width: 8)],
             Text(
-              fd(iso, s.li),
+              iso == null ? '—' : fd(iso, li),
               style: Fonts.body(weight: FontWeight.w700, color: done ? p.tx : p.mut),
             ),
           ],
@@ -116,15 +141,31 @@ class _Overview extends StatelessWidget {
       );
     }
 
+    final dd = d;
+    final allot = dd?.allotmentDate, list = dd?.listingDate;
+    final fo = dd?.freshOfs;
+    final lead = dd?.leadManagers?.trim() ?? '';
+
+    final rows = <(String, String)>[
+      (s.l.registrar, x.registrarName ?? '—'),
+      if (lead.isNotEmpty) (s.l.leadMgr, lead),
+      if (x.symbol != null) (s.l.symbol, x.symbol!),
+      if (dd?.isin != null) ('ISIN', dd!.isin!),
+      if (dd?.pricingMethod != null) (s.l.pricing, dd!.pricingMethod!),
+      if (dd?.issuePrice != null) (s.l.issuePrice, rupees(dd!.issuePrice)),
+    ];
+
     return Gap(16, [
       Grid(
         cols: 2,
         equalHeight: true,
         children: [
           stat(s.l.priceBand, v.band, s.l.perShare),
-          stat(s.l.lotSize, '${localeIn(x.lot)} ${s.l.shares}', s.l.perLotS),
-          stat(s.l.minInvest, v.minL, s.l.perLot),
-          stat(s.l.issueSize, v.sizeL, s.l.totalIssue),
+          stat(s.l.lotSize, shares(x.lotSize), s.l.perLotS),
+          stat(s.l.minBidQty, shares(x.minBid), s.l.minBidSub),
+          stat(s.l.minInvest, v.minL, s.l.atUpper),
+          stat(s.l.issueSize, x.issueSizeShares == null ? '—' : '${shortNum(x.issueSizeShares!)} ${s.l.shares}', s.l.totalIssue),
+          stat(s.l.faceValue, rupees(dd?.faceValue), s.l.perShare),
         ],
       ),
       Box(
@@ -136,33 +177,45 @@ class _Overview extends StatelessWidget {
           ),
           step(s.l.tOpen, x.openDate),
           step(s.l.tClose, x.closeDate),
-          step(s.l.tAllot, x.allotDate),
-          step(s.l.tList, x.listDate),
+          step(s.l.tAllot, allot ?? x.expectedAllotmentDate, est: allot == null),
+          step(s.l.tList, list ?? x.expectedListingDate, est: list == null),
+          Padding(padding: const EdgeInsets.only(top: 4), child: caption(s.l.estNote, p)),
         ]),
       ),
-      Box(
-        padding: const EdgeInsets.all(16),
-        child: Gap(12, [
-          Text(s.l.fvo, style: Fonts.head(size: 15, color: p.tx)),
-          Bar(fp / 100, height: 12, track: p.bar),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _Legend(color: p.acc, label: s.l.fresh, value: '${cr(x.fresh)} · ${pctS(fp)}'),
-              _Legend(color: p.bar, label: s.l.ofs, value: '${cr(x.size - x.fresh)} · ${pctS(100 - fp)}', end: true),
-            ],
-          ),
-        ]),
-      ),
+      if (fo != null)
+        Box(
+          padding: const EdgeInsets.all(16),
+          child: Gap(12, [
+            Text(s.l.fvo, style: Fonts.head(size: 15, color: p.tx)),
+            Bar(fo.freshFrac, height: 12, track: p.bar),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _Legend(color: p.acc, label: s.l.fresh, value: '${_fo(fo.fresh, fo.shares, s)} · ${pctS(fo.freshFrac * 100)}'),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _Legend(
+                    color: p.bar,
+                    label: s.l.ofs,
+                    value: '${_fo(fo.ofs, fo.shares, s)} · ${pctS(100 - fo.freshFrac * 100)}',
+                    end: true,
+                  ),
+                ),
+              ],
+            ),
+          ]),
+        )
+      else if (dd != null)
+        ComingSoonCard(title: s.l.fvo, line: s.l.fvoSoonB, icon: 'info'),
+      if (x.status == 'listed' && !isOn(Feature.listingGain))
+        ComingSoonCard(title: s.l.listGainSoonT, line: s.l.listGainSoonB, icon: 'trend'),
       Box(
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
         child: Column(
           children: [
-            for (final (l, val) in [
-              (s.l.registrar, x.registrar),
-              (s.l.leadMgr, 'Meridian Capital Advisors'),
-              (s.l.listingAt, x.isMainboard ? 'NSE, BSE' : 'NSE Emerge'),
-            ])
+            for (final (l, val) in rows)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(
@@ -185,9 +238,11 @@ class _Overview extends StatelessWidget {
           ],
         ),
       ),
-      caption(s.l.srcRhp, p, align: TextAlign.center),
+      caption(dd?.updatedAt == null ? s.l.srcNse : '${s.l.srcNse} · ${s.l.updatedAt(fdTime(dd!.updatedAt!))}', p, align: TextAlign.center),
     ]);
   }
+
+  static String _fo(double v, bool shares, AppState s) => shares ? '${shortNum(v)} ${s.l.shares}' : rupeesShort(v);
 }
 
 class _Legend extends StatelessWidget {
@@ -211,14 +266,163 @@ class _Legend extends StatelessWidget {
               decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
             ),
             const SizedBox(width: 6),
-            caption(label, p),
+            Flexible(child: caption(label, p)),
           ],
         ),
-        Text(value, style: Fonts.head(size: 15, color: p.tx)),
+        Text(
+          value,
+          textAlign: end ? TextAlign.right : TextAlign.left,
+          style: Fonts.head(size: 14, color: p.tx),
+        ),
       ],
     );
   }
 }
+
+/// RHP, financials aur checklist score abhi backend me nahi: Coming soon.
+/// MOCK me neeche prototype ka sample analysis ("Sample data" ke saath).
+class _AnalysisTab extends StatelessWidget {
+  const _AnalysisTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = App.of(context), p = s.pal;
+    final sample = s.cfg.mock ? kIpos.where((i) => i.id == s.ipoId).firstOrNull : null;
+    return Gap(12, [
+      if (!isOn(Feature.checklistScore)) ComingSoonCard(title: s.l.scoreSoonT, line: s.l.scoreSoonB, icon: 'check'),
+      if (!isOn(Feature.rhpSummary)) ComingSoonCard(title: s.l.rhpSoonT, line: s.l.rhpSoonB, icon: 'info'),
+      if (!isOn(Feature.financials)) ComingSoonCard(title: s.l.finSoonT, line: s.l.finSoonB, icon: 'trend'),
+      if (sample != null) ...[const SizedBox(height: 8), caption(s.l.sampleOnly, p), _Analysis(sample)],
+    ]);
+  }
+}
+
+/// Demand: /subscription. Khaali = "Subscription data coming soon"; data aaye to category bars.
+/// API sirf bid quantity aur bid count deti hai (reserved shares nahi), isliye "x guna" nahi dikhate.
+class _DemandTab extends StatelessWidget {
+  const _DemandTab(this.x);
+  final IpoSummary x;
+
+  static String _cat(String c, AppState s) => switch (c) {
+    'QIB' => 'QIB · ${s.l.qib}',
+    'NII' || 'NIB' => 'NII · ${s.l.nii}',
+    'RETAIL' || 'IND' || 'INDIV' => 'Retail · ${s.l.retail}',
+    'EMP' => s.l.catEmp,
+    'SHA' => s.l.catSha,
+    _ => c,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final s = App.of(context), p = s.pal, sub = s.subOf(x.id);
+    if (sub.data == null && sub.loading) return const LoadingCards(n: 3, height: 64);
+    if (sub.data == null && sub.error != null) return ErrorBox(sub.error!, onRetry: () => s.loadSub(x.id, force: true));
+    final data = sub.data;
+    if (data == null || data.isEmpty) return ComingSoonCard(title: s.l.subSoonT, line: s.l.subSoonB, icon: 'trend');
+
+    final totals = data.totals;
+    final all = totals.fold<int>(0, (a, t) => a + t.quantity);
+    final mx = totals.map((t) => t.quantity).fold(1, math.max);
+    return Gap(16, [
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Pal.brand,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: p.brandline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              s.l.sharesBid,
+              style: Fonts.body(size: 12, weight: FontWeight.w500, color: Pal.heromut),
+            ),
+            Text(
+              shortNum(all),
+              style: Fonts.body(size: 36, weight: FontWeight.w700, spacing: -0.8, height: 1.2, color: Pal.onhero),
+            ),
+            if (data.capturedAt != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Ico('clock', size: 16, color: Pal.lav),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(s.l.updatedAt(fdTime(data.capturedAt!)), style: Fonts.body(size: 12, color: Pal.heromut)),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+      Box(
+        padding: const EdgeInsets.all(16),
+        child: Gap(16, [
+          Text(s.l.byCat, style: Fonts.head(size: 15, color: p.tx)),
+          for (final t in totals)
+            Semantics(
+              label: '${_cat(t.category, s)}: ${shortNum(t.quantity)} ${s.l.shares}',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _cat(t.category, s),
+                          style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        shortNum(t.quantity),
+                        style: Fonts.body(size: 16, weight: FontWeight.w700, color: p.tx),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Bar(math.max(0.03, t.quantity / mx), height: 10),
+                  if (t.bidCount != null) ...[const SizedBox(height: 4), caption(s.l.bidsCount(localeIn(t.bidCount!)), p)],
+                ],
+              ),
+            ),
+        ]),
+      ),
+      Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(14)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Ico('info', size: 16, color: p.mut),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.l.srcNseBids,
+                    style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.tx),
+                  ),
+                  caption(x.status == 'open' ? s.l.notLive : s.l.finalFig, p),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ]);
+  }
+}
+
+// ---- Prototype ka sample analysis (sirf MOCK=true me dikhta hai) ----
 
 /// Collapsible card on the Analysis tab.
 class _Acc extends StatelessWidget {
@@ -643,180 +847,6 @@ class _Analysis extends StatelessWidget {
       _Acc(k: 'fin', title: s.l.fin, sub: s.l.finSub, child: fin),
       _Acc(k: 'chk', title: s.l.chk, sub: scoreLabel(passed, s), child: chk),
       caption(s.l.srcRhp, p, align: TextAlign.center),
-    ]);
-  }
-}
-
-class _Demand extends StatelessWidget {
-  const _Demand(this.x);
-  final Ipo x;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = App.of(context), p = s.pal, sub = x.sub;
-    if (sub == null) return EmptyState(icon: 'clock', title: s.l.noSubT, body: s.l.noSubB);
-    final mx3 = sub.reduce(math.max);
-    final fr = x.days == 3
-        ? [0.12, 0.4, 1.0]
-        : x.days == 2
-        ? [0.35, 1.0]
-        : [1.0];
-    const cols = [1.1, 1.0, 1.0, 1.0, 1.0];
-    Widget row(List<String> cells, TextStyle base, {bool header = false}) => Container(
-      padding: EdgeInsets.symmetric(vertical: header ? 8 : 12),
-      decoration: header
-          ? null
-          : BoxDecoration(
-              border: Border(top: BorderSide(color: p.line)),
-            ),
-      child: Row(
-        children: [
-          for (final (i, c) in cells.indexed)
-            Expanded(
-              flex: (cols[i] * 10).round(),
-              child: Text(
-                c,
-                textAlign: i == 0 ? TextAlign.left : TextAlign.right,
-                style: header
-                    ? base
-                    : i == 0
-                    ? base.copyWith(fontWeight: FontWeight.w700)
-                    : i == 4
-                    ? base.copyWith(fontWeight: FontWeight.w700, color: p.acc)
-                    : base,
-              ),
-            ),
-        ],
-      ),
-    );
-
-    return Gap(16, [
-      Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Pal.brand,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: p.brandline),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              s.l.totalSub,
-              style: Fonts.body(size: 12, weight: FontWeight.w500, color: Pal.heromut),
-            ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                CountUp(
-                  tot(sub),
-                  format: mult,
-                  style: Fonts.body(size: 40, weight: FontWeight.w700, spacing: -0.8, height: 1.15, color: Pal.onhero),
-                ),
-                const SizedBox(width: 8),
-                Text(s.l.times, style: Fonts.body(color: Pal.heromut)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Ico('clock', size: 16, color: Pal.lav),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(s.l.updated, style: Fonts.body(size: 12, color: Pal.heromut)),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      Box(
-        padding: const EdgeInsets.all(16),
-        child: Gap(16, [
-          Text(s.l.byCat, style: Fonts.head(size: 15, color: p.tx)),
-          for (final (i, (k, desc)) in [('QIB', s.l.qib), ('NII', s.l.nii), ('Retail', s.l.retail)].indexed)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: k,
-                              style: Fonts.body(weight: FontWeight.w700, color: p.tx),
-                            ),
-                            TextSpan(
-                              text: ' · $desc',
-                              style: Fonts.body(size: 12, color: p.mut),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      mult(sub[i]),
-                      style: Fonts.body(size: 16, weight: FontWeight.w700, color: p.tx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Bar(math.max(3, sub[i] / mx3 * 100) / 100, height: 10),
-              ],
-            ),
-        ]),
-      ),
-      Box(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(s.l.dayWise, style: Fonts.head(size: 15, color: p.tx)),
-            ),
-            row([s.l.day, 'QIB', 'NII', 'Retail', s.l.total], Fonts.body(size: 12, weight: FontWeight.w700, color: p.mut), header: true),
-            for (final (i, m) in fr.indexed)
-              row([
-                '${s.l.day} ${i + 1}',
-                ...sub.map((n) => mult(n * m)),
-                mult(tot(sub.map((n) => n * m).toList())),
-              ], Fonts.body(size: 13, weight: FontWeight.w500, color: p.tx)),
-          ],
-        ),
-      ),
-      Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(14)),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Ico('info', size: 16, color: p.mut),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    s.l.srcEx,
-                    style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.tx),
-                  ),
-                  caption(x.status == 'open' ? s.l.notLive : s.l.finalFig, p),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     ]);
   }
 }

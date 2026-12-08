@@ -256,5 +256,32 @@
   "hindiSoonT": "Hindi",
   "hindiSoonB": "The app in Hindi.",
   "subSoonT": "Subscription data",
-  "subSoonB": "Category-wise demand (QIB, NII, Retail) will show here as soon as it is available."
+  "subSoonB": "Category-wise demand (QIB, NII, Retail) will show here as soon as it is available.",
+  "symbol": "Symbol",
+  "pricing": "Pricing",
+  "issuePrice": "Final issue price",
+  "faceValue": "Face value",
+  "minBidSub": "smallest bid allowed",
+  "estNote": "Est. = estimated from the close date (T+3 working days). We update it when the real date is out.",
+  "srcNse": "Source: NSE",
+  "updatedAt": "Updated {when}",
+  "@updatedAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "sharesBid": "Shares bid so far",
+  "bidsCount": "{n} bids",
+  "@bidsCount": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "catEmp": "Employees",
+  "catSha": "Shareholders",
+  "srcNseBids": "Source: NSE bid data"
 }
