@@ -1,0 +1,3 @@
+{"data": {"id": "11111111-2222-4333-8444-555555555555", "application_number": "KAS0000000000043", "ipo_id": "a3f1b2c4-1d2e-4f50-8a9b-0c1d2e3f4a5b",
+  "symbol": "NEELAGRO", "status": "queued", "queued_for": "2026-12-09", "message": "Bidding khulne par bheja jaayega; UPI mandate tab aayega",
+  "fail_code": null, "nse": {"status": null}, "bids": [{"bid_no": 1, "quantity": 3200, "at_cut_off": true, "price": null, "amount": 256000, "bid_reference_number": null}]}}

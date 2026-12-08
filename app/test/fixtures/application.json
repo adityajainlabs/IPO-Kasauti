@@ -1,0 +1,11 @@
+{"data": {"id": "6b0e2f43-9a51-4c1e-8f1d-0b9c1a2d3e4f", "application_number": "KAS0000000000042", "ipo_id": "0f6c1d0e-3b0a-4b8e-9a3f-2c7d9e1f4a55",
+  "symbol": "GUJVICTORY", "status": "submitted", "dry_run": false, "category": "IND", "ca_code": "RETAIL", "amount": 29400,
+  "pan_masked": "XXXXXX234F", "upi_masked": "na***@okhdfc",
+  "nse": {"status": "success", "reason_code": 0, "reason": null, "dp_verification": "pending", "dp_ver_fail_code": null, "dp_ver_reason": null,
+          "upi_payment_status": null, "upi_amount_blocked": null, "checked_at": "2026-12-09T05:30:02Z"},
+  "bids": [
+    {"bid_no": 1, "quantity": 98, "at_cut_off": true, "price": null, "amount": 14896, "bid_reference_number": "2026120900000011", "status": "success", "reason_code": null, "reason": null},
+    {"bid_no": 2, "quantity": 196, "at_cut_off": false, "price": 150, "amount": 29400, "bid_reference_number": "2026120900000012", "status": "success", "reason_code": null, "reason": null}
+  ],
+  "created_at": "2026-12-09T05:30:00Z", "updated_at": "2026-12-09T05:30:02Z", "queued_for": null, "message": null, "fail_code": null,
+  "allotment": {"status": "allotted", "allotted_quantity": 98, "price": 152, "amount": 14896, "checked_at": "2026-12-12T12:00:00Z", "dry_run": false}}}

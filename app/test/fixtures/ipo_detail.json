@@ -1,0 +1,7 @@
+{"data": {"id": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "company_name": "Saffron Tiles Ltd", "symbol": "SAFFTILE", "isin": "INE0ABC01012",
+  "board": "mainboard", "issue_type": "ipo", "status": "open", "price_min": 95, "price_max": 100.50, "issue_price": null, "face_value": 10,
+  "lot_size": 148, "min_bid_quantity": 148, "issue_size_shares": 12500000, "fresh_issue_shares": 10000000, "ofs_shares": 2500000,
+  "fresh_issue_amount": null, "ofs_amount": null, "pricing_method": "Book Building", "open_date": "2026-12-07", "close_date": "2026-12-09",
+  "allotment_date": "2026-12-10", "listing_date": null, "registrar": "KARVY", "lead_managers": "Example Capital Ltd",
+  "rhp_url": "https://example.com/rhp/safftile.pdf", "updated_at": "2026-12-08T11:45:00+05:30", "min_investment": 14874.00,
+  "registrar_name": "KFin Technologies", "expected_allotment_date": "2026-12-10", "expected_listing_date": "2026-12-14"}}
