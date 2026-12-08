@@ -147,9 +147,30 @@ ghante me max 6 login; har login se pehle `.eipo_login_failures` (24 ghante me 2
 
 `GET /api/v1/applications/{id}` par, agar row `pending` ya `submitted` hai (dry run nahi) aur
 pichhli jaanch 30 s se purani hai, to `transactions/fetch`. Mila = NSE ke jawab se update
-(`submitted` wapas nahi girta, sirf DP/UPI flags badalte hain). `pending` aur 10 min baad bhi NSE
-par nahi = `failed` ("NSE par application nahi mili"); tab user dobara apply kar sakta hai.
-Background loop abhi nahi: jaanch tab hoti hai jab app detail kholta hai.
+(`submitted` wapas nahi girta, sirf DP/UPI flags badalte hain).
+
+**`failed` sirf saaf "No Records Found" par:** `pending` application 10 min se purani ho aur
+`transactions/fetch` saaf `{"status":"failed","reason":"No Records Found"}` de (client ise
+`eipo.ErrNoRecords` banata hai), tabhi `failed` ("NSE par application nahi mili"); tab user dobara
+apply kar sakta hai. Baaki sab me application **`pending` hi rehti hai** aur agli baar phir dekhi
+jaati hai: network, timeout, 5xx, 429, login/auth error, samajh na aane wala jawab, aur "success"
+jawab jisme hamara number na ho (event `nse.fetch.missing`).
+
+**Background reconcile (API process):** live NSE ke saath (`APPLY_ENABLED=true`,
+`APPLY_DRY_RUN=false`) server ek loop chalata hai:
+
+- har **2 min** (pehla tick start ke 2 min baad);
+- sirf pichhle **15 min** me bani, asli (dry run nahi) `pending` applications, saare users ki;
+  purani pehle, ek tick me **zyada se zyada 50**; tick ka timeout 90 s;
+- har ek par wahi jaanch jo GET me hai (30 s throttle, upar wala `failed` niyam). Fetch NSE limit
+  (25/s) ke andar client ke limiter se;
+- log me sirf ginti (`checked`, `settled`) aur `error_type`; koi PAN/UPI nahi;
+- shutdown par `App.Close` pehle loop band karta hai aur uske khatam hone ka intezaar karta hai
+  (beech ka fetch ruk jaata hai, application `pending` rehti hai), phir DB aur NSE session.
+
+Dry run me ya apply band ho to loop chalta hi nahi. 15 min se purani `pending` sirf user ke GET
+par dekhi jaati hai.
+
 
 ### Kya kahan jaata hai
 

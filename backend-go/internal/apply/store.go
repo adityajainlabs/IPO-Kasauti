@@ -132,7 +132,13 @@ type Store interface {
 	SetCancelRequested(ctx context.Context, id string, at *time.Time) error
 	// SaveAllotment: qty nil = NSE ke paas abhi nahi (sirf checked_at).
 	SaveAllotment(ctx context.Context, id string, qty, pricePaise *int64, at time.Time) error
+	// PendingForReconcile: saare users ki asli (dry run nahi) pending applications, since ke baad
+	// bani, purani pehle, zyada se zyada limit.
+	PendingForReconcile(ctx context.Context, since time.Time, limit int) ([]PendingRef, error)
 }
+
+// PendingRef: background reconcile ke liye (investor_enc nahi).
+type PendingRef struct{ ID, UserID string }
 
 // PGStore: pgx pool (ipo_app).
 type PGStore struct {
@@ -466,4 +472,20 @@ func (s *PGStore) UpdatePay(ctx context.Context, id string, status *int32, block
 		upi_amt_blocked = coalesce($3::bigint / 100.0, upi_amt_blocked), upi_pay_reason = $4, updated_at = now()
 		where id = $1`, id, status, blockedPaise, reason)
 	return err
+}
+
+func (s *PGStore) PendingForReconcile(ctx context.Context, since time.Time, limit int) ([]PendingRef, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	rows, err := s.Pool.Query(ctx, `select id::text, user_id from public.applications
+		where status = 'pending' and not dry_run and created_at >= $1
+		order by created_at, id limit $2`, since, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (PendingRef, error) {
+		var p PendingRef
+		err := r.Scan(&p.ID, &p.UserID)
+		return p, err
+	})
 }

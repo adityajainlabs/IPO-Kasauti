@@ -80,3 +80,11 @@ FPO; baaki (`DEBT`, `RIGHTS`, `NCB` ...) hamare working-day hisaab me nahi gine 
 - `cmd/sync` din me **ek baar** (IST) bulata hai: range aaj−30 se aaj+365. Fail ho to warning,
   sync chalta rehta hai, `nse_holidays` ki purani rows se kaam. Details: `database.md` §13.
 - Ab tak asli NSE par kabhi nahi bulaya gaya: pehla call agle `go run ./cmd/sync` me hoga.
+
+## transactions/fetch: "No Records Found"
+
+`eipo.Client.FetchTransactions` NSE ke saaf `{"status":"failed","reason":"No Records Found"}`
+par **`eipo.ErrNoRecords`** lautata hai (khaali list nahi). Ye "application NSE par nahi hai" ka
+akela pakka saboot hai; apply ka reconcile sirf isi par `failed` karta hai (`apply.md` §3).
+`"success"` aur khaali `transactions` = khaali list, error nahi. Baaki calls (catwise, holidays,
+allotment) me "No Records Found" ab bhi khaali list hai.

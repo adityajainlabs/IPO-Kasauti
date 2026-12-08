@@ -284,7 +284,8 @@ type transactionsResponse struct {
 	Transactions json.RawMessage `json:"transactions"`
 }
 
-// FetchTransactions: POST transactions/fetch {symbol, applicationNumber}. Na mile = khaali list.
+// FetchTransactions: POST transactions/fetch {symbol, applicationNumber}. NSE "No Records Found"
+// kahe = ErrNoRecords (khaali list nahi), taaki "nahi mili" aur "pata nahi" alag rahein.
 func (c *Client) FetchTransactions(ctx context.Context, symbol, applicationNumber string) ([]Transaction, error) {
 	data, err := c.webCall(ctx, "fetch", http.MethodPost, "transactions/fetch",
 		map[string]string{"symbol": symbol, "applicationNumber": applicationNumber})
@@ -295,7 +296,11 @@ func (c *Client) FetchTransactions(ctx context.Context, symbol, applicationNumbe
 	if err != nil {
 		return nil, err
 	}
+	if !strings.EqualFold(string(r.Status), "success") && strings.HasPrefix(strings.ToLower(strings.TrimSpace(string(r.Reason))), "no record") {
+		return nil, ErrNoRecords
+	}
 	return rows[Transaction]("fetch", r.Status, r.Reason, r.Transactions)
+
 }
 
 // Allotment: ek application ka nateeja. panNumber jaan-boojh kar nahi padha jaata.

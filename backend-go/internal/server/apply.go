@@ -57,6 +57,8 @@ func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 		}
 		a.nse = c
 		svc.NSE, svc.Masters = c, &apply.LiveMasters{Fetch: c}
+		a.stopReconcile = svc.StartReconciler(apply.ReconcileEvery)
+
 		a.Log.Warn("APPLY_DRY_RUN=false: applications are sent to NSE eIPO", "eipo_env", s.Apply.EIPO.Env)
 	}
 	if s.Apply.CallbackPassword != nil {

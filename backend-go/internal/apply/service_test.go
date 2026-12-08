@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -143,7 +144,33 @@ func (f *fakeStore) SaveAllotment(_ context.Context, id string, qty, price *int6
 	return nil
 }
 
+func (f *fakeStore) PendingForReconcile(_ context.Context, since time.Time, limit int) ([]PendingRef, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var list []*Application
+	for _, a := range f.apps {
+		if a.Status == "pending" && !a.DryRun && !a.CreatedAt.Before(since) {
+			list = append(list, a)
+		}
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if !list[i].CreatedAt.Equal(list[j].CreatedAt) {
+			return list[i].CreatedAt.Before(list[j].CreatedAt)
+		}
+		return list[i].ID < list[j].ID
+	})
+	out := []PendingRef{}
+	for _, a := range list {
+		if len(out) == limit {
+			break
+		}
+		out = append(out, PendingRef{ID: a.ID, UserID: a.UserID})
+	}
+	return out, nil
+}
+
 func (f *fakeStore) Touch(_ context.Context, id string, at time.Time) error {
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.apps[id].NSECheckedAt = &at
@@ -186,10 +213,12 @@ type fakeNSE struct {
 	fetches atomic.Int32
 	addFn   func(*eipo.AddRequest) (*eipo.Transaction, error)
 	fetchFn func() ([]eipo.Transaction, error)
-	allotFn func() ([]eipo.Allotment, error)
-	allots  atomic.Int32
-	last    *eipo.AddRequest
-	gate    chan struct{}
+	// fetchCtxFn: fetchFn jaisa, par ctx ke saath (background loop ke shutdown tests).
+	fetchCtxFn func(ctx context.Context) ([]eipo.Transaction, error)
+	allotFn    func() ([]eipo.Allotment, error)
+	allots     atomic.Int32
+	last       *eipo.AddRequest
+	gate       chan struct{}
 }
 
 func (n *fakeNSE) AddTransaction(_ context.Context, r *eipo.AddRequest) (*eipo.Transaction, error) {
@@ -209,11 +238,16 @@ func (n *fakeNSE) FetchAllotment(context.Context, string, string) ([]eipo.Allotm
 	return n.allotFn()
 }
 
-func (n *fakeNSE) FetchTransactions(context.Context, string, string) ([]eipo.Transaction, error) {
+func (n *fakeNSE) FetchTransactions(ctx context.Context, _, _ string) ([]eipo.Transaction, error) {
 	n.fetches.Add(1)
-	if n.fetchFn == nil {
-		return nil, nil
+	if n.fetchCtxFn != nil {
+		return n.fetchCtxFn(ctx)
 	}
+
+	if n.fetchFn == nil {
+		return nil, eipo.ErrNoRecords // asli NSE jaisa: nahi mili
+	}
+
 	return n.fetchFn()
 }
 

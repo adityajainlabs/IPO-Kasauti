@@ -298,6 +298,12 @@ func (s *Service) List(ctx context.Context, u auth.User) ([]Application, error) 
 
 // reconcile: true = row badli.
 func (s *Service) reconcile(ctx context.Context, app *Application) bool {
+	return s.reconcileCtx(ctx, app, false)
+}
+
+// reconcileCtx: cancelable = background loop (shutdown par fetch ruk jaaye); request wale
+// reconcile me client ke jaane par bhi fetch poora hota hai.
+func (s *Service) reconcileCtx(ctx context.Context, app *Application, cancelable bool) bool {
 	if app.DryRun || (app.Status != "pending" && app.Status != "submitted") {
 		return false
 	}
@@ -310,10 +316,18 @@ func (s *Service) reconcile(ctx context.Context, app *Application) bool {
 		return false
 	}
 	bg := context.WithoutCancel(ctx)
-	fctx, cancel := context.WithTimeout(bg, fetchTimeout)
+	fparent := bg
+	if cancelable {
+		fparent = ctx
+	}
+	fctx, cancel := context.WithTimeout(fparent, fetchTimeout)
 	defer cancel()
 	rows, err := s.NSE.FetchTransactions(fctx, app.Symbol, app.Number)
-	if err != nil {
+
+	// "failed" SIRF saaf "No Records Found" par. Network, timeout, 5xx, 429, login error,
+	// samajh na aane wala jawab = pata nahi: pending rehti hai, agli baar phir dekhenge.
+	noRecords := errors.Is(err, eipo.ErrNoRecords)
+	if err != nil && !noRecords {
 		s.log().WarnContext(bg, "eipo fetch failed", "application_id", app.ID, "error_type", errType(err))
 		return false
 	}
@@ -334,11 +348,17 @@ func (s *Service) reconcile(ctx context.Context, app *Application) bool {
 			o.Status = "cancelled" // cancel bheja tha, ab koi bid nahi bachi
 		}
 		s.event(bg, app.ID, "nse.fetch.response", 200, transactionEvent(t))
-	case app.Status == "pending" && now.Sub(app.CreatedAt) >= notFoundFailedIn:
+	case noRecords && app.Status == "pending" && now.Sub(app.CreatedAt) >= notFoundFailedIn:
 		reason := "NSE par application nahi mili"
 		o = Outcome{Status: "failed", NSEReason: &reason}
 		s.event(bg, app.ID, "nse.fetch.not_found", 0, map[string]any{})
+	case !noRecords:
+		// "success" jawab, par hamara number usme nahi: ajeeb, failed nahi karte.
+		s.event(bg, app.ID, "nse.fetch.missing", 200, map[string]any{"rows": len(rows)})
+		_ = s.Store.Touch(bg, app.ID, now)
+		return false
 	default:
+
 		_ = s.Store.Touch(bg, app.ID, now)
 		return false
 	}

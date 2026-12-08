@@ -31,6 +31,9 @@ var (
 	ErrUnknownOutcome = errors.New("eipo: outcome unknown")
 	// ErrRejected: NSE ne HTTP 4xx se request thukrayi (403 = field type/length galat). Order nahi laga.
 	ErrRejected = errors.New("eipo: rejected")
+	// ErrNoRecords: transactions/fetch ne saaf "No Records Found" kaha (status=failed). Sirf yahi
+	// "NSE par application nahi hai" ka pakka saboot hai; baaki har galti = pata nahi.
+	ErrNoRecords = errors.New("eipo: no records found")
 )
 
 // Error: eIPO ki galti. Message me kabhi koi secret ya URL nahi hota.

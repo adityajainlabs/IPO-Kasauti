@@ -262,3 +262,44 @@ func TestIntegrationStoreLifecycle(t *testing.T) {
 		t.Fatal("encryption/events")
 	}
 }
+
+// PendingForReconcile: saare users ki asli pending, since ke baad, purani pehle, limit tak.
+func TestIntegrationPendingForReconcile(t *testing.T) {
+	st, admin := integrationStore(t)
+	ctx := context.Background()
+	k, _ := NewKeys(testKey)
+	mk := func(user, key, pan string, dry bool) *Application {
+		id, _ := newUUID()
+		enc, _ := k.Seal(id, []byte(`{"pan":"`+pan+`"}`))
+		a, err := st.Create(ctx, NewApplication{ID: id, UserID: user, IPOID: ipoID, Symbol: "GUJVICTORY", CaCode: "RETAIL",
+			AmountPaise: 1489600, IdemKey: key, RequestHash: k.RequestHash([]byte(key)), InvestorEnc: enc,
+			PANLast4: pan[6:], PANHMAC: k.PANHash(pan), UPIMasked: "in***@okhdfc", DryRun: dry, Prefix: "TST",
+			Bids:  []PlanBid{{No: 1, Quantity: 98, AtCutOff: true, EffPaise: 15200, AmountPaise: 1489600}},
+			Event: map[string]any{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	alicePending := mk(alice.ID, "key-rec-0001", "ABCPE1111F", false)
+	bobPending := mk(bob.ID, "key-rec-0002", "ABCPE2222F", false)
+	dry := mk(alice.ID, "key-rec-0003", "ABCPE3333F", true)
+	// bob wali purani (20 min): window ke bahar.
+	if _, err := admin.Exec(ctx, `update public.applications set created_at = now() - interval '20 minutes' where id = $1`, bobPending.ID); err != nil {
+		t.Fatal(err)
+	}
+	refs, err := st.PendingForReconcile(ctx, time.Now().Add(-ReconcileWindow), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(refs) != 1 || refs[0].ID != alicePending.ID || refs[0].UserID != alice.ID {
+		t.Fatalf("%+v (dry %s)", refs, dry.ID)
+	}
+	refs, _ = st.PendingForReconcile(ctx, time.Now().Add(-time.Hour), 10)
+	if len(refs) != 2 || refs[0].ID != bobPending.ID { // purani pehle
+		t.Fatalf("order %+v", refs)
+	}
+	if refs, _ = st.PendingForReconcile(ctx, time.Now().Add(-time.Hour), 1); len(refs) != 1 {
+		t.Fatalf("limit %+v", refs)
+	}
+}

@@ -188,7 +188,7 @@ func TestAdd401IsUnknownNeverResent(t *testing.T) {
 	}
 	// Agli call naye token se.
 	txs, err := c.FetchTransactions(context.Background(), "GUJVICTORY", "KAS000000000123")
-	if err != nil || txs == nil || len(txs) != 0 || nse.count("/v1/login") != 2 {
+	if !errors.Is(err, ErrNoRecords) || txs != nil || nse.count("/v1/login") != 2 {
 		t.Fatalf("%v %v", txs, err)
 	}
 }
@@ -316,7 +316,8 @@ func TestFetchSpacing(t *testing.T) {
 		},
 	}, WithMinInterval(0))
 	for range 3 {
-		if _, err := c.FetchTransactions(context.Background(), "X", "A1"); err != nil {
+		if _, err := c.FetchTransactions(context.Background(), "X", "A1"); !errors.Is(err, ErrNoRecords) {
+
 			t.Fatal(err)
 		}
 	}
@@ -411,5 +412,42 @@ func hang(r *http.Request) {
 	select {
 	case <-r.Context().Done():
 	case <-time.After(2 * time.Second):
+	}
+}
+
+// Sirf saaf "No Records Found" = ErrNoRecords; baaki har galti alag (pata nahi).
+func TestFetchNoRecordsOnlyOnExplicitAnswer(t *testing.T) {
+	cases := map[string]struct {
+		h         func(http.ResponseWriter, *http.Request, int)
+		noRecords bool
+		empty     bool
+	}{
+		"no records": {h: func(w http.ResponseWriter, _ *http.Request, _ int) {
+			writeJSON(w, map[string]any{"status": "failed", "reason": " no records found "})
+		}, noRecords: true},
+		"success empty": {h: func(w http.ResponseWriter, _ *http.Request, _ int) {
+			writeJSON(w, map[string]any{"status": "success", "transactions": []any{}})
+		}, empty: true},
+		"other failure": {h: func(w http.ResponseWriter, _ *http.Request, _ int) {
+			writeJSON(w, map[string]any{"status": "failed", "reason": "Invalid symbol"})
+		}},
+		"500":      {h: status(500)},
+		"429":      {h: status(429)},
+		"not json": {h: func(w http.ResponseWriter, _ *http.Request, _ int) { _, _ = w.Write([]byte("<html>")) }},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			cl, _, _ := newClient(t, routes{"/v1/login": loginOK("t1"), "/v1/transactions/fetch": c.h}, WithMinInterval(0))
+			txs, err := cl.FetchTransactions(context.Background(), "X", "A1")
+			if errors.Is(err, ErrNoRecords) != c.noRecords {
+				t.Fatalf("err %v", err)
+			}
+			if c.empty && (err != nil || txs == nil || len(txs) != 0) {
+				t.Fatalf("%v %v", txs, err)
+			}
+			if !c.noRecords && !c.empty && err == nil {
+				t.Fatal("must be an error")
+			}
+		})
 	}
 }
