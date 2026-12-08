@@ -8,6 +8,8 @@
   3. Wahi body + wahi Idempotency-Key        (200, Idempotent-Replayed: true, wahi id)
   4. 97 shares (galat lot)                   (422, bids[0].quantity)
   5. GET /api/v1/applications                (step 2 wali application list me)
+  6. GET /api/v1/applications/{id}/allotment (dry run: nakli nateeja, allotted 98 @ 152)
+  7. POST /api/v1/applications/{id}/cancel  (200 cancelled; CANCEL_ENABLED=false ho to SKIP)
 
   Sirf nakli data: PAN ABCPE1234F, UPI test@upi, CDSL BO 1208160000000001.
   (4th akshar P: IND category sirf individual PAN leti hai; ABCDE1234F 422 deta.)
@@ -194,6 +196,32 @@ Check ($same.Count -eq 1) "step 2 wali application ek hi baar list me ($($same.C
 Check-Masked $l "list"
 foreach ($r in $rows | Select-Object -First 5) {
     Write-Host ("       {0}  {1,-10} {2,-9} dry_run={3}  {4}" -f $r.application_number, $r.symbol, $r.status, $r.dry_run, $r.created_at)
+}
+
+# --- 6. allotment ------------------------------------------------------------------------------
+Write-Host "`n6. GET /api/v1/applications/{id}/allotment (dry run: nakli nateeja)"
+$al = Invoke-Api GET ("/api/v1/applications/" + $app.id + "/allotment")
+Check ($al.Status -eq 200) "HTTP 200 (mila $($al.Status))"
+if ($al.Status -ge 400) { Show-Error $al }
+$av = $al.Json.data
+Check ($av.dry_run -eq $true) "dry_run = true (NSE ko nahi poocha)"
+Check ($av.status -eq "allotted" -and [int64]$av.allotted_quantity -eq 98) "allotted 98 (mila $($av.status), $($av.allotted_quantity))"
+Check ([double]$av.price -eq 152 -and [double]$av.amount -eq 14896) "price 152, amount 14896 (mila $($av.price), $($av.amount))"
+Check-Masked $al "allotment"
+
+# --- 7. cancel ---------------------------------------------------------------------------------
+Write-Host "`n7. POST /api/v1/applications/{id}/cancel"
+$x = Invoke-Api POST ("/api/v1/applications/" + $app.id + "/cancel")
+if ($x.Status -eq 403 -and $x.Json.error.code -eq "cancel_disabled") {
+    Write-Host "  SKIP cancel band hai (CANCEL_ENABLED=false). Test ke liye backend-go\.env me CANCEL_ENABLED=true karke API dobara chalaayein." -ForegroundColor Yellow
+} else {
+    Check ($x.Status -eq 200) "HTTP 200 (mila $($x.Status))"
+    if ($x.Status -ge 400) { Show-Error $x }
+    Check ($x.Json.data.status -eq "cancelled") "status = cancelled (mila $($x.Json.data.status))"
+    Check ($x.Json.data.dry_run -eq $true) "dry_run = true (NSE ko nahi gaya)"
+    Check-Masked $x "cancel"
+    $x2 = Invoke-Api POST ("/api/v1/applications/" + $app.id + "/cancel")
+    Check ($x2.Status -eq 200 -and $x2.Json.data.status -eq "cancelled") "dobara cancel: 200, wahi cancelled (mila $($x2.Status))"
 }
 
 $http.Dispose()
