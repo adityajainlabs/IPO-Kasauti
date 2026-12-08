@@ -18,8 +18,9 @@ func TestApplyDryRunWiringAndDevLogin(t *testing.T) {
 		"APP_ENV": "development", "AUTH_DEV_TOKEN": tok, "AUTH_DEV_PHONE": "+919876543210",
 		"APPLY_ENABLED": "true", "APPLY_ALLOWED_PHONES": "+919876543210", "APPLY_MAX_AMOUNT": "200000",
 		"APPLICATION_NUMBER_PREFIX": "KAS", "APPLY_IPOMASTER_FILE": f,
-		"APP_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))),
-		"DATABASE_APP_URL":   "postgresql://ipo_app:not-a-real-password@127.0.0.1:1/postgres",
+		"APP_ENCRYPTION_KEY":     base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))),
+		"DATABASE_APP_URL":       "postgresql://ipo_app:not-a-real-password@127.0.0.1:1/postgres",
+		"EIPO_CALLBACK_PASSWORD": "Callback#Pass1",
 	})
 	if a.Apply == nil || !a.Apply.DryRun || a.nse != nil {
 		t.Fatal("dry run must not build an eIPO client")
@@ -36,6 +37,10 @@ func TestApplyDryRunWiringAndDevLogin(t *testing.T) {
 			t.Fatalf("log leaks %q", s)
 		}
 	}
+	// Callback route: galat header 401 (NSE format), DB tak nahi.
+	if rec := a.do(t, "POST", "/eipo/callback/v1/appdpstatus", map[string]string{"Authorization": "galat"}); rec.Code != 401 || !strings.Contains(rec.Body.String(), `"status":"failed"`) {
+		t.Fatalf("callback: %d %s", rec.Code, rec.Body)
+	}
 	if !strings.Contains(a.logs.String(), "AUTH_DEV_TOKEN is set") || !strings.Contains(a.logs.String(), "APPLY_DRY_RUN=true") {
 		t.Fatal(a.logs.String())
 	}
@@ -50,5 +55,8 @@ func TestApplyDisabledIs403(t *testing.T) {
 	}
 	if rec := a.do(t, "GET", "/api/v1/me", map[string]string{"Authorization": "Bearer " + tok}); !strings.Contains(rec.Body.String(), `"can_apply":false`) {
 		t.Fatal(rec.Body.String())
+	}
+	if rec := a.do(t, "POST", "/eipo/callback/v1/appdpstatus", nil); rec.Code != 404 {
+		t.Fatal("callbacks without password:", rec.Code)
 	}
 }

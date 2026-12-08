@@ -210,6 +210,26 @@ go run ./cmd/allotment --yes       # asli run (cron me --yes zaroori)
 - Login se pehle sync jaisi hifazat: target dikhana, "yes" (ya `--yes`), 24 ghante me 2 failed login
   par ruk jaana (`--reset-failures`). Exit: 0 ok / kuch karna nahi, 1 DB/NSE, 2 config/login.
 
+### NSE callbacks (`/eipo/callback/v1/*`, `EIPO_CALLBACK_PASSWORD`)
+
+NSE hamare server ko POST karta hai (JWT nahi; NSE ka apna header):
+
+| Path | Body | Hum kya karte hain |
+|---|---|---|
+| `appdpstatus` | `symbol, applicationNumber, dpVerStatusFlag (P/S/F), dpVerFailCode, dpVerReason` | `dp_ver_*` update + event |
+| `apppaystatus` | `symbol, applicationNumber, upiPaymentStatusFlag, upiAmtBlocked, upiPayReason` | `upi_payment_status`, `upi_amt_blocked`, `upi_pay_reason` + event |
+| `notification` | `type (1/2/3), symbol, data.category, timestamp` | sirf event (application se juda nahi) |
+
+- `EIPO_CALLBACK_PASSWORD` (≥ 8 akshar, sirf `APPLY_ENABLED=true` ke saath) set na ho = teeno
+  routes 404. Wahi password NSE ko dena hai (member portal par callback URL ke saath).
+- Header `Authorization` = `base64(hex(sha256(hex(sha1(password)))))`, server start par ek baar
+  banta hai, `subtle.ConstantTimeCompare`. Galat/missing = 401, DB tak nahi pahunchta.
+- Body ≤ 64 KB. Application = `applicationNumber` + `symbol`, sirf asli (dry run nahi). Na mile =
+  200 `{"status":"failed","reason":"Application no does not exist"}` (NSE doc jaisa) + event.
+- Jawab NSE format me (`{"status":"success"}`), apierr envelope nahi. DB error = 503.
+- Reason text me PAN jaisi cheez `reasonOf` se mask hoti hai; header ya password kabhi log nahi.
+- Abhi tak sirf doc ke samples se bana hai: asli NSE callback aane par events dekh kar pakka karna.
+
 ### Abhi baaki
 
-Callbacks (`appdpstatus`, `apppaystatus`, `notification`).
+Asli NSE samples se cancel detection aur callbacks pakke karna; modify bids; dusri categories.

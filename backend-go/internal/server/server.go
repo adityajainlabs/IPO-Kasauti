@@ -54,6 +54,8 @@ type App struct {
 	SMSHook http.Handler
 	// Apply backs /api/v1/applications. Nil = APPLY_ENABLED=false (403 apply_disabled).
 	Apply *apply.Service
+	// Callbacks: NSE eIPO callbacks. Nil = EIPO_CALLBACK_PASSWORD nahi (404).
+	Callbacks http.Handler
 
 	appDB *db.DB
 	nse   io.Closer
@@ -139,6 +141,13 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 			return
 		}
 		a.SMSHook.ServeHTTP(w, r)
+	})
+	router.HandleFunc(apply.CallbackPrefix+"/*", func(w http.ResponseWriter, r *http.Request) {
+		if a.Callbacks == nil {
+			apierr.Write(w, apierr.NotFound("Not Found"), logging.RequestID(r.Context()))
+			return
+		}
+		a.Callbacks.ServeHTTP(w, r)
 	})
 	router.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, apierr.New(http.StatusMethodNotAllowed, "method_not_allowed", "Method Not Allowed", nil),

@@ -234,6 +234,25 @@ func TestIntegrationStoreLifecycle(t *testing.T) {
 		t.Fatal("allotment not saved")
 	}
 
+	// Callbacks.
+	if id, err := st.FindByNumber(ctx, "GUJVICTORY", sub.Number); err != nil || id != sub.ID {
+		t.Fatal("find by number", err)
+	}
+	if _, err := st.FindByNumber(ctx, "OTHER", sub.Number); !errors.Is(err, ErrNotFound) {
+		t.Fatal("symbol must match")
+	}
+	fc, rs := "E12", "nahi mila"
+	if err := st.UpdateDP(ctx, sub.ID, "F", &fc, &rs); err != nil {
+		t.Fatal(err)
+	}
+	st100, blk := int32(100), int64(1489600)
+	if err := st.UpdatePay(ctx, sub.ID, &st100, &blk, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.Get(ctx, bob.ID, sub.ID); *got.DPVerStatus != "F" || *got.DPVerFailCode != "E12" || *got.UPIPaymentStatus != 100 || *got.UPIAmtBlockedPaise != 1489600 {
+		t.Fatal("callback updates")
+	}
+
 	// investor_enc saaf PAN nahi; events me bhi nahi.
 	var blob []byte
 	var events int

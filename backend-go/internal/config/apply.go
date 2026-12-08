@@ -33,6 +33,8 @@ type ApplySettings struct {
 	MasterFile string
 	// EIPO: sirf DryRun=false par (NSE_* + EIPO_ENV).
 	EIPO *EIPOSettings
+	// CallbackPassword: NSE callbacks (/eipo/callback/v1/*). Nil = routes 404.
+	CallbackPassword *Secret
 }
 
 // DevAuth: sirf APP_ENV=development. Is token se DevUserID login hota hai.
@@ -76,6 +78,9 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 		return err
 	}
 	if !a.Enabled {
+		if get("EIPO_CALLBACK_PASSWORD") != "" {
+			return errors.New("EIPO_CALLBACK_PASSWORD needs APPLY_ENABLED=true (callbacks write applications)")
+		}
 		s.Apply = a
 		return nil
 	}
@@ -154,6 +159,12 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 			return errors.New("APPLY_DRY_RUN=false needs NSE_MEMBER, NSE_LOGIN_ID, NSE_PASSWORD and EIPO_ENV")
 		}
 		a.EIPO = eipo
+	}
+	if pw := get("EIPO_CALLBACK_PASSWORD"); pw != "" {
+		if len(pw) < 8 || strings.ContainsAny(pw, " <>") {
+			return errors.New("EIPO_CALLBACK_PASSWORD must be at least 8 characters, no spaces or placeholders")
+		}
+		a.CallbackPassword = &Secret{pw}
 	}
 	s.Apply = a
 	return nil

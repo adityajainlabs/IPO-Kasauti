@@ -102,3 +102,18 @@ func TestDevTokenOnlyInDevelopment(t *testing.T) {
 	mustFail(t, map[string]string{"AUTH_DEV_TOKEN": "short"}, "32")
 	mustFail(t, map[string]string{"AUTH_DEV_TOKEN": tok, "AUTH_DEV_PHONE": "98765"}, "E.164")
 }
+
+func TestCallbackPassword(t *testing.T) {
+	env := applyEnv(t)
+	env["EIPO_CALLBACK_PASSWORD"] = "Callback#Pass1"
+	s := mustLoad(t, env)
+	if s.Apply.CallbackPassword == nil || s.Apply.CallbackPassword.Reveal() != "Callback#Pass1" || s.Apply.CallbackPassword.String() == "Callback#Pass1" {
+		t.Fatal("callback password")
+	}
+	env["EIPO_CALLBACK_PASSWORD"] = "short"
+	mustFail(t, env, "EIPO_CALLBACK_PASSWORD")
+	mustFail(t, map[string]string{"EIPO_CALLBACK_PASSWORD": "Callback#Pass1"}, "EIPO_CALLBACK_PASSWORD")
+	if s := mustLoad(t, applyEnv(t)); s.Apply.CallbackPassword != nil {
+		t.Fatal("unset must be nil")
+	}
+}

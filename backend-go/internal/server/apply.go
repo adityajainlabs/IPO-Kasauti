@@ -32,8 +32,9 @@ func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	store := &apply.PGStore{Pool: pool, Timeout: appDB.QueryTimeout()}
 	svc := &apply.Service{
-		Store: &apply.PGStore{Pool: pool, Timeout: appDB.QueryTimeout()}, Keys: keys, DryRun: s.Apply.DryRun,
+		Store: store, Keys: keys, DryRun: s.Apply.DryRun,
 		Prefix: s.Apply.NumberPrefix, MaxAmountPaise: s.Apply.MaxAmountPaise, CancelEnabled: s.Apply.CancelEnabled, Allowed: s.Apply.PhoneAllowed,
 		Log: logging.Named(root, "app.apply"),
 	}
@@ -57,6 +58,11 @@ func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 		a.nse = c
 		svc.NSE, svc.Masters = c, &apply.LiveMasters{Fetch: c}
 		a.Log.Warn("APPLY_DRY_RUN=false: applications are sent to NSE eIPO", "eipo_env", s.Apply.EIPO.Env)
+	}
+	if s.Apply.CallbackPassword != nil {
+		if cb := apply.NewCallbacks(s.Apply.CallbackPassword.Reveal(), store, logging.Named(root, "app.callbacks")); cb != nil {
+			a.Callbacks = cb
+		}
 	}
 	a.Apply = svc
 	a.CanApply = func(u auth.User) bool { return svc.CanApply(u) }

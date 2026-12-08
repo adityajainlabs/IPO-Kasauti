@@ -436,3 +436,34 @@ func (s *PGStore) SaveAllotment(ctx context.Context, id string, qty, pricePaise 
 		allotment_checked_at = $4, updated_at = now() where id = $1`, id, qty, pricePaise, at)
 	return err
 }
+
+// --- callbacks (CallbackStore) ---
+
+func (s *PGStore) FindByNumber(ctx context.Context, symbol, number string) (string, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	var id string
+	err := s.Pool.QueryRow(ctx, `select id::text from public.applications
+		where application_number = $1 and symbol = $2 and not dry_run`, number, symbol).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}
+
+func (s *PGStore) UpdateDP(ctx context.Context, id, flag string, failCode, reason *string) error {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	_, err := s.Pool.Exec(ctx, `update public.applications set dp_ver_status = $2, dp_ver_fail_code = $3,
+		dp_ver_reason = $4, updated_at = now() where id = $1`, id, flag, failCode, reason)
+	return err
+}
+
+func (s *PGStore) UpdatePay(ctx context.Context, id string, status *int32, blockedPaise *int64, reason *string) error {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	_, err := s.Pool.Exec(ctx, `update public.applications set upi_payment_status = $2,
+		upi_amt_blocked = coalesce($3::bigint / 100.0, upi_amt_blocked), upi_pay_reason = $4, updated_at = now()
+		where id = $1`, id, status, blockedPaise, reason)
+	return err
+}
