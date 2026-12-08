@@ -85,6 +85,11 @@ func integrationTx(t *testing.T) pgx.Tx {
 	if err != nil {
 		t.Fatalf("seed snapshots: %v", err)
 	}
+	// registrar: ek mapped (chhote akshar + space bhi chale), ek bina mapping.
+	if _, err := tx.Exec(ctx, `update public.ipos set registrar = case id when $1::uuid then ' karvy ' else 'NEWREG' end
+		where id in ($1::uuid, $2::uuid)`, seedIDs[0], seedIDs[1]); err != nil {
+		t.Fatalf("seed registrar: %v", err)
+	}
 	if _, err := tx.Exec(ctx, "set local role ipo_api"); err != nil {
 		t.Skipf("SET ROLE ipo_api nahi hua (role nahi ya haq nahi): %T", err)
 	}
@@ -177,6 +182,24 @@ func TestIntegrationDetail(t *testing.T) {
 	}
 	if sme, err := repo.Get(ctx, seedIDs[1]); err != nil || sme.MinBidQuantity == nil || *sme.MinBidQuantity != 296 {
 		t.Fatalf("sme min_bid_quantity: %v %v", sme, err)
+	}
+	if d.RegistrarName == nil || *d.RegistrarName != "KFin Technologies" || *d.Registrar != " karvy " {
+		t.Fatalf("registrar_name %v", d.RegistrarName)
+	}
+	if sme, _ := repo.Get(ctx, seedIDs[1]); sme.RegistrarName == nil || *sme.RegistrarName != "NEWREG" {
+		t.Fatal("unmapped registrar must show the code")
+	}
+	if d, _ := repo.Get(ctx, seedIDs[2]); d.RegistrarName != nil {
+		t.Fatal("no registrar: null")
+	}
+	items, err := repo.List(ctx, ListParams{Statuses: DefaultStatuses, Fetch: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range items {
+		if it.ID == seedIDs[0] && (it.RegistrarName == nil || *it.RegistrarName != "KFin Technologies") {
+			t.Fatal("list registrar_name")
+		}
 	}
 	if d.CompanyName != "Seed Co A" || d.ISIN != nil || d.IssueType != "unknown" || d.UpdatedAt.IsZero() {
 		t.Fatalf("detail %+v", d)

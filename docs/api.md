@@ -178,7 +178,8 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos?status=open,upcoming&limit=2"
         "open_date": "2026-12-07",
         "close_date": "2026-12-09",
         "issue_size_shares": 12500000,
-        "min_investment": 14874.00
+        "min_investment": 14874.00,
+        "registrar_name": "KFin Technologies"
       },
       {
         "id": "a3f1b2c4-1d2e-4f50-8a9b-0c1d2e3f4a5b",
@@ -193,7 +194,8 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos?status=open,upcoming&limit=2"
         "open_date": "2026-12-12",
         "close_date": "2026-12-16",
         "issue_size_shares": 4800000,
-        "min_investment": 256000
+        "min_investment": 256000,
+        "registrar_name": "MAS Services"
       }
     ],
     "next_cursor": "eyJ2IjoxLCJyIjoxLCJrIjoyMDgwMCwiaSI6ImEzZjFi..."
@@ -268,11 +270,12 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7"
     "close_date": "2026-12-09",
     "allotment_date": "2026-12-10",
     "listing_date": null,
-    "registrar": "Example Registrar Pvt Ltd",
+    "registrar": "KARVY",
     "lead_managers": "Example Capital Ltd",
     "rhp_url": "https://example.com/rhp/safftile.pdf",
     "updated_at": "2026-12-08T11:45:00+05:30",
-    "min_investment": 14874.00
+    "min_investment": 14874.00,
+    "registrar_name": "KFin Technologies"
   }
 }
 ```
@@ -280,6 +283,7 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7"
 | Field | Matlab |
 |---|---|
 | `issue_type` | `ipo`, `fpo` ya `unknown` |
+| `registrar` / `registrar_name` | `registrar` = NSE ka chhota code (`KARVY`); `registrar_name` = poora naam (`KFin Technologies`). Hamare paas mapping na ho to `registrar_name` me code hi aata hai; registrar pata na ho to dono `null`. App `registrar_name` dikhaaye. List me bhi `registrar_name` aata hai. |
 | `min_bid_quantity` / `min_investment` | list wale jaise (upar dekhein) |
 | `issue_price` | final price (allotment ke baad); tab tak `null` |
 | `fresh_issue_shares` / `ofs_shares` | naye shares / Offer For Sale shares |

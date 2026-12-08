@@ -35,7 +35,7 @@ type fakeRepo struct {
 func summary(d ipos.IPODetail) ipos.IPOSummary {
 	return ipos.IPOSummary{ID: d.ID, CompanyName: d.CompanyName, Symbol: d.Symbol, Board: d.Board,
 		Status: d.Status, PriceMin: d.PriceMin, PriceMax: d.PriceMax, LotSize: d.LotSize, MinBidQuantity: d.MinBidQuantity,
-		OpenDate: d.OpenDate, CloseDate: d.CloseDate, IssueSizeShares: d.IssueSizeShares}
+		OpenDate: d.OpenDate, CloseDate: d.CloseDate, IssueSizeShares: d.IssueSizeShares, RegistrarName: d.RegistrarName}
 }
 
 // List mirrors the SQL: filter, order by (rank, key, id), keyset after the cursor, limit.
@@ -132,6 +132,8 @@ func fixtures() *fakeRepo {
 	items[0].PriceMax = nil // min_investment null-safe
 	minBid := int32(208)    // SME: 2 lot (lot 104)
 	items[3].MinBidQuantity = &minBid
+	items[3].Registrar, items[3].RegistrarName = strPtr("KARVY"), strPtr("KFin Technologies")
+	items[1].Registrar, items[1].RegistrarName = strPtr("NEWREG"), strPtr("NEWREG") // mapping nahi: code hi
 	return &fakeRepo{items: items, subs: map[string][]ipos.SubscriptionRow{
 		id(2): {
 			{Category: "QIB", Quantity: 1000, BidCount: 3, CapturedAt: time.Date(2026, 12, 8, 15, 0, 0, 0, ipos.IST)},
@@ -255,7 +257,7 @@ func TestListItemShape(t *testing.T) {
 	got, _ := json.Marshal(b.Data.Items[0])
 	want := `{"board":"sme","close_date":"2026-12-07","company_name":"Company 4 Ltd","id":"` + id(4) + `",` +
 		`"issue_size_shares":4000000,"lot_size":104,"min_bid_quantity":208,"min_investment":20904,"open_date":"2026-12-05",` +
-		`"price_max":100.5,"price_min":95,"status":"open","symbol":"CO4"}`
+		`"price_max":100.5,"price_min":95,"registrar_name":"KFin Technologies","status":"open","symbol":"CO4"}`
 	if string(got) != want {
 		t.Fatalf("item\n got %s\nwant %s", got, want)
 	}
@@ -392,13 +394,16 @@ func TestDetail(t *testing.T) {
 		"price_min", "price_max", "issue_price", "face_value", "lot_size", "issue_size_shares",
 		"fresh_issue_shares", "ofs_shares", "fresh_issue_amount", "ofs_amount", "pricing_method",
 		"open_date", "close_date", "allotment_date", "listing_date", "registrar", "lead_managers",
-		"rhp_url", "updated_at", "min_bid_quantity", "min_investment"} {
+		"rhp_url", "updated_at", "min_bid_quantity", "min_investment", "registrar_name"} {
 		if _, ok := b.Data[k]; !ok {
 			t.Fatalf("missing %q in %s", k, rec.Body)
 		}
 	}
-	if len(b.Data) != 28 {
-		t.Fatalf("want 28 fields, got %d", len(b.Data))
+	if len(b.Data) != 29 {
+		t.Fatalf("want 29 fields, got %d", len(b.Data))
+	}
+	if b.Data["registrar"] != "NEWREG" || b.Data["registrar_name"] != "NEWREG" {
+		t.Fatalf("registrar %v %v", b.Data["registrar"], b.Data["registrar_name"])
 	}
 	// min_bid_quantity nahi: lot 102 * 100.50
 	if b.Data["min_investment"] != 10251.0 || b.Data["isin"] != nil || b.Data["listing_date"] != nil {

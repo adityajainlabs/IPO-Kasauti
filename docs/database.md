@@ -537,3 +537,38 @@ Checked on a throwaway local PostgreSQL 18: both migrations apply after the earl
 partial unique indexes, checks and FK refuse bad rows; rollback in the wrong order and rollback
 with rows are refused; rollback then re-apply works; a second apply fails cleanly; the existing
 integration tests pass with both migrations applied.
+
+## 12. Registrars (`20261210000000`)
+
+NSE ipomaster gives only a short registrar code (`KARVY`, `LINK`, `MAS` ...). Table
+`public.registrars (code pk, full_name, website, created_at, updated_at)` maps it to a name;
+`ipo_public` gets `registrar_name = coalesce(registrars.full_name, ipos.registrar)` as its
+**last** column (28 columns), joined on `upper(btrim(ipos.registrar))`. An unmapped code shows as
+itself.
+
+| code | full_name | Source |
+|---|---|---|
+| `BIGSHARE` | Bigshare Services | seen in ipomaster (2026-12-08) |
+| `KARVY` | KFin Technologies | seen |
+| `LINK` | MUFG Intime India (Link Intime) | seen |
+| `MAS` | MAS Services | seen |
+| `INTEGRATED` | Integrated Registry Management | seen |
+| `MSPL` | Maashitla Securities | code seen (IEMLRR); **which registrar it is, is a guess** |
+| `SKYLINE`, `CAMEO`, `PURVA` | Skyline Financial Services, Cameo Corporate Services, Purva Sharegistry | **codes are guesses** (not seen yet) |
+
+`website` stays NULL until confirmed URLs are added.
+
+- Grants: RLS on, nothing for PUBLIC/anon/authenticated/`ipo_api`/`ipo_app`; `service_role`
+  all. The view is owner-rights, so `ipo_api` reads `registrar_name` without any grant on the
+  table. The view's grants (`ipo_api`, `ipo_app`, `service_role` SELECT) are unchanged.
+- Sync: after every run it lists codes in `ipos` (visible rows) that have no row in
+  `registrars`, logs a warning per code (`registrar mapping nahi`) and prints them in the report.
+  If the table does not exist yet it warns once and carries on.
+- New mapping: insert a row (as `service_role`/owner, or in a new migration); no deploy needed.
+- Order: apply **before** the new API (the API reads `registrar_name` and answers 500 on the IPO
+  endpoints without it). Not re-runnable. Rollback:
+  `supabase/scripts/rollback_20261210000000_create_registrars.sql` (drops and recreates both views
+  with the 27-column `ipo_public` and every grant, including `ipo_app` when the role exists, then
+  drops the table). `verify_access.sql` V14 checks it.
+- Checked on a local PostgreSQL 18: apply, `ipo_api` reads `registrar_name` but is refused on
+  `registrars`, rollback, apply again.

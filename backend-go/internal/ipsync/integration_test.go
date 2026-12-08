@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -214,6 +216,29 @@ func TestIntegrationStatusRefresh(t *testing.T) {
 		if st := one[string](t, tx, "select status from public.ipos where id = $1::uuid", id); st != c.want {
 			t.Fatalf("%s: %s, want %s", c.at, st, c.want)
 		}
+	}
+}
+
+func TestIntegrationUnmappedRegistrars(t *testing.T) {
+	ctx := context.Background()
+	tx := begin(t, connect(t))
+	s, err := Run(ctx, tx, newFake(t), Options{Now: runAt, SkipSubscription: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Fixture ke dono naam mapping me nahi; KARVY wala hota to list me na aata.
+	if !slices.Contains(s.UnmappedRegistrars, "EXAMPLE REGISTRAR PVT LTD") || !slices.Contains(s.UnmappedRegistrars, "OTHER REGISTRAR LIMITED") {
+		t.Fatalf("unmapped %v", s.UnmappedRegistrars)
+	}
+	if _, err := tx.Exec(ctx, "insert into public.registrars (code, full_name) values ('OTHER REGISTRAR LIMITED', 'Other Registrar')"); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Run(ctx, tx, newFake(t), Options{Now: runAt.Add(time.Hour), SkipSubscription: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(s.UnmappedRegistrars, "OTHER REGISTRAR LIMITED") || !strings.Contains(strings.Join(s.Report(), " "), "registrar mapping nahi") {
+		t.Fatalf("after mapping %v", s.UnmappedRegistrars)
 	}
 }
 

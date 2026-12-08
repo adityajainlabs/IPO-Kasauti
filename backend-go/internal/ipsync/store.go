@@ -259,3 +259,28 @@ func ConnConfig(databaseURL string, connectTimeout time.Duration) (*pgx.ConnConf
 	cfg.DescriptionCacheCapacity = 0
 	return cfg, nil
 }
+
+// unmappedRegistrarsSQL: ipos ke registrar codes jinki registrars me row nahi (registrar_name =
+// code hi dikhega). Sirf ipo_public me dikhne wale rows.
+const unmappedRegistrarsSQL = `select distinct upper(btrim(i.registrar)) as code
+from public.ipos i
+where not i.needs_review and nullif(btrim(i.registrar), '') is not null
+  and not exists (select 1 from public.registrars r where r.code = upper(btrim(i.registrar)))
+order by code`
+
+// unmappedRegistrars: registrars table na ho (migration 20261210000000 nahi lagi) to nil, false.
+func unmappedRegistrars(ctx context.Context, tx pgx.Tx) ([]string, bool, error) {
+	var exists bool
+	if err := tx.QueryRow(ctx, `select to_regclass('public.registrars') is not null`).Scan(&exists); err != nil {
+		return nil, false, dbError("registrars", err)
+	}
+	if !exists {
+		return nil, false, nil
+	}
+	rows, err := tx.Query(ctx, unmappedRegistrarsSQL)
+	if err != nil {
+		return nil, false, dbError("registrars", err)
+	}
+	codes, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	return codes, true, dbError("registrars", err)
+}

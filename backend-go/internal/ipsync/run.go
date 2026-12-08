@@ -45,7 +45,9 @@ type Summary struct {
 	CatwiseSymbols, CatwiseFailed             int
 	Snapshots, SnapshotDuplicates             int
 	Changes                                   []Change
-	DryRun, SubscriptionSkipped               bool
+	// UnmappedRegistrars: registrar codes jinka poora naam registrars me nahi.
+	UnmappedRegistrars          []string
+	DryRun, SubscriptionSkipped bool
 }
 
 // Line: ek line ka saar.
@@ -145,6 +147,18 @@ func Run(ctx context.Context, tx pgx.Tx, nse NSE, opt Options) (Summary, error) 
 		return sum, err
 	}
 
+	codes, ok, err := unmappedRegistrars(ctx, tx)
+	if err != nil {
+		return sum, err
+	}
+	if !ok {
+		log.WarnContext(ctx, "registrars table nahi: migration 20261210000000 lagao (registrar_name = code)")
+	}
+	for _, c := range codes {
+		log.WarnContext(ctx, "registrar mapping nahi: registrars me row jodo", "code", c)
+	}
+	sum.UnmappedRegistrars = codes
+
 	if !opt.DryRun {
 		keys := make([]SourceKey, 0, len(subs))
 		for k := range subs {
@@ -189,6 +203,9 @@ func (s Summary) Report() []string {
 	}
 	for _, st := range s.StatusChanges {
 		out = append(out, "  status "+st)
+	}
+	if len(s.UnmappedRegistrars) > 0 {
+		out = append(out, "  registrar mapping nahi (registrars me jodo): "+strings.Join(s.UnmappedRegistrars, ", "))
 	}
 	return out
 }

@@ -80,7 +80,7 @@ const (
 
 const listSQL = `
 select id::text, company_name, symbol, board, status, price_min::text, price_max::text, lot_size,
-       open_date, close_date, issue_size_shares, min_bid_quantity
+       open_date, close_date, issue_size_shares, min_bid_quantity, registrar_name
 from (select *, ` + rankSQL + ` as srank, ` + keySQL + ` as skey from public.ipo_public) p
 where status = any($1::text[])
   and ($2::text is null or board = $2::text)
@@ -94,7 +94,7 @@ select id::text, company_name, symbol, isin, board, issue_type, status,
        price_min::text, price_max::text, issue_price::text, face_value::text, lot_size,
        issue_size_shares, fresh_issue_shares, ofs_shares, fresh_issue_amount::text, ofs_amount::text,
        pricing_method, open_date, close_date, allotment_date, listing_date,
-       registrar, lead_managers, rhp_url, updated_at, min_bid_quantity
+       registrar, lead_managers, rhp_url, updated_at, min_bid_quantity, registrar_name
 from public.ipo_public
 where id = $1::uuid`
 
@@ -138,7 +138,7 @@ func (r *PGRepository) List(ctx context.Context, p ListParams) ([]IPOSummary, er
 			openDate, closeDt  pgtype.Date
 		)
 		if err := rows.Scan(&it.ID, &it.CompanyName, &it.Symbol, &it.Board, &it.Status,
-			&priceMin, &priceMax, &it.LotSize, &openDate, &closeDt, &it.IssueSizeShares, &it.MinBidQuantity); err != nil {
+			&priceMin, &priceMax, &it.LotSize, &openDate, &closeDt, &it.IssueSizeShares, &it.MinBidQuantity, &it.RegistrarName); err != nil {
 			return nil, r.fail(ctx, "list", err)
 		}
 		it.PriceMin, it.PriceMax = decimal(priceMin), decimal(priceMax)
@@ -168,7 +168,7 @@ func (r *PGRepository) Get(ctx context.Context, id string) (*IPODetail, error) {
 		&d.IssueType, &d.Status, &priceMin, &priceMax, &issuePrice, &faceValue, &d.LotSize,
 		&d.IssueSizeShares, &d.FreshIssueShares, &d.OFSShares, &freshAmount, &ofsAmount,
 		&d.PricingMethod, &openDate, &closeDt, &allotDt, &listDt,
-		&d.Registrar, &d.LeadManagers, &d.RHPURL, &d.UpdatedAt, &d.MinBidQuantity)
+		&d.Registrar, &d.LeadManagers, &d.RHPURL, &d.UpdatedAt, &d.MinBidQuantity, &d.RegistrarName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

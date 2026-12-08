@@ -110,6 +110,7 @@ type IPOSummary struct {
 	OpenDate        Date     `json:"open_date"`
 	CloseDate       *Date    `json:"close_date" nullable:"true"`
 	IssueSizeShares *int64   `json:"issue_size_shares"`
+	RegistrarName   *string  `json:"registrar_name" doc:"Registrar's full name (NSE gives a short code); the code itself when we have no mapping; null if unknown"`
 	MinInvestment   *Decimal `json:"min_investment" nullable:"true" doc:"price_max * coalesce(min_bid_quantity, lot_size): the cheapest valid bid; null if unknown"`
 }
 
@@ -138,10 +139,11 @@ type IPODetail struct {
 	CloseDate        *Date     `json:"close_date" nullable:"true"`
 	AllotmentDate    *Date     `json:"allotment_date" nullable:"true"`
 	ListingDate      *Date     `json:"listing_date" nullable:"true"`
-	Registrar        *string   `json:"registrar"`
+	Registrar        *string   `json:"registrar" doc:"NSE's short registrar code, e.g. KARVY"`
 	LeadManagers     *string   `json:"lead_managers"`
 	RHPURL           *string   `json:"rhp_url"`
 	UpdatedAt        time.Time `json:"updated_at"`
+	RegistrarName    *string   `json:"registrar_name" doc:"Registrar's full name; the code itself when we have no mapping; null if unknown"`
 	MinInvestment    *Decimal  `json:"min_investment" nullable:"true" doc:"price_max * coalesce(min_bid_quantity, lot_size): the cheapest valid bid; null if unknown"`
 }
 

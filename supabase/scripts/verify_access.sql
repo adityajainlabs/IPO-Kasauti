@@ -10,6 +10,7 @@
 --   F1      function policy audit
 --   M1-M2   flagged-IPO review monitoring
 --   DRIFT   after 20261204000100: raises an error if the hardening has been undone
+--   V14     after 20261210000000: registrars (only service_role) and ipo_public.registrar_name
 
 -- V1 platform facts --------------------------------------------------------------------------
 select current_setting('server_version') as pg_version,
@@ -268,3 +269,21 @@ select c.relname, c.relrowsecurity as rls, c.relforcerowsecurity as force_rls,
   from pg_class c
  where c.oid in (select to_regclass(n) from unnest(array['public.applications', 'public.application_bids',
                  'public.application_events', 'public.eipo_job_state']) n where to_regclass(n) is not null);
+
+-- V14 registrars (20261210000000) ---------------------------------------------------------------
+-- Ummeed: public/anon/authenticated/ipo_api/ipo_app sab false; RLS true; ipo_public ka aakhri
+-- column registrar_name. unmapped = ipo_public me dikhne wale codes jinki mapping nahi (jodo).
+select r.role,
+       has_table_privilege(r.role, 'public.registrars', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') as registrars_any
+  from (values ('public'), ('anon'), ('authenticated'), ('ipo_api'), ('ipo_app')) as r(role)
+ where to_regclass('public.registrars') is not null
+   and (r.role = 'public' or exists (select 1 from pg_roles where rolname = r.role));
+select (select relrowsecurity from pg_class where oid = to_regclass('public.registrars')) as registrars_rls,
+       (select attname from pg_attribute where attrelid = 'public.ipo_public'::regclass and attnum > 0
+          and not attisdropped order by attnum desc limit 1) as ipo_public_last_column;
+select upper(btrim(registrar)) as unmapped_code, count(*) as ipos
+  from public.ipos i
+ where to_regclass('public.registrars') is not null and not needs_review
+   and nullif(btrim(registrar), '') is not null
+   and upper(btrim(registrar)) not in (select code from public.registrars)
+ group by 1 order by 1;

@@ -113,3 +113,81 @@ func TestMinBidQuantityRollbackText(t *testing.T) {
 		t.Fatal("rollback cascade/drop table na kare")
 	}
 }
+
+// contract27: 20261208000100 ke baad ka ipo_public (i. prefix ke bina).
+const contract27 = contract26 + ", min_bid_quantity"
+
+func prefixed(cols string) string {
+	parts := strings.Split(cols, ", ")
+	for i, p := range parts {
+		parts[i] = "i." + p
+	}
+	return strings.Join(parts, ", ")
+}
+
+func TestRegistrarsMigrationText(t *testing.T) {
+	sql := sqlText(t, "../../../supabase/migrations/20261210000000_create_registrars.sql")
+	for _, want := range []string{
+		"create table public.registrars (",
+		"alter table public.registrars enable row level security;",
+		"revoke all on public.registrars from public, anon, authenticated;",
+		"revoke all on public.registrars from ipo_api;",
+		"grant all on public.registrars to service_role;",
+		"('karvy', 'kfin technologies')",
+		"('link', 'mufg intime india (link intime)')",
+		"create or replace view public.ipo_public with (security_invoker = false, security_barrier = true) as select " +
+			prefixed(contract27) + ", coalesce(r.full_name, i.registrar) as registrar_name from public.ipos i " +
+			"left join public.registrars r on r.code = upper(btrim(i.registrar)) where not i.needs_review;",
+		"'min_bid_quantity', 'registrar_name'];",
+		"raise exception 'ipo_api lost select on ipo_public'",
+		"values ('20261210000000', 'create_registrars') on conflict do nothing",
+		"apply 20261208000100_add_min_bid_quantity.sql first",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Fatalf("migration me nahi: %s", want)
+		}
+	}
+	// ipo_api/ipo_app ko registrars par kabhi grant nahi; view grants chhue nahi jaate.
+	for _, bad := range []string{"grant select on public.registrars", "to ipo_api", "to ipo_app", "on public.ipo_public to", "drop "} {
+		if strings.Contains(sql, bad) {
+			t.Fatalf("migration me nahi hona chahiye: %q", bad)
+		}
+	}
+	// Anumaan wale codes comment me pakke nahi likhe gaye.
+	raw, _ := os.ReadFile("../../../supabase/migrations/20261210000000_create_registrars.sql")
+	for _, code := range []string{"'MSPL'", "'SKYLINE'", "'CAMEO'", "'PURVA'"} {
+		if !regexp.MustCompile(code + `[^\n]*-- ANUMAAN`).Match(raw) {
+			t.Fatalf("%s ke saath ANUMAAN comment nahi", code)
+		}
+	}
+}
+
+func TestRegistrarsRollbackText(t *testing.T) {
+	sql := sqlText(t, "../../../supabase/scripts/rollback_20261210000000_create_registrars.sql")
+	order := []string{
+		"20261210000100 lagi hai",
+		"drop view public.ipo_subscription_latest;",
+		"drop view public.ipo_public;",
+		"create view public.ipo_public with (security_invoker = false, security_barrier = true) as select " +
+			contract27 + " from public.ipos where not needs_review;",
+		"revoke all on public.ipo_public from public, anon, authenticated, service_role;",
+		"grant select on public.ipo_public to ipo_api, service_role;",
+		"grant select on public.ipo_public to ipo_app",
+		"create view public.ipo_subscription_latest",
+		"grant select on public.ipo_subscription_latest to ipo_api, service_role;",
+		"drop table public.registrars;",
+		"delete from supabase_migrations.schema_migrations where version = '20261210000000';",
+		"commit;",
+	}
+	at := 0
+	for _, want := range order {
+		i := strings.Index(sql[at:], want)
+		if i < 0 {
+			t.Fatalf("rollback me (is kram me) nahi: %s", want)
+		}
+		at += i + len(want)
+	}
+	if strings.Contains(sql, "cascade") {
+		t.Fatal("rollback cascade na kare")
+	}
+}
