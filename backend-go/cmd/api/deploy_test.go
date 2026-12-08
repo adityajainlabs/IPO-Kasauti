@@ -194,6 +194,38 @@ func TestDeployFiles(t *testing.T) {
 			}
 		}
 	}
+	// rollback.sh: --yes (update.ps1 ka apne-aap rollback), bina --yes par sawaal.
+	rb := readDeploy(t, "rollback.sh")
+	for _, want := range []string{"--yes) YES=1", `if [ "$YES" -eq 0 ]; then`, "</dev/tty", "systemctl restart ipo-api.service"} {
+		if !strings.Contains(rb, want) {
+			t.Errorf("rollback.sh: %q nahi", want)
+		}
+	}
+
+	// update.ps1: kram (git -> migration sawaal -> build -> scp -> install -> smoke -> rollback); NSE,
+	// env files aur force kuch nahi.
+	up := readDeploy(t, "update.ps1")
+	// Help comment me bhi ye shabd hain: isliye code ki asli lines se milao.
+	order := []string{"git status --porcelain", "git rev-parse origin/main", "Read-Host \"Nayi migration",
+		`(Join-Path $PSScriptRoot "build.ps1")`, "scp -q", "sha256sum --quiet", "sudo bash deploy/install.sh",
+		"if (Invoke-Smoke)", "rollback.sh $($prev.Version) --yes"}
+	if !strings.Contains(up, "smoke-test.sh $BaseUrl") {
+		t.Error("update.ps1: smoke-test.sh $BaseUrl nahi")
+	}
+	last := -1
+	for _, want := range order {
+		i := strings.Index(up, want)
+		if i < 0 || i < last {
+			t.Errorf("update.ps1: %q nahi ya galat kram me", want)
+		}
+		last = i
+	}
+	for _, bad := range []string{"eipo-probe", "probe.sh", "enable --now", "api.env", "--force"} {
+		if strings.Contains(up, bad) {
+			t.Errorf("update.ps1 me %q (NSE / env / git push update ka kaam nahi)", bad)
+		}
+	}
+
 	for _, want := range []string{"--dry-run", "'yes'", "sport = :$API_PORT", "/etc/nginx/sites-available/", "install -m 600",
 		`[ -f "$ETC/$e.env" ] || install -m 600`, `die "bundle linux/${ARCH:-amd64} ka hai`} {
 		if !strings.Contains(inst, want) {

@@ -178,6 +178,35 @@ sudo nginx -t
 
 ## 2. Update
 
+Windows par, repo ki jad se, ek command:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\update.ps1
+# doosra server / URL: -Server ubuntu@<ip> -BaseUrl https://api.ipolagao.com   (default yahi + -Arch arm64)
+```
+
+Ye kram se karta hai, aur koi bhi kadam fail ho to wahin ruk jaata hai:
+
+1. **Git:** tree saaf (untracked bhi nahi), branch `main`, aur `git fetch` ke baad `HEAD == origin/main`.
+   Warna ruk jaata hai; server par wahi jaata hai jo `main` par hai.
+2. **Migration:** server ki chalu release ka commit padhta hai aur uske baad aayi nayi/badli
+   `supabase/migrations/*` dikhata hai. Phir poochhta hai *"Nayi migration Supabase SQL Editor me chala
+   di? (y/n)"*. `n` = ruk (kuch nahi badla). Migration ye script **nahi** chalati.
+3. **Build:** `build.ps1 -Arch arm64` (go vet + go test bhi).
+4. **scp** tar.gz → server `~/`.
+5. **Kholna** `~/ipo-kasauti-<version>-arm64/` me + `SHA256SUMS` jaanch.
+6. **`install.sh`** `ssh -t` se: wahi list aur har kadam par alag `yes`, jo aap khud likhte ho.
+7. **Smoke test** server se: `smoke-test.sh https://api.ipolagao.com` (3 koshish, 10s gap).
+   - PASS: server ki `~/ipo-kasauti-<version>*` saaf, "Ho gaya".
+   - FAIL: **pichhli release par apne aap rollback** (`rollback.sh <pichhla> --yes`, jo `ipo-api` restart
+     karta hai), phir smoke test dobara, aur batata hai ki purani release par PASS hua ya nahi. Exit 1. Naya
+     release dir jaanch ke liye server par rehta hai. **DB migration wapas nahi hoti** (§3).
+
+Ye script NSE ko kuch nahi bhejti: probe, sync aur timers nahi chhuti, aur `/etc/ipo-kasauti/*.env` bhi nahi.
+ssh key se login chahiye (`BatchMode`); `install.sh` aur rollback me `sudo` password maang sakta hai.
+
+Haath se (script ke bina), wahi kadam:
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File deploy\build.ps1 -Arch arm64
 scp dist\ipo-kasauti-<version>-arm64.tar.gz ubuntu@<server-ip>:~/
@@ -201,6 +230,7 @@ bash deploy/smoke-test.sh
 ```sh
 sudo bash /opt/ipo-kasauti/current/deploy/rollback.sh             # releases ki list (* = chalu)
 sudo bash /opt/ipo-kasauti/current/deploy/rollback.sh <version>   # dikhata hai, "yes" par badalta hai
+# --yes: bina sawaal (update.ps1 smoke FAIL par yahi chalata hai)
 bash /opt/ipo-kasauti/current/deploy/smoke-test.sh
 ```
 
@@ -294,7 +324,7 @@ sudo -u ipokasauti sh -c 'cd /var/lib/ipo-kasauti && /opt/ipo-kasauti/current/bi
    kar sakta hai, `APPLY_ALLOWED_EMAILS` ignore. Kram se, har step ke baad ruk kar jaanch:
    - [ ] Team ka asli order (step 7) theek gaya: `submitted`, UPI mandate aaya.
    - [ ] `eipo-probe` server se **ek baar** pass (step 3). 403 / login fail = yahin ruko.
-   - [ ] Naya build deploy (`build.ps1 -Arch arm64`, scp, `install.sh`); `/version` me naya commit.
+   - [ ] Naya build deploy (`deploy\update.ps1`, §2); `readlink /opt/ipo-kasauti/current` me naya version.
    - [ ] `api.env` ka backup: `sudo install -d -m 700 /var/backups/ipo-kasauti` phir
          `sudo cp -p /etc/ipo-kasauti/api.env /var/backups/ipo-kasauti/api.env.$(date +%Y%m%d-%H%M%S)`.
    - [ ] `api.env` me sirf ye keys (baaki lines/secrets mat chhuo, values print mat karo):

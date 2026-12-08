@@ -4,9 +4,22 @@
 #
 #   sudo bash /opt/ipo-kasauti/current/deploy/rollback.sh            # releases ki list
 #   sudo bash /opt/ipo-kasauti/current/deploy/rollback.sh <version>  # dikhaata hai, "yes" ke baad badalta
+#   sudo bash .../rollback.sh <version> --yes   # bina sawaal (update.ps1 ka apne-aap rollback)
 set -euo pipefail
 OPT=/opt/ipo-kasauti
 die() { echo "ROKA: $*" >&2; exit 1; }
+
+YES=0
+ARGS=()
+for a in "$@"; do
+  case "$a" in
+    --yes) YES=1 ;;
+    -*) die "anjaana flag: $a" ;;
+    *) ARGS+=("$a") ;;
+  esac
+done
+set -- "${ARGS[@]+"${ARGS[@]}"}"
+[ $# -le 1 ] || die "sirf ek version do"
 
 CUR=$(readlink "$OPT/current" 2>/dev/null || true)
 if [ $# -eq 0 ]; then
@@ -28,8 +41,10 @@ REL="$OPT/releases/$V"
 
 echo "current: ${CUR:-(nahi)} -> $REL"
 echo "phir: systemctl restart ipo-api (timers agle run me naya current lenge)"
-read -r -p "Aage badhein? poora 'yes' likho: " ans </dev/tty
-[ "$ans" = "yes" ] || { echo "Ruk gaya. Kuch nahi badla."; exit 1; }
+if [ "$YES" -eq 0 ]; then
+  read -r -p "Aage badhein? poora 'yes' likho: " ans </dev/tty
+  [ "$ans" = "yes" ] || { echo "Ruk gaya. Kuch nahi badla."; exit 1; }
+fi
 
 ln -sfn "$REL" "$OPT/.current.tmp"
 mv -Tf "$OPT/.current.tmp" "$OPT/current"
