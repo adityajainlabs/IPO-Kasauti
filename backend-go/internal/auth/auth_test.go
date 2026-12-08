@@ -1,0 +1,371 @@
+package auth
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/base64"
+	"encoding/json"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+)
+
+const (
+	testIssuer   = "https://securetoken.google.com/demo-project"
+	testAudience = "demo-project"
+)
+
+var (
+	keyOnce sync.Once
+	rsaKey  *rsa.PrivateKey
+	rsaKey2 *rsa.PrivateKey
+)
+
+func keys(t *testing.T) (*rsa.PrivateKey, *rsa.PrivateKey) {
+	t.Helper()
+	keyOnce.Do(func() {
+		rsaKey, _ = rsa.GenerateKey(rand.Reader, 2048)
+		rsaKey2, _ = rsa.GenerateKey(rand.Reader, 2048)
+	})
+	return rsaKey, rsaKey2
+}
+
+// fakeJWKS: nakli Google JWKS. keys map kid -> public key; hits gine jaate hain.
+type fakeJWKS struct {
+	mu           sync.Mutex
+	keys         map[string]*rsa.PublicKey
+	cacheControl string
+	status       int
+	hits         atomic.Int32
+	srv          *httptest.Server
+}
+
+func newFakeJWKS(t *testing.T, keys map[string]*rsa.PublicKey) *fakeJWKS {
+	f := &fakeJWKS{keys: keys, cacheControl: "public, max-age=3600", status: 200}
+	f.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		f.hits.Add(1)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if f.status != 200 {
+			w.WriteHeader(f.status)
+			return
+		}
+		var out struct {
+			Keys []map[string]string `json:"keys"`
+		}
+		for kid, pk := range f.keys {
+			out.Keys = append(out.Keys, map[string]string{
+				"kty": "RSA", "alg": "RS256", "use": "sig", "kid": kid,
+				"n": base64.RawURLEncoding.EncodeToString(pk.N.Bytes()),
+				"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(pk.E)).Bytes()),
+			})
+		}
+		w.Header().Set("Cache-Control", f.cacheControl)
+		_ = json.NewEncoder(w).Encode(out)
+	}))
+	t.Cleanup(f.srv.Close)
+	return f
+}
+
+func (f *fakeJWKS) set(fn func(f *fakeJWKS)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fn(f)
+}
+
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
+
+var base = time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
+
+func newVerifier(t *testing.T, f *fakeJWKS, c *clock) *Verifier {
+	t.Helper()
+	v, err := NewVerifier(Config{JWKSURL: f.srv.URL, Issuer: testIssuer, Audience: testAudience,
+		HTTPClient: f.srv.Client(), Now: c.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func goodClaims(now time.Time) jwt.MapClaims {
+	return jwt.MapClaims{
+		"iss": testIssuer, "aud": testAudience, "sub": "uid-123",
+		"iat": now.Add(-time.Minute).Unix(), "exp": now.Add(59 * time.Minute).Unix(),
+		"auth_time":    now.Add(-time.Hour).Unix(),
+		"phone_number": "+919876543210",
+	}
+}
+
+func sign(t *testing.T, key *rsa.PrivateKey, kid string, c jwt.MapClaims) string {
+	t.Helper()
+	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, c)
+	if kid != "" {
+		tok.Header["kid"] = kid
+	}
+	s, err := tok.SignedString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestVerifyValidFirebaseToken(t *testing.T) {
+	k1, _ := keys(t)
+	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
+	c := &clock{base}
+	v := newVerifier(t, f, c)
+	u, err := v.Verify(context.Background(), sign(t, k1, "k1", goodClaims(c.t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.ID != "uid-123" || u.Phone != "+919876543210" {
+		t.Fatalf("user %+v", u)
+	}
+	// Doosri baar: cache se, JWKS dobara nahi.
+	if _, err := v.Verify(context.Background(), sign(t, k1, "k1", goodClaims(c.t))); err != nil {
+		t.Fatal(err)
+	}
+	if f.hits.Load() != 1 {
+		t.Fatalf("jwks hits %d, want 1", f.hits.Load())
+	}
+}
+
+func TestVerifyRejects(t *testing.T) {
+	k1, k2 := keys(t)
+	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
+	c := &clock{base}
+	now := c.t
+	with := func(mut func(jwt.MapClaims)) jwt.MapClaims {
+		cl := goodClaims(now)
+		mut(cl)
+		return cl
+	}
+	hs, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, goodClaims(now)).SignedString([]byte("secret"))
+	ecKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	esTok := jwt.NewWithClaims(jwt.SigningMethodES256, goodClaims(now))
+	esTok.Header["kid"] = "k1"
+	es, _ := esTok.SignedString(ecKey)
+	none, _ := jwt.NewWithClaims(jwt.SigningMethodNone, goodClaims(now)).SignedString(jwt.UnsafeAllowNoneSignatureType)
+
+	cases := map[string]string{
+		"expired":             sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["exp"] = now.Add(-2 * time.Minute).Unix() })),
+		"no exp":              sign(t, k1, "k1", with(func(c jwt.MapClaims) { delete(c, "exp") })),
+		"iat future":          sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["iat"] = now.Add(5 * time.Minute).Unix() })),
+		"no iat":              sign(t, k1, "k1", with(func(c jwt.MapClaims) { delete(c, "iat") })),
+		"no auth_time":        sign(t, k1, "k1", with(func(c jwt.MapClaims) { delete(c, "auth_time") })),
+		"auth_time future":    sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["auth_time"] = now.Add(5 * time.Minute).Unix() })),
+		"wrong issuer":        sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["iss"] = "https://securetoken.google.com/other" })),
+		"wrong audience":      sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["aud"] = "other" })),
+		"empty sub":           sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["sub"] = "" })),
+		"blank sub":           sign(t, k1, "k1", with(func(c jwt.MapClaims) { c["sub"] = "   " })),
+		"no kid":              sign(t, k1, "", goodClaims(now)),
+		"unknown kid":         sign(t, k1, "nope", goodClaims(now)),
+		"wrong key, same kid": sign(t, k2, "k1", goodClaims(now)),
+		"HS256":               hs,
+		"ES256":               es,
+		"none":                none,
+		"malformed":           "not.a.jwt",
+	}
+	v := newVerifier(t, f, c)
+	for name, tok := range cases {
+		if _, err := v.Verify(context.Background(), tok); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestClockSkewLeeway(t *testing.T) {
+	k1, _ := keys(t)
+	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
+	c := &clock{base}
+	v := newVerifier(t, f, c)
+	cl := goodClaims(c.t)
+	cl["exp"] = c.t.Add(-30 * time.Second).Unix() // 60s ke andar
+	cl["iat"] = c.t.Add(30 * time.Second).Unix()
+	cl["auth_time"] = c.t.Add(30 * time.Second).Unix()
+	if _, err := v.Verify(context.Background(), sign(t, k1, "k1", cl)); err != nil {
+		t.Fatalf("within leeway: %v", err)
+	}
+}
+
+func TestBadPhoneClaimIsDropped(t *testing.T) {
+	k1, _ := keys(t)
+	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
+	c := &clock{base}
+	v := newVerifier(t, f, c)
+	for _, p := range []any{"9876543210", "+91 98765 43210", 919876543210, ""} {
+		cl := goodClaims(c.t)
+		cl["phone_number"] = p
+		u, err := v.Verify(context.Background(), sign(t, k1, "k1", cl))
+		if err != nil || u.Phone != "" {
+			t.Fatalf("%v: %+v %v", p, u, err)
+		}
+	}
+	cl := goodClaims(c.t)
+	delete(cl, "phone_number")
+	cl["phone"] = "+919876543210" // Supabase wala naam: nahi padhte
+	if u, _ := v.Verify(context.Background(), sign(t, k1, "k1", cl)); u.Phone != "" {
+		t.Fatal("phone claim must be ignored")
+	}
+}
+
+func TestKeyRotationRefreshesOnceForUnknownKID(t *testing.T) {
+	k1, k2 := keys(t)
+	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
+	c := &clock{base}
+	v := newVerifier(t, f, c)
+	if _, err := v.Verify(context.Background(), sign(t, k1, "k1", goodClaims(c.t))); err != nil {
+		t.Fatal(err)
+	}
+	// Google ne nayi key daali.
+	f.set(func(f *fakeJWKS) { f.keys["k2"] = &k2.PublicKey })
+	c.t = c.t.Add(2 * time.Minute)
+	if _, err := v.Verify(context.Background(), sign(t, k2, "k2", goodClaims(c.t))); err != nil {
+		t.Fatalf("rotated key: %v", err)
+	}
+	if f.hits.Load() != 2 {
+		t.Fatalf("hits %d, want 2", f.hits.Load())
+	}
+	// Nakli kid turant: abhi fetch hua tha, isliye nahi.
+	_, _ = v.Verify(context.Background(), sign(t, k1, "bogus", goodClaims(c.t)))
+	if f.hits.Load() != 2 {
+		t.Fatalf("hits %d, want 2", f.hits.Load())
+	}
+	// Minute baad nakli kid baar-baar: sirf ek fetch.
+	c.t = c.t.Add(2 * time.Minute)
+	for range 5 {
+		_, _ = v.Verify(context.Background(), sign(t, k1, "bogus", goodClaims(c.t)))
+	}
+	if f.hits.Load() != 3 {
+		t.Fatalf("hits %d, want 3 (one refresh for unknown kid)", f.hits.Load())
+	}
+}
+
+func TestCacheControlMaxAgeDecidesRefresh(t *testing.T) {
+	k1, _ := keys(t)
+	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
+	f.set(func(f *fakeJWKS) { f.cacheControl = "public, max-age=600, must-revalidate" })
+	c := &clock{base}
+	v := newVerifier(t, f, c)
+	ok := func() {
+		t.Helper()
+		if _, err := v.Verify(context.Background(), sign(t, k1, "k1", goodClaims(c.t))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ok()
+	c.t = c.t.Add(9 * time.Minute)
+	ok()
+	if f.hits.Load() != 1 {
+		t.Fatalf("hits %d within max-age", f.hits.Load())
+	}
+	c.t = c.t.Add(2 * time.Minute) // 11 min > 600s
+	ok()
+	if f.hits.Load() != 2 {
+		t.Fatalf("hits %d after max-age", f.hits.Load())
+	}
+	// Refresh fail ho to purani keys chalti rahein.
+	f.set(func(f *fakeJWKS) { f.status = 500 })
+	c.t = c.t.Add(11 * time.Minute)
+	ok()
+}
+
+func TestJWKSDownMeansReject(t *testing.T) {
+	k1, _ := keys(t)
+	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
+	f.set(func(f *fakeJWKS) { f.status = 503 })
+	c := &clock{base}
+	v := newVerifier(t, f, c)
+	for range 3 {
+		if _, err := v.Verify(context.Background(), sign(t, k1, "k1", goodClaims(c.t))); err == nil {
+			t.Fatal("accepted without keys")
+		}
+	}
+	if f.hits.Load() != 1 {
+		t.Fatalf("hits %d, want 1 (no hammering)", f.hits.Load())
+	}
+	f.set(func(f *fakeJWKS) { f.status = 200 })
+	c.t = c.t.Add(61 * time.Second)
+	if _, err := v.Verify(context.Background(), sign(t, k1, "k1", goodClaims(c.t))); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCacheTTL(t *testing.T) {
+	cases := map[string]time.Duration{
+		"":                           time.Hour,
+		"public, max-age=19858":      19858 * time.Second,
+		"max-age=5":                  time.Minute,
+		"max-age=9999999":            24 * time.Hour,
+		"no-cache":                   time.Minute,
+		"public, max-age=abc":        time.Hour,
+		"public, must-revalidate":    time.Hour,
+		`public, max-age="600", x=1`: 10 * time.Minute,
+	}
+	for h, want := range cases {
+		if got := cacheTTL(h); got != want {
+			t.Errorf("%q: %v want %v", h, got, want)
+		}
+	}
+}
+
+func TestParseJWKSSkipsWeakAndForeignKeys(t *testing.T) {
+	small, _ := rsa.GenerateKey(rand.Reader, 1024)
+	enc := func(pk *rsa.PublicKey) (string, string) {
+		return base64.RawURLEncoding.EncodeToString(pk.N.Bytes()), base64.RawURLEncoding.EncodeToString(big.NewInt(int64(pk.E)).Bytes())
+	}
+	k1, _ := keys(t)
+	n1, e1 := enc(&k1.PublicKey)
+	ns, es := enc(&small.PublicKey)
+	body, _ := json.Marshal(map[string]any{"keys": []map[string]string{
+		{"kty": "RSA", "kid": "good", "n": n1, "e": e1},
+		{"kty": "RSA", "kid": "small", "n": ns, "e": es},
+		{"kty": "RSA", "kid": "enc", "use": "enc", "n": n1, "e": e1},
+		{"kty": "RSA", "kid": "ps", "alg": "PS256", "n": n1, "e": e1},
+		{"kty": "EC", "kid": "ec"},
+		{"kty": "RSA", "n": n1, "e": e1},
+	}})
+	got, err := parseJWKS(body)
+	if err != nil || len(got) != 1 || got["good"] == nil {
+		t.Fatalf("%v %v", got, err)
+	}
+	if _, err := parseJWKS([]byte(`{"keys":[]}`)); err == nil {
+		t.Fatal("empty set accepted")
+	}
+}
+
+func TestParsePhoneAndMask(t *testing.T) {
+	for in, want := range map[string]string{
+		"+919876543210": "+919876543210", " +919876543210 ": "+919876543210",
+		"919876543210": "", "+91 9876543210": "", "+0123456789": "", "+1234567": "",
+	} {
+		if got, _ := ParsePhone(in); got != want {
+			t.Errorf("%q: %q want %q", in, got, want)
+		}
+	}
+	if m := MaskPhone("+919876543210"); m != "+91******3210" {
+		t.Fatal(m)
+	}
+}
+
+func TestBearer(t *testing.T) {
+	for h, ok := range map[string]bool{
+		"Bearer abc": true, "bearer abc": true, "Bearer  abc ": true,
+		"": false, "Bearer": false, "Bearer ": false, "Basic abc": false, "abc": false,
+	} {
+		if _, got := bearer(h); got != ok {
+			t.Errorf("%q: %v", h, got)
+		}
+	}
+}

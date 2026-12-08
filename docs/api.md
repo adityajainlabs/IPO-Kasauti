@@ -4,8 +4,9 @@ Flutter app ke liye. App sirf is API se baat karta hai, kabhi seedhe database se
 Saare examples ka data **nakli** hai; shape asli jaisa hai.
 
 - Base URL (local): `http://127.0.0.1:8000`
-- Saare versioned routes `/api/v1` ke neeche hain. Abhi sirf padhne wale (GET) endpoints hain;
-  login ya token nahi chahiye.
+- Saare versioned routes `/api/v1` ke neeche hain. IPO wale endpoints (`/api/v1/ipos...`) bina
+  login ke chalte hain. `/api/v1/me` aur `/api/v1/applications...` ke liye login chahiye (neeche
+  "Login" dekhein).
 - Poori machine-readable spec: `GET /openapi.json` (aur browser me `/docs`). Production me ye
   dono band rehte hain jab tak server par `DOCS_ENABLED=true` na ho.
 
@@ -33,6 +34,59 @@ Galti (4xx/5xx):
 - `code` par logic likhein, `message` par nahi (message badal sakta hai).
 - Har response me header `X-Request-ID` aata hai, error body ke `request_id` jaisa hi. Bug report
   me yahi bhejein. App chahe to apna `X-Request-ID` (`A-Z a-z 0-9 . _ -`, 64 tak) bhej sakta hai.
+
+## Login (Firebase Auth, phone OTP)
+
+Login Firebase Auth ke phone OTP se hota hai. Server sirf Firebase ka **ID token** jaanchta hai;
+OTP, password ya Firebase ki koi aur cheez server par nahi aati.
+
+Har protected request (`/api/v1/me`, `/api/v1/applications...`) me ye header bhejein:
+
+```
+Authorization: Bearer <Firebase ID token>
+```
+
+Flutter me:
+
+```dart
+final token = await FirebaseAuth.instance.currentUser!.getIdToken();
+final res = await http.get(
+  Uri.parse('$baseUrl/api/v1/me'),
+  headers: {'Authorization': 'Bearer $token'},
+);
+```
+
+- ID token **1 ghante me expire** hota hai. `getIdToken()` zaroorat par khud naya token deta hai,
+  isliye har request se pehle ise bulaayein (token app me khud store na karein). `401` aaye to
+  `getIdToken(true)` se naya token lekar **ek baar** dobara bhejein; phir bhi `401` ho to user ko
+  dobara login karaayein.
+- Token me phone number (`phone_number`, E.164 jaise `+919876543210`) hona chahiye, yaani user
+  phone OTP se login ho.
+- Server ki ghadi aur phone ki ghadi me 60 second tak ka antar chal jaata hai.
+- Token kabhi URL/query me na bhejein, sirf header me.
+
+| HTTP | `code` | Kab |
+|---|---|---|
+| 401 | `unauthorized` | header nahi, ya token galat/expire/dusre Firebase project ka. Response me `WWW-Authenticate: Bearer` |
+| 503 | `auth_not_configured` | server par login set nahi (server team ko batayein) |
+
+### `GET /api/v1/me` — login hua user
+
+```bash
+curl -s -H "Authorization: Bearer $ID_TOKEN" "http://127.0.0.1:8000/api/v1/me"
+```
+
+```json
+{"data": {"user_id": "kX9pQ2abcDEF", "phone_masked": "+91******3210", "can_apply": false}}
+```
+
+| Field | Matlab |
+|---|---|
+| `user_id` | Firebase uid |
+| `phone_masked` | token ka phone, beech ke ank chhupe; phone na ho to `null` |
+| `can_apply` | is user ke liye IPO apply chalu hai ya nahi. `false` ho to apply button na dikhaayein |
+
+`Cache-Control: private, no-store` (cache na karein).
 
 ## Values ke niyam
 
@@ -258,10 +312,12 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7/
 | HTTP | `code` | Kab | App kya kare |
 |---|---|---|---|
 | 422 | `validation_error` | galat query param / id / cursor | request theek karein; `details` me `loc` batata hai kaunsa (jaise `["query","status[1]"]`, `["path","id"]`, `["query","cursor"]`) |
+| 401 | `unauthorized` | login wale endpoint par token nahi / galat / expire | naya token (`getIdToken(true)`) lekar ek baar dobara; phir login screen |
 | 404 | `not_found` | IPO nahi mila, ya galat URL | "IPO nahi mila" dikhaayein |
 | 405 | `method_not_allowed` | GET ke alawa koi method | — |
 | 503 | `database_unavailable` | database abhi jawab nahi de raha (timeout/down) | thodi der baad dobara (retry with backoff) |
 | 503 | `database_not_configured` | server ka database set nahi | server team ko batayein |
+| 503 | `auth_not_configured` | server par login (Firebase) set nahi | server team ko batayein |
 | 500 | `internal_error` | server ki galti | `request_id` ke saath report karein |
 
 422 ka example (submitted value kabhi wapas nahi bheji jaati):

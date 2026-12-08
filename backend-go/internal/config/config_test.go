@@ -197,3 +197,34 @@ func TestDBRoleName(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthFirebaseSettings(t *testing.T) {
+	fb := map[string]string{
+		"AUTH_JWKS_URL": "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
+		"AUTH_ISSUER":   "https://securetoken.google.com/demo-project",
+		"AUTH_AUDIENCE": "demo-project",
+	}
+	s := mustLoad(t, fb)
+	if !s.AuthConfigured() || s.AuthIssuer != fb["AUTH_ISSUER"] || s.AuthAudience != "demo-project" {
+		t.Fatalf("%+v", s)
+	}
+	if s := mustLoad(t, nil); s.AuthConfigured() {
+		t.Fatal("auth must be off by default")
+	}
+	with := func(k, v string) map[string]string {
+		m := map[string]string{}
+		for a, b := range fb {
+			m[a] = b
+		}
+		m[k] = v
+		return m
+	}
+	mustFail(t, with("AUTH_AUDIENCE", ""), "set together")
+	mustFail(t, with("AUTH_ISSUER", "https://securetoken.google.com/<FIREBASE_PROJECT_ID>"), "placeholder")
+	mustFail(t, with("AUTH_JWKS_URL", "http://www.googleapis.com/x"), "https")
+	mustFail(t, with("AUTH_JWKS_URL", "not a url"), "https")
+	// http sirf local/test me localhost par.
+	mustLoad(t, with("AUTH_JWKS_URL", "http://127.0.0.1:9999/jwks"))
+	prod := deployed(with("AUTH_JWKS_URL", "http://127.0.0.1:9999/jwks"))
+	mustFail(t, prod, "https")
+}

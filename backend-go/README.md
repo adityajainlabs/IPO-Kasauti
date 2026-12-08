@@ -19,6 +19,7 @@ internal/
   apierr/                  {"data": ...} / {"error": {...}} envelopes and error constructors
   db/                      pgx pool, SELECT 1 + ipo_public readiness checks, error classification
   ipos/                    GET /api/v1/ipos, /ipos/{id}, /ipos/{id}/subscription (views only)
+  auth/                    Firebase ID token (RS256, JWKS cache) middleware; GET /api/v1/me
   server/
     server.go              App (New): router, Huma config, error mapping, /api/v1 group
     middleware.go          request id, nosniff, access log, panic -> 500 envelope
@@ -77,6 +78,15 @@ never tables. It needs migration `20261208000100_add_min_bid_quantity.sql` (the 
 apply it before running either, otherwise the IPO endpoints answer 500. Every query runs under `DB_QUERY_TIMEOUT_SECONDS` (default 5). Connection
 failures and timeouts are 503 `database_unavailable`; other database errors (missing grant, SQL
 bug) are a generic 500 and only the SQLSTATE / error type is logged.
+
+## Login (Firebase)
+
+Protected routes (`/api/v1/me`, later `/api/v1/applications`) need
+`Authorization: Bearer <Firebase ID token>`. Set `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE`
+(Firebase values in `.env.example`); unset = those routes answer 503 `auth_not_configured`.
+Only RS256; `iss`, `aud`, `exp`, `iat`, `auth_time` and a non-empty `sub` are checked with 60 s
+leeway. JWKS keys are cached for the response's `max-age` (1 min to 24 h); an unknown `kid`
+triggers at most one refresh per minute. Tokens are never logged. Client docs: `../docs/api.md`.
 
 ## NSE eIPO client
 

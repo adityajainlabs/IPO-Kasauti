@@ -46,6 +46,7 @@ var Names = []string{
 	"DB_POOL_SIZE", "DB_MAX_OVERFLOW", "DB_POOL_TIMEOUT_SECONDS", "DB_CONNECT_TIMEOUT_SECONDS",
 	"DB_QUERY_TIMEOUT_SECONDS",
 	"HOST", "PORT",
+	"AUTH_JWKS_URL", "AUTH_ISSUER", "AUTH_AUDIENCE",
 }
 
 // Secret holds a value that must never be printed. Use Reveal to read it.
@@ -78,7 +79,16 @@ type Settings struct {
 	DBQueryTimeout time.Duration
 	Host           string
 	Port           int
+
+	// End-user login: Firebase ID token (RS256). Teeno saath set, ya koi nahi
+	// (tab /me aur /applications 503 auth_not_configured).
+	AuthJWKSURL  string
+	AuthIssuer   string
+	AuthAudience string
 }
+
+// AuthConfigured: JWT verification ke teeno values set hain.
+func (s *Settings) AuthConfigured() bool { return s.AuthJWKSURL != "" }
 
 // Lookup reads one variable; ok is false when it is not set.
 type Lookup func(name string) (value string, ok bool)
@@ -200,10 +210,41 @@ func FromLookup(lookup Lookup) (*Settings, error) {
 		return nil, err
 	}
 
+	if err := s.loadAuth(get); err != nil {
+		return nil, err
+	}
+
 	if err := s.deployedEnvironmentRules(); err != nil {
 		return nil, err
 	}
 	return s, nil
+}
+
+func (s *Settings) loadAuth(get func(string) string) error {
+	jwks, iss, aud := get("AUTH_JWKS_URL"), get("AUTH_ISSUER"), get("AUTH_AUDIENCE")
+	if jwks == "" && iss == "" && aud == "" {
+		return nil
+	}
+	if jwks == "" || iss == "" || aud == "" {
+		return errors.New("AUTH_JWKS_URL, AUTH_ISSUER and AUTH_AUDIENCE must be set together")
+	}
+	if strings.ContainsAny(iss+aud, "<>") {
+		return errors.New("AUTH_ISSUER / AUTH_AUDIENCE still hold a placeholder (<FIREBASE_PROJECT_ID>)")
+	}
+	u, err := url.Parse(jwks)
+	if err != nil || u.Host == "" || u.User != nil || u.Fragment != "" {
+		return errors.New("AUTH_JWKS_URL must be an https URL")
+	}
+	// http sirf local/test me aur sirf localhost par.
+	local := !s.IsDeployed() && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost")
+	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
+		return errors.New("AUTH_JWKS_URL must be an https URL")
+	}
+	if len(iss) > 256 || len(aud) > 256 {
+		return errors.New("AUTH_ISSUER and AUTH_AUDIENCE must be at most 256 characters")
+	}
+	s.AuthJWKSURL, s.AuthIssuer, s.AuthAudience = u.String(), iss, aud
+	return nil
 }
 
 // NormaliseDatabaseURL checks a PostgreSQL URL and rewrites its scheme to postgresql://.

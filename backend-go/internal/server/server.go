@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/db"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/ipos"
@@ -43,12 +44,18 @@ type App struct {
 	Ready ReadinessChecker
 	// IPOs backs /api/v1/ipos. Nil = database not configured (503). Tests may replace it.
 	IPOs ipos.Repository
+	// Auth verifies Firebase ID tokens on /me and /applications. Nil = not configured (503).
+	Auth *auth.Verifier
+	// CanApply backs /me can_apply. Nil = false.
+	CanApply func(auth.User) bool
 
 	Router chi.Router
 	// API is the root Huma API; V1 is the /api/v1 group that feature modules register on.
-	API     huma.API
-	V1      huma.API
-	Handler http.Handler
+	API huma.API
+	V1  huma.API
+	// Protected: /api/v1 routes that need a signed-in user.
+	Protected huma.API
+	Handler   http.Handler
 
 	errorLog *slog.Logger
 }
@@ -73,6 +80,16 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 		a.DB = database
 		a.Ready = database
 		a.IPOs = ipos.FromDB(database, logging.Named(root, "app.ipos"))
+	}
+
+	if s.AuthConfigured() {
+		v, err := auth.NewVerifier(auth.Config{JWKSURL: s.AuthJWKSURL, Issuer: s.AuthIssuer, Audience: s.AuthAudience})
+		if err != nil {
+			return nil, err
+		}
+		a.Auth = v
+	} else {
+		appLog.Warn("AUTH_* is not set: /api/v1/me and /api/v1/applications will return 503")
 	}
 
 	installHumaErrors(a.errorLog)
@@ -102,6 +119,9 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 	a.Router = router
 	a.API = api
 	a.V1 = huma.NewGroup(api, APIV1Prefix)
+	protected := huma.NewGroup(api, APIV1Prefix)
+	auth.Protect(api, protected, func() *auth.Verifier { return a.Auth })
+	a.Protected = protected
 	registerHealth(api, a)
 	registerV1(a)
 
@@ -122,6 +142,7 @@ func (a *App) Close() { a.DB.Close() }
 // registerV1 mounts every /api/v1 module. Later phases add calendar, analysis, allotment ...
 func registerV1(a *App) {
 	ipos.Register(a.V1, func() ipos.Repository { return a.IPOs })
+	auth.RegisterMe(a.Protected, func(u auth.User) bool { return a.CanApply != nil && a.CanApply(u) })
 }
 
 // addRequestIDToErrors fills request_id on every error envelope Huma writes.
