@@ -83,15 +83,17 @@ func existingIDs(ctx context.Context, tx pgx.Tx) (map[SourceKey]string, error) {
 	return out, dbError("ipo_sources padhna", rows.Err())
 }
 
-// upsertIPOSQL: $1 id, $2..$13 dataColumns, $14 name_key, $15 status (sirf naye row),
-// $16 field_sources (sirf naye row). Purane row me: nil = purani value (coalesce); field_sources
+// upsertIPOSQL: $1 id, $2.. dataColumns, phir name_key, status (sirf naye row), field_sources
+// (sirf naye row); in teeno ke number dataColumns ki ginti se bante hain. Purane row me: nil = purani value (coalesce); field_sources
 // me sirf badle fields "nse"; updated_at sirf jab kuch badla. listing_date, issue_price,
 // allotment_date, lead_managers, rhp_url, needs_review, review_history yahan kabhi nahi.
 var upsertIPOSQL = func() string {
 	cast := map[string]string{
 		"price_min": "numeric", "price_max": "numeric", "face_value": "numeric", "lot_size": "integer",
-		"issue_size_shares": "bigint", "open_date": "date", "close_date": "date",
+		"issue_size_shares": "bigint", "open_date": "date", "close_date": "date", "min_bid_quantity": "integer",
 	}
+	n := len(dataColumns)
+	nameKey, status, fieldSources := fmt.Sprintf("$%d", n+2), fmt.Sprintf("$%d", n+3), fmt.Sprintf("$%d", n+4)
 	var cols, vals, sets, oldRow, newRow, changed []string
 	for i, c := range dataColumns {
 		v := fmt.Sprintf("$%d", i+2)
@@ -106,7 +108,7 @@ var upsertIPOSQL = func() string {
 	}
 	return `insert into public.ipos (id, ` + strings.Join(cols, ", ") + `, name_key, status, field_sources,
     issue_type, primary_source, created_at, updated_at)
-values ($1::uuid, ` + strings.Join(vals, ", ") + `, $14, $15, $16::jsonb, 'unknown', 'nse', now(), now())
+values ($1::uuid, ` + strings.Join(vals, ", ") + `, ` + nameKey + `, ` + status + `, ` + fieldSources + `::jsonb, 'unknown', 'nse', now(), now())
 on conflict (id) do update set
     ` + strings.Join(sets, ",\n    ") + `,
     name_key = excluded.name_key,

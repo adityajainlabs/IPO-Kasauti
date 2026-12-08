@@ -103,3 +103,19 @@ func TestIssueSizeShares(t *testing.T) {
 		}
 	}
 }
+
+func TestMinBidQuantity(t *testing.T) {
+	if f, _ := ParseIPOMaster(master(t, nil)); f.MinBidQuantity == nil || *f.MinBidQuantity != 40 {
+		t.Fatalf("string \"40\": %v", f.MinBidQuantity)
+	}
+	// SME: 2 lot (asli ipomaster jaisa)
+	f, _ := ParseIPOMaster(master(t, map[string]any{"subType": "SME", "lotSize": 1200, "minBidQuantity": 2400}))
+	if f.MinBidQuantity == nil || *f.MinBidQuantity != 2400 || *f.LotSize != 1200 {
+		t.Fatalf("sme: %v", f.MinBidQuantity)
+	}
+	for _, bad := range []any{nil, 0, "0", "", "abc", 1.5, -40, 3e9} {
+		if f, _ := ParseIPOMaster(master(t, map[string]any{"minBidQuantity": bad})); f.MinBidQuantity != nil {
+			t.Fatalf("%v: %v, want nil", bad, *f.MinBidQuantity)
+		}
+	}
+}

@@ -12,7 +12,7 @@
      "subCategorySettings": [{"caCode": "RETAIL", "subCatCode": "IND", "minValue": 0, "maxValue": 200000,
        "allowCutOff": true, "discountType": "", "discountPrice": 0, "maxQuantity": 1274, "allowUpi": true, "maxUpiLimit": 500000}]},
     {"symbol": "BETASME", "name": "Beta Foods (India) Limited", "issueType": "EQUITY", "subType": "SME",
-     "lotSize": 1200, "faceValue": 10.0, "minPrice": 101.0, "maxPrice": 106.0, "cutOffPrice": 106.0,
+     "lotSize": 1200, "minBidQuantity": "2400", "faceValue": 10.0, "minPrice": 101.0, "maxPrice": 106.0, "cutOffPrice": 106.0,
      "biddingStartDate": "09-12-2026", "biddingEndDate": "11-12-2026", "isin": "INE000B01012",
      "issueSize": 5196000, "registrar": "Example Registrar Pvt Ltd", "subCategorySettings": []},
     {"symbol": "GAMMATECH", "name": "Gamma Tech Limited", "issueType": "EQUITY", "subType": "",

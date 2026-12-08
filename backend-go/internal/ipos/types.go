@@ -47,16 +47,21 @@ func (Decimal) Schema(huma.Registry) *huma.Schema {
 	return &huma.Schema{Type: huma.TypeNumber}
 }
 
-// MinInvestment = price_max * lot_size, exact. Koi bhi null ho to null.
-func MinInvestment(priceMax *Decimal, lotSize *int32) *Decimal {
-	if priceMax == nil || lotSize == nil {
+// MinInvestment = price_max * coalesce(min_bid_quantity, lot_size), exact. Price ya dono
+// quantities null hon to null.
+func MinInvestment(priceMax *Decimal, minBidQuantity, lotSize *int32) *Decimal {
+	qty := minBidQuantity
+	if qty == nil {
+		qty = lotSize
+	}
+	if priceMax == nil || qty == nil {
 		return nil
 	}
 	r, ok := new(big.Rat).SetString(string(*priceMax))
 	if !ok {
 		return nil
 	}
-	r.Mul(r, new(big.Rat).SetInt64(int64(*lotSize)))
+	r.Mul(r, new(big.Rat).SetInt64(int64(*qty)))
 	scale := 0
 	if _, frac, found := strings.Cut(string(*priceMax), "."); found {
 		scale = len(frac)
@@ -101,10 +106,11 @@ type IPOSummary struct {
 	PriceMin        *Decimal `json:"price_min" nullable:"true"`
 	PriceMax        *Decimal `json:"price_max" nullable:"true"`
 	LotSize         *int32   `json:"lot_size"`
+	MinBidQuantity  *int32   `json:"min_bid_quantity" doc:"Smallest bid in shares (SME: often 2 lots); null if NSE did not give it"`
 	OpenDate        Date     `json:"open_date"`
 	CloseDate       *Date    `json:"close_date" nullable:"true"`
 	IssueSizeShares *int64   `json:"issue_size_shares"`
-	MinInvestment   *Decimal `json:"min_investment" nullable:"true" doc:"price_max * lot_size; null if either is missing"`
+	MinInvestment   *Decimal `json:"min_investment" nullable:"true" doc:"price_max * coalesce(min_bid_quantity, lot_size): the cheapest valid bid; null if unknown"`
 }
 
 // IPODetail is GET /api/v1/ipos/{id}: every ipo_public column plus min_investment.
@@ -121,6 +127,7 @@ type IPODetail struct {
 	IssuePrice       *Decimal  `json:"issue_price" nullable:"true"`
 	FaceValue        *Decimal  `json:"face_value" nullable:"true"`
 	LotSize          *int32    `json:"lot_size"`
+	MinBidQuantity   *int32    `json:"min_bid_quantity" doc:"Smallest bid in shares (SME: often 2 lots); null if NSE did not give it"`
 	IssueSizeShares  *int64    `json:"issue_size_shares"`
 	FreshIssueShares *int64    `json:"fresh_issue_shares"`
 	OFSShares        *int64    `json:"ofs_shares"`
@@ -135,7 +142,7 @@ type IPODetail struct {
 	LeadManagers     *string   `json:"lead_managers"`
 	RHPURL           *string   `json:"rhp_url"`
 	UpdatedAt        time.Time `json:"updated_at"`
-	MinInvestment    *Decimal  `json:"min_investment" nullable:"true" doc:"price_max * lot_size; null if either is missing"`
+	MinInvestment    *Decimal  `json:"min_investment" nullable:"true" doc:"price_max * coalesce(min_bid_quantity, lot_size): the cheapest valid bid; null if unknown"`
 }
 
 // SubscriptionRow is one category / sub-category from ipo_subscription_latest.

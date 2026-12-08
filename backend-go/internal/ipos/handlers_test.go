@@ -34,7 +34,7 @@ type fakeRepo struct {
 
 func summary(d ipos.IPODetail) ipos.IPOSummary {
 	return ipos.IPOSummary{ID: d.ID, CompanyName: d.CompanyName, Symbol: d.Symbol, Board: d.Board,
-		Status: d.Status, PriceMin: d.PriceMin, PriceMax: d.PriceMax, LotSize: d.LotSize,
+		Status: d.Status, PriceMin: d.PriceMin, PriceMax: d.PriceMax, LotSize: d.LotSize, MinBidQuantity: d.MinBidQuantity,
 		OpenDate: d.OpenDate, CloseDate: d.CloseDate, IssueSizeShares: d.IssueSizeShares}
 }
 
@@ -126,6 +126,8 @@ func fixtures() *fakeRepo {
 		ipo(9, "open", "mainboard", 7), // same open_date as 2: id decides
 	}
 	items[0].PriceMax = nil // min_investment null-safe
+	minBid := int32(208)    // SME: 2 lot (lot 104)
+	items[3].MinBidQuantity = &minBid
 	return &fakeRepo{items: items, subs: map[string][]ipos.SubscriptionRow{
 		id(2): {
 			{Category: "QIB", Quantity: 1000, BidCount: 3, CapturedAt: time.Date(2026, 12, 8, 15, 0, 0, 0, ipos.IST)},
@@ -248,7 +250,7 @@ func TestListItemShape(t *testing.T) {
 	}
 	got, _ := json.Marshal(b.Data.Items[0])
 	want := `{"board":"sme","close_date":"2026-12-07","company_name":"Company 4 Ltd","id":"` + id(4) + `",` +
-		`"issue_size_shares":4000000,"lot_size":104,"min_investment":10452,"open_date":"2026-12-05",` +
+		`"issue_size_shares":4000000,"lot_size":104,"min_bid_quantity":208,"min_investment":20904,"open_date":"2026-12-05",` +
 		`"price_max":100.5,"price_min":95,"status":"open","symbol":"CO4"}`
 	if string(got) != want {
 		t.Fatalf("item\n got %s\nwant %s", got, want)
@@ -386,15 +388,15 @@ func TestDetail(t *testing.T) {
 		"price_min", "price_max", "issue_price", "face_value", "lot_size", "issue_size_shares",
 		"fresh_issue_shares", "ofs_shares", "fresh_issue_amount", "ofs_amount", "pricing_method",
 		"open_date", "close_date", "allotment_date", "listing_date", "registrar", "lead_managers",
-		"rhp_url", "updated_at", "min_investment"} {
+		"rhp_url", "updated_at", "min_bid_quantity", "min_investment"} {
 		if _, ok := b.Data[k]; !ok {
 			t.Fatalf("missing %q in %s", k, rec.Body)
 		}
 	}
-	if len(b.Data) != 27 {
-		t.Fatalf("want 27 fields, got %d", len(b.Data))
+	if len(b.Data) != 28 {
+		t.Fatalf("want 28 fields, got %d", len(b.Data))
 	}
-	// lot 102 * 100.50
+	// min_bid_quantity nahi: lot 102 * 100.50
 	if b.Data["min_investment"] != 10251.0 || b.Data["isin"] != nil || b.Data["listing_date"] != nil {
 		t.Fatalf("data %v", b.Data)
 	}
@@ -403,6 +405,19 @@ func TestDetail(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `"min_investment":10251.00`) {
 		t.Fatalf("min_investment must keep the price's decimals exactly: %s", rec.Body)
+	}
+}
+
+func TestDetailMinInvestmentUsesMinBidQuantity(t *testing.T) {
+	rec := newApp(t, fixtures()).get(t, "/api/v1/ipos/"+id(4))
+	// SME: min bid 208 shares (2 lot of 104) * 100.50
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"lot_size":104,"min_bid_quantity":208,`) ||
+		!strings.Contains(rec.Body.String(), `"min_investment":20904.00`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = newApp(t, fixtures()).get(t, "/api/v1/ipos/"+id(2))
+	if !strings.Contains(rec.Body.String(), `"min_bid_quantity":null,`) {
+		t.Fatalf("null min_bid_quantity must be present: %s", rec.Body)
 	}
 }
 

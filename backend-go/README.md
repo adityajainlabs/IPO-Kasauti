@@ -67,12 +67,14 @@ Full client docs: `../docs/api.md`. OpenAPI: `/openapi.json`.
 
 - `GET /api/v1/ipos` – `status` (comma list, default `open,upcoming,closed`), `board`,
   `limit` (1–100, default 20), `cursor`. Opaque keyset cursor tied to the filters.
-- `GET /api/v1/ipos/{id}` – every `ipo_public` column plus `min_investment`.
+- `GET /api/v1/ipos/{id}` – every `ipo_public` column plus `min_investment`
+  (`price_max * coalesce(min_bid_quantity, lot_size)`).
 - `GET /api/v1/ipos/{id}/subscription` – `ipo_subscription_latest`; 404 if the IPO is not in
   `ipo_public`, 200 with an empty list if it has no data yet.
 
 The API reads only the views `ipo_public` and `ipo_subscription_latest` (role `ipo_api`),
-never tables. Every query runs under `DB_QUERY_TIMEOUT_SECONDS` (default 5). Connection
+never tables. It needs migration `20261208000100_add_min_bid_quantity.sql` (the sync too):
+apply it before running either, otherwise the IPO endpoints answer 500. Every query runs under `DB_QUERY_TIMEOUT_SECONDS` (default 5). Connection
 failures and timeouts are 503 `database_unavailable`; other database errors (missing grant, SQL
 bug) are a generic 500 and only the SQLSTATE / error type is logged.
 

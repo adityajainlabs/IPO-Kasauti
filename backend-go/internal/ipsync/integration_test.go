@@ -108,6 +108,11 @@ func TestIntegrationFirstRunThenNoChange(t *testing.T) {
 	if got := one[string](t, tx, "select match_method || '|' || (payload ? 'eipo')::text || '|' || (parsed->>'lot_size') from public.ipo_sources where ipo_id = $1::uuid", id); got != "created|true|98" {
 		t.Fatal(got)
 	}
+	// min_bid_quantity: mainboard 1 lot, SME 2 lot, na diya to NULL
+	if got := one[string](t, tx, `select string_agg(symbol || '=' || coalesce(min_bid_quantity::text, '-'), ',' order by symbol)
+		from public.ipos where symbol in ('ALPHAIND', 'BETASME', 'GAMMATECH')`); got != "ALPHAIND=98,BETASME=2400,GAMMATECH=-" {
+		t.Fatal(got)
+	}
 	if n := one[int](t, tx, "select count(distinct captured_at)::int from public.ipo_subscription_snapshots where ipo_id = $1::uuid", id); n != 1 {
 		t.Fatal(n)
 	}
@@ -151,6 +156,9 @@ func TestIntegrationNilKeepsOldValueAndProtectedColumnsStay(t *testing.T) {
 			nse.master[i].LotSize = eipo.Number{}        // NSE ne nahi diya
 			nse.master[i].MaxPrice = eipo.NewNumber(650) // badla
 		}
+		if nse.master[i].Symbol == "BETASME" {
+			nse.master[i].MinBidQuantity = eipo.Number{} // nahi diya: purana 2400 rahe
+		}
 	}
 	s, err := Run(ctx, tx, nse, Options{Now: runAt.Add(time.Hour), SkipSubscription: true})
 	if err != nil {
@@ -164,6 +172,9 @@ func TestIntegrationNilKeepsOldValueAndProtectedColumnsStay(t *testing.T) {
 		from public.ipos where id = $1::uuid`, id)
 	if got != "23|650|2026-12-11|https://x.example/rhp|true|1|nse" {
 		t.Fatal(got)
+	}
+	if got := one[string](t, tx, "select coalesce(min_bid_quantity, 0)::text from public.ipos where symbol = 'BETASME'"); got != "2400" {
+		t.Fatal("min_bid_quantity coalesce: " + got)
 	}
 	if got := one[string](t, tx, "select match_method || '|' || review_note from public.ipo_sources where ipo_id = $1::uuid", id); got != "manual|dekha" {
 		t.Fatal(got)

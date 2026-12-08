@@ -51,20 +51,24 @@ func TestDateOfKeepsLocalCalendarDay(t *testing.T) {
 
 func TestMinInvestment(t *testing.T) {
 	cases := []struct {
-		price *Decimal
-		lot   *int32
-		want  string // "" = null
+		price  *Decimal
+		minBid *int32
+		lot    *int32
+		want   string // "" = null
 	}{
-		{dec("100"), i32(150), "15000"},
-		{dec("123.45"), i32(121), "14937.45"},
-		{dec("99.5"), i32(3), "298.5"},
-		{dec("0.1"), i32(3), "0.3"}, // float64 would give 0.30000000000000004
-		{nil, i32(10), ""},
-		{dec("100"), nil, ""},
-		{nil, nil, ""},
+		{dec("100"), nil, i32(150), "15000"}, // min bid nahi: lot_size
+		{dec("123.45"), nil, i32(121), "14937.45"},
+		{dec("99.5"), nil, i32(3), "298.5"},
+		{dec("0.1"), nil, i32(3), "0.3"},             // float64 would give 0.30000000000000004
+		{dec("106"), i32(2400), i32(1200), "254400"}, // SME: 2 lot
+		{dec("152"), i32(98), i32(98), "14896"},      // mainboard: 1 lot
+		{dec("100.50"), i32(2400), nil, "241200.00"}, // lot nahi, min bid hai
+		{nil, i32(2400), i32(1200), ""},              // price nahi
+		{dec("100"), nil, nil, ""},
+		{nil, nil, nil, ""},
 	}
 	for _, c := range cases {
-		got := MinInvestment(c.price, c.lot)
+		got := MinInvestment(c.price, c.minBid, c.lot)
 		switch {
 		case c.want == "" && got != nil:
 			t.Fatalf("want null, got %s", *got)

@@ -67,7 +67,7 @@ func (r Row) OpenForBidding(today time.Time) bool {
 // dataColumns: sync ipos me sirf yahi likhta hai (issue_type/primary_source sirf naye row me).
 var dataColumns = []string{
 	"company_name", "symbol", "isin", "board", "price_min", "price_max", "face_value",
-	"lot_size", "issue_size_shares", "registrar", "open_date", "close_date",
+	"lot_size", "issue_size_shares", "registrar", "open_date", "close_date", "min_bid_quantity",
 }
 
 // values: dataColumns ke kram me. nil = NSE ne nahi diya (SQL coalesce purani value rakhta hai).
@@ -80,7 +80,7 @@ func (r Row) values() []any {
 	}
 	return []any{
 		f.CompanyName, f.Symbol, f.ISIN, f.Board, f.PriceMin, f.PriceMax, f.FaceValue,
-		f.LotSize, f.IssueSizeShares, f.Registrar, DateString(f.OpenDate), closeDate,
+		f.LotSize, f.IssueSizeShares, f.Registrar, DateString(f.OpenDate), closeDate, f.MinBidQuantity,
 	}
 }
 
@@ -147,8 +147,8 @@ func (r Row) Detail() string {
 	if f.CloseDate != nil {
 		closeDate = DateString(*f.CloseDate)
 	}
-	return fmt.Sprintf("%s %s close %s price %s-%s lot %s shares %s", f.Board, r.Status, closeDate,
-		num(f.PriceMin), num(f.PriceMax), whole(f.LotSize), whole(f.IssueSizeShares))
+	return fmt.Sprintf("%s %s close %s price %s-%s lot %s min_bid %s shares %s", f.Board, r.Status, closeDate,
+		num(f.PriceMin), num(f.PriceMax), whole(f.LotSize), whole(f.MinBidQuantity), whole(f.IssueSizeShares))
 }
 
 // --- subscription ----------------------------------------------------------------

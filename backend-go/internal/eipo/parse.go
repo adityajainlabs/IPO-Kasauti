@@ -20,6 +20,8 @@ type IPOFields struct {
 	PriceMax    *float64
 	FaceValue   *float64
 	LotSize     *int64
+	// MinBidQuantity: kam se kam bid, shares me (SME me aksar 2 lot). Nil = NSE ne nahi diya.
+	MinBidQuantity *int64
 	// IssueSizeShares: issueSize, shares me (production data se pakka hua).
 	IssueSizeShares *int64
 	ISIN            *string // sirf 12 akshar wala
@@ -65,6 +67,11 @@ func ParseIPOMaster(m IPOMaster) (IPOFields, bool) {
 	if lot := m.LotSize.Positive(); lot != nil && *lot >= 1 {
 		n := int64(*lot)
 		f.LotSize = &n
+	}
+	// Poora number, 1 se int32 tak (DB column integer hai).
+	if mb := m.MinBidQuantity.Positive(); mb != nil && *mb >= 1 && *mb == math.Trunc(*mb) && *mb <= math.MaxInt32 {
+		n := int64(*mb)
+		f.MinBidQuantity = &n
 	}
 	if size := m.IssueSize.Positive(); size != nil && *size >= 1 && *size == math.Trunc(*size) && *size <= math.MaxInt64/2 {
 		n := int64(*size)

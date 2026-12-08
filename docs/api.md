@@ -104,6 +104,7 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos?status=open,upcoming&limit=2"
         "price_min": 95,
         "price_max": 100.50,
         "lot_size": 148,
+        "min_bid_quantity": 148,
         "open_date": "2026-12-07",
         "close_date": "2026-12-09",
         "issue_size_shares": 12500000,
@@ -115,13 +116,14 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos?status=open,upcoming&limit=2"
         "symbol": "NEELAGRO",
         "board": "sme",
         "status": "upcoming",
-        "price_min": null,
-        "price_max": null,
-        "lot_size": null,
+        "price_min": 76,
+        "price_max": 80,
+        "lot_size": 1600,
+        "min_bid_quantity": 3200,
         "open_date": "2026-12-12",
         "close_date": "2026-12-16",
-        "issue_size_shares": null,
-        "min_investment": null
+        "issue_size_shares": 4800000,
+        "min_investment": 256000
       }
     ],
     "next_cursor": "eyJ2IjoxLCJyIjoxLCJrIjoyMDgwMCwiaSI6ImEzZjFi..."
@@ -129,8 +131,18 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos?status=open,upcoming&limit=2"
 }
 ```
 
-`min_investment` = `price_max × lot_size` (ek lot ki keemat, upper price par). Dono me se koi bhi
-`null` ho to `min_investment` bhi `null`.
+`min_bid_quantity` = kam se kam kitne shares ki bid lag sakti hai (NSE eIPO se). Mainboard me aam
+taur par 1 lot, SME me aksar **2 lot** (upar ke example me lot 1600, min bid 3200). NSE ne na
+diya ho to `null`.
+
+`min_investment` = sabse chhoti valid bid ki keemat, upper price par:
+
+`
+min_investment = price_max × (min_bid_quantity, ya woh null ho to lot_size)
+`
+
+`price_max` `null` ho, ya `min_bid_quantity` aur `lot_size` dono `null` hon, to
+`min_investment` bhi `null`. App ise khud na nikaale; yahi value dikhaaye.
 
 ### Agla page kaise laayein
 
@@ -175,6 +187,7 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7"
     "issue_price": null,
     "face_value": 10,
     "lot_size": 148,
+    "min_bid_quantity": 148,
     "issue_size_shares": 12500000,
     "fresh_issue_shares": 10000000,
     "ofs_shares": 2500000,
@@ -197,6 +210,7 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7"
 | Field | Matlab |
 |---|---|
 | `issue_type` | `ipo`, `fpo` ya `unknown` |
+| `min_bid_quantity` / `min_investment` | list wale jaise (upar dekhein) |
 | `issue_price` | final price (allotment ke baad); tab tak `null` |
 | `fresh_issue_shares` / `ofs_shares` | naye shares / Offer For Sale shares |
 | `fresh_issue_amount` / `ofs_amount` | rupaye me, jab NSE shares ki jagah amount de |

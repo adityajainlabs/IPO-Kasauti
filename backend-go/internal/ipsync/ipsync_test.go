@@ -161,7 +161,7 @@ func TestParsedAndFieldSourcesSkipNil(t *testing.T) {
 	}
 	// nil values SQL me NULL jaate hain (coalesce purani value rakhta hai)
 	vals := r.values()
-	if len(vals) != len(dataColumns) || !isNil(vals[2]) || !isNil(vals[4]) || isNil(vals[5]) || !isNil(vals[11]) {
+	if len(vals) != len(dataColumns) || !isNil(vals[2]) || !isNil(vals[4]) || isNil(vals[5]) || !isNil(vals[11]) || !isNil(vals[12]) {
 		t.Fatalf("values = %v", vals)
 	}
 }
@@ -202,8 +202,42 @@ func TestSQLNeverTouchesProtectedColumns(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(upsertIPOSQL, "is distinct from") || !strings.Contains(upsertIPOSQL, "coalesce(excluded.lot_size, ipos.lot_size)") {
+	if !strings.Contains(upsertIPOSQL, "is distinct from") || !strings.Contains(upsertIPOSQL, "coalesce(excluded.lot_size, ipos.lot_size)") ||
+		!strings.Contains(upsertIPOSQL, "coalesce(excluded.min_bid_quantity, ipos.min_bid_quantity)") {
 		t.Fatal("upsert me coalesce / is distinct from nahi")
+	}
+}
+
+// Placeholders dataColumns ki ginti se: $1 id, $2..$14 data, $15 name_key, $16 status, $17 field_sources.
+func TestUpsertPlaceholdersMatchArgs(t *testing.T) {
+	if len(dataColumns) != 13 {
+		t.Fatalf("dataColumns badle (%d): neeche ke numbers bhi jaancho", len(dataColumns))
+	}
+	if !strings.Contains(upsertIPOSQL, "$14::integer, $15, $16, $17::jsonb, 'unknown'") {
+		t.Fatalf("placeholders:\n%s", upsertIPOSQL)
+	}
+	if strings.Contains(upsertIPOSQL, "$18") {
+		t.Fatal("extra placeholder")
+	}
+	rows, _, _, _ := Prepare(fixture(t), day("2026-12-08"))
+	if got := 1 + len(rows[0].values()) + 3; got != 17 {
+		t.Fatalf("upsertIPO %d args bhejta hai", got)
+	}
+}
+
+func TestMinBidQuantityFromFixture(t *testing.T) {
+	rows, _, _, _ := Prepare(fixture(t), day("2026-12-08"))
+	got := map[string]*int64{}
+	for _, r := range rows {
+		got[r.Fields.Symbol] = r.Fields.MinBidQuantity
+	}
+	if got["ALPHAIND"] == nil || *got["ALPHAIND"] != 98 || got["BETASME"] == nil || *got["BETASME"] != 2400 || got["GAMMATECH"] != nil {
+		t.Fatalf("min_bid %v %v %v", got["ALPHAIND"], got["BETASME"], got["GAMMATECH"])
+	}
+	for _, r := range rows {
+		if r.Fields.Symbol == "BETASME" && r.Parsed()["min_bid_quantity"] != int64(2400) {
+			t.Fatalf("parsed %v", r.Parsed())
+		}
 	}
 }
 
@@ -217,11 +251,11 @@ func TestSummaryLine(t *testing.T) {
 
 func TestRowDetail(t *testing.T) {
 	rows, _, _, _ := Prepare(fixture(t), day("2026-12-08"))
-	if got := rows[0].Detail(); got != "mainboard open close 2026-12-09 price 142-152 lot 98 shares 12950000" {
+	if got := rows[0].Detail(); got != "mainboard open close 2026-12-09 price 142-152 lot 98 min_bid 98 shares 12950000" {
 		t.Fatal(got)
 	}
 	r := Row{Fields: eipo.IPOFields{Board: "sme", OpenDate: day("2026-12-09")}, Status: "upcoming"}
-	if got := r.Detail(); got != "sme upcoming close - price --- lot - shares -" {
+	if got := r.Detail(); got != "sme upcoming close - price --- lot - min_bid - shares -" {
 		t.Fatal(got)
 	}
 	s := Summary{Changes: []Change{{Symbol: "X", OpenDate: "2026-12-09", Kind: "naya", Detail: "d"}}}

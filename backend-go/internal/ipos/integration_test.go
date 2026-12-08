@@ -67,8 +67,9 @@ func integrationTx(t *testing.T) pgx.Tx {
 	}
 	for i, s := range seed {
 		_, err := tx.Exec(ctx, `insert into public.ipos (id, company_name, name_key, symbol, board, status,
-			primary_source, price_min, price_max, lot_size, open_date, close_date, needs_review)
-			values ($1::uuid, $2, $2, $3, $4, $5, 'nse', 95, 100.50, 148, $6::date, $6::date + 2, $7)`,
+			primary_source, price_min, price_max, lot_size, min_bid_quantity, open_date, close_date, needs_review)
+			values ($1::uuid, $2, $2, $3, $4, $5, 'nse', 95, 100.50, 148,
+			        case when $4 = 'sme' then 296 end, $6::date, $6::date + 2, $7)`,
 			s.id, "Seed Co "+string(rune('A'+i)), "SEED"+string(rune('A'+i)), s.board, s.status, s.open, s.review)
 		if err != nil {
 			t.Fatalf("seed ipos: %v", err)
@@ -117,7 +118,7 @@ func TestIntegrationListOrderFiltersAndHidden(t *testing.T) {
 	for _, it := range items {
 		if it.ID == seedIDs[0] {
 			if it.PriceMax == nil || string(*it.PriceMax) != "100.50" || *it.LotSize != 148 ||
-				it.OpenDate.String() != "2026-12-01" || it.CloseDate.String() != "2026-12-03" {
+				it.OpenDate.String() != "2026-12-01" || it.CloseDate.String() != "2026-12-03" || it.MinBidQuantity != nil {
 				t.Fatalf("row %+v", it)
 			}
 		}
@@ -173,6 +174,9 @@ func TestIntegrationDetail(t *testing.T) {
 	d, err := repo.Get(ctx, seedIDs[0])
 	if err != nil {
 		t.Fatal(err)
+	}
+	if sme, err := repo.Get(ctx, seedIDs[1]); err != nil || sme.MinBidQuantity == nil || *sme.MinBidQuantity != 296 {
+		t.Fatalf("sme min_bid_quantity: %v %v", sme, err)
 	}
 	if d.CompanyName != "Seed Co A" || d.ISIN != nil || d.IssueType != "unknown" || d.UpdatedAt.IsZero() {
 		t.Fatalf("detail %+v", d)
