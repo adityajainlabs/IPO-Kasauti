@@ -4,6 +4,11 @@ Chalao (scrapers/ folder se):
     python -m ipo_scrapers.sync_ipos --dry-run     # database ko haath nahi lagata
     python -m ipo_scrapers.sync_ipos               # SUPABASE_URL + SUPABASE_SECRET_KEY chahiye
     python -m ipo_scrapers.sync_ipos --only nse:SYMBOL:2026-12-02    # sirf ek record (canary)
+
+NSE eIPO (member API) ke EIPO_* variables set hon to ipomaster bhi padha jaata hai: uske fields
+(tareekhein, price band, lot, face value, ISIN, registrar) website wale data par bhaari padte hain.
+eIPO na chale (network, HTTP) to sync website ke data se chalti rehti hai; login hi fail ho to
+run band, kyunki baar-baar galat login se NSE account lock kar deta hai.
 """
 from __future__ import annotations
 
@@ -20,8 +25,10 @@ from pathlib import Path
 
 import requests
 
+from .eipo_client import EipoAuthError, EipoClient, EipoError, config_from_env
 from .nse_client import NseClient, NseError
 from .parse import detail_info, parse_detail, parse_issue, parse_past_issue, today_ist
+from .parse_eipo import parse_ipo_master
 from .resolver import CANON_FIELDS, Resolver, SourceRecord, build_canonical, review_entry
 from .store import IncompleteReadError, MemoryStore, StoreError, SupabaseStore
 
@@ -48,13 +55,49 @@ def _better(a: dict, b: dict) -> dict:
     return b if score(b) > score(a) else a
 
 
-def collect_nse_records(nse, today: date) -> tuple[list[SourceRecord], Counter]:
-    """NSE ki teeno lists (past, upcoming, open) + detail se SourceRecord banana."""
+def collect_eipo_rows(eipo, today: date, stats: Counter) -> dict[tuple, tuple[dict, dict]]:
+    """eIPO ipomaster -> {(symbol, open_date): (fields, raw)}. Login fail ho to EipoAuthError
+    upar jaata hai (run band); baaki eIPO galti par khaali dict aur warning."""
+    try:
+        master = eipo.ipo_master()
+    except EipoAuthError:
+        raise
+    except EipoError as e:
+        stats["eipo_failed"] += 1
+        log.warning("eIPO ipomaster nahi mila, sirf website ke data se chal rahe hain: %s", e)
+        return {}
+    out: dict[tuple, tuple[dict, dict]] = {}
+    for raw in master:
+        row = parse_ipo_master(raw, today) if isinstance(raw, dict) else None
+        if not row:
+            stats["eipo_skipped"] += 1   # DEBT, RIGHTS, REIT ... ya adhuri row
+            continue
+        key = (row["symbol"], row["open_date"])
+        if key in out:
+            stats["eipo_duplicate_rows"] += 1
+        out[key] = (row, raw)
+    stats["eipo_rows"] = len(out)
+    return out
+
+
+def collect_nse_records(nse, today: date, eipo=None) -> tuple[list[SourceRecord], Counter]:
+    """NSE ki teeno lists (past, upcoming, open) + detail + (ho to) eIPO se SourceRecord banana."""
     stats: Counter = Counter()
     fields: dict[tuple, dict] = {}
     payload: dict[tuple, dict] = defaultdict(dict)
 
-    for raw in nse.past_issues():
+    eipo_rows = collect_eipo_rows(eipo, today, stats) if eipo is not None else {}
+    try:
+        past, upcoming, current = nse.past_issues(), nse.upcoming_issues(), nse.current_issues()
+    except NseError as e:
+        if not eipo_rows:
+            raise
+        # eIPO ka data aa gaya: website ke bina bhi khule/aane wale IPO update ho sakte hain
+        stats["website_failed"] += 1
+        log.warning("NSE website ki lists nahi mili, sirf eIPO ke data se chal rahe hain: %s", e)
+        past, upcoming, current = [], [], []
+
+    for raw in past:
         row = parse_past_issue(raw, today)
         if not row:
             stats["skipped"] += 1
@@ -67,7 +110,7 @@ def collect_nse_records(nse, today: date) -> tuple[list[SourceRecord], Counter]:
         else:
             fields[key], payload[key]["past"] = row, raw
 
-    for raw in [*nse.upcoming_issues(), *nse.current_issues()]:
+    for raw in [*upcoming, *current]:
         row = parse_issue(raw, today)
         if not row:
             stats["skipped"] += 1
@@ -76,6 +119,11 @@ def collect_nse_records(nse, today: date) -> tuple[list[SourceRecord], Counter]:
         # live list ka taaza data upar, past list ke extra fields (listing date) bache rahein
         fields[key] = {**fields.get(key, {}), **_non_null(row)}
         payload[key]["live"] = raw
+
+    for key, (row, raw) in eipo_rows.items():
+        # eIPO exchange ka apna master data hai: website wale par bhaari
+        fields[key] = {**fields.get(key, {}), **row}
+        payload[key]["eipo"] = raw
 
     records = []
     for key, row in fields.items():
@@ -89,10 +137,12 @@ def collect_nse_records(nse, today: date) -> tuple[list[SourceRecord], Counter]:
                 # upcoming IPO ka detail page kai baar abhi bana nahi hota
                 stats["detail_failed"] += 1
                 log.warning("detail nahi mila %s: %s", row["symbol"], e)
+            if key in eipo_rows:
+                row.update(eipo_rows[key][0])   # detail page bhi eIPO ko nahi badal sakta
         records.append(SourceRecord(
             source="nse", source_symbol=row["symbol"], open_date=row["open_date"],
             name=row["company_name"], fields=row, payload=dict(payload[key]),
-            detail_payload=detail_payload,
+            detail_payload=detail_payload, isin=row.get("isin"),
         ))
     stats["records"] = len(records)
     return records, stats
@@ -280,12 +330,12 @@ def select_only(records: list[SourceRecord], only: tuple[str, str, str]) -> list
 
 
 def run(nse, store, today: date | None = None, now: datetime | None = None,
-        only: tuple[str, str, str] | None = None) -> dict:
+        only: tuple[str, str, str] | None = None, eipo=None) -> dict:
     """Poori sync. `only` = ek source key: sirf wahi record aage jaata hai (canary), baaki sab
     (resolver, poore read ki jaanch, ingest, store, orphan jaanch) bilkul wahi rehta hai."""
     today = today or today_ist()
     now = now or datetime.now(UTC)
-    records, stats = collect_nse_records(nse, today)
+    records, stats = collect_nse_records(nse, today, eipo)
     if not records:
         raise SyncError("NSE se ek bhi IPO nahi aaya: kuch toota hai, database nahi chheda")
     if only is not None:
@@ -348,10 +398,16 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     url = key = None
+    load_env(Path(__file__).resolve().parents[1] / ".env")
+    try:
+        eipo_config = config_from_env()
+    except ValueError as e:
+        log.error("eIPO configuration galat: %s", e)   # sirf variable ke naam, value nahi
+        return 2
+    secrets: tuple[str | None, ...] = eipo_config.secrets if eipo_config else ()
     if args.dry_run:
         store = MemoryStore()
     else:
-        load_env(Path(__file__).resolve().parents[1] / ".env")
         url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SECRET_KEY")
         if not url or not key:
             log.error("SUPABASE_URL aur SUPABASE_SECRET_KEY set karo (scrapers/.env.example dekho)")
@@ -363,11 +419,21 @@ def main(argv: list[str] | None = None) -> int:
         store = SupabaseStore(url, key)
 
     # Exit code: 0 safal, 1 sync fail, 2 configuration galat.
+    secrets = (key, url, *secrets)
+    log.info("eIPO: %s", eipo_config.base_url if eipo_config else "band (EIPO_* set nahi)")
     try:
-        stats = run(NseClient(), store, only=args.only)
-    except (StoreError, NseError, SyncError) as e:
+        if eipo_config:
+            with EipoClient(eipo_config) as eipo:
+                stats = run(NseClient(), store, only=args.only, eipo=eipo)
+        else:
+            stats = run(NseClient(), store, only=args.only)
+    except EipoAuthError as e:
+        # dobara chalane se pehle insaan dekhe: galat password baar-baar = account lock
+        log.error("sync fail (eIPO login): %s", redact(str(e), secrets))
+        return 2
+    except (StoreError, NseError, SyncError, EipoError) as e:
         # jaani-pehchaani galti: ek saaf line, traceback nahi
-        log.error("sync fail (%s): %s", type(e).__name__, redact(str(e), (key, url)))
+        log.error("sync fail (%s): %s", type(e).__name__, redact(str(e), secrets))
         return 1
     except requests.RequestException as e:
         # network: message me URL hota hai, isliye sirf kism batao
@@ -375,7 +441,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except Exception:
         # anjaani galti: poora traceback chahiye, par key / URL ke bina
-        log.error("sync fail: anjaani galti\n%s", redact(traceback.format_exc(), (key, url)))
+        log.error("sync fail: anjaani galti\n%s", redact(traceback.format_exc(), secrets))
         return 1
     log.info("done: %s", stats)
 

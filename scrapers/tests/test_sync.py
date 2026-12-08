@@ -833,8 +833,8 @@ def test_only_with_no_match_aborts_before_touching_the_database(fake_nse, only):
 
 
 def test_only_with_multiple_matches_aborts_before_touching_the_database(fake_nse, monkeypatch):
-    def twice(nse, today):
-        records, stats = collect(nse, today)
+    def twice(nse, today, eipo=None):
+        records, stats = collect(nse, today, eipo)
         dup = next(r for r in records if r.key == MATANGI_KEY)
         return [*records, copy.deepcopy(dup)], stats
     collect = sync_ipos.collect_nse_records

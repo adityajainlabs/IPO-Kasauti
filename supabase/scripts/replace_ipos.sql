@@ -1,3 +1,10 @@
+-- !!! OBSOLETE: DO NOT RUN. Kept only as a historical record of how production was first moved
+-- !!! to the canonical schema (2026-12-02).
+-- !!! The copy of 20261202000000_create_ipos.sql embedded below predates
+-- !!! 20261204000000 / 20261204000100 and does not include their role or view hardening.
+-- !!! On today's database its own guard aborts ("public.ipos khaali nahi hai"), but do not rely
+-- !!! on that. See docs/database.md, "Migration history and the re-run hazard".
+--
 -- IPO Kasauti: purani khaali `ipos` table hata kar canonical schema lagana.
 -- Poora ek transaction: kahin bhi error aaye to sab wapas, purani table jaisi thi waisi.
 begin;

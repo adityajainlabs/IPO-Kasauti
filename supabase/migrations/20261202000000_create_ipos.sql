@@ -1,3 +1,11 @@
+-- !!! NEVER RE-RUN THIS FILE BY HAND (SQL editor, psql) AFTER 20261204000100_harden_ipo_public.sql.
+-- !!! Its "create or replace view public.ipo_public" and grants would, without any error,
+-- !!! re-grant SELECT to anon/authenticated, remove the needs_review filter and reset
+-- !!! security_barrier. Apply migrations only with the Supabase CLI, and only after confirming
+-- !!! this version is recorded in supabase_migrations.schema_migrations.
+-- !!! See docs/database.md, "Migration history and the re-run hazard".
+-- !!! Ise 20261204000100 ke baad kabhi haath se dobara mat chalao.
+--
 -- IPO Kasauti: pehli migration.
 --
 -- ipos         ek issue ki ek canonical row. Andar ki table: app ko seedhe nahi dikhti.
@@ -7,7 +15,7 @@
 -- status: upcoming -> open -> closed (allotment/listing baaki) -> listed.
 --         archived = band hue 30+ din ho gaye aur listing date nahi mili.
 --
--- Ye file dobara chalane par surakshit hai: koi data delete nahi karti.
+-- Ye file koi data delete nahi karti. Par dobara chalana surakshit NAHI hai: upar ki chetavani dekho.
 -- Postgres 15+ chahiye (view ka security_invoker option, create or replace trigger).
 
 -- 1. Canonical IPO ---------------------------------------------------------

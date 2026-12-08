@@ -1,19 +1,36 @@
 # IPO Kasauti database notes
 
-Covers the schema in `supabase/migrations/20261202000000_create_ipos.sql` and how
-`scrapers/ipo_scrapers/sync_ipos.py` uses it.
+Covers the schema in `supabase/migrations/` and how `scrapers/ipo_scrapers/sync_ipos.py` and
+the FastAPI backend (`backend/`) use it.
+
+| Migration | What it does |
+|---|---|
+| `20261202000000_create_ipos.sql` | Tables `ipos`, `ipo_sources`, view `ipo_public`, review trigger, RLS, grants |
+| `20261204000000_create_ipo_api_role.sql` | Restricted login role `ipo_api` for the backend |
+| `20261204000100_harden_ipo_public.sql` | `ipo_public` hides flagged rows, gets `security_barrier`, loses `anon`/`authenticated` |
+| `20261208000000_create_ipo_subscriptions.sql` | Table `ipo_subscription_snapshots`, view `ipo_subscription_latest` (section 10) |
+
+Rollbacks and read-only checks live in `supabase/scripts/` (`rollback_*.sql`,
+`verify_access.sql`). `supabase/scripts/replace_ipos.sql` is obsolete and must not be run.
 
 ## 1. What the app can see
 
+The Flutter app never talks to Postgres or PostgREST for data. It calls the FastAPI backend,
+which reads `ipo_public` as `ipo_api`.
+
 | Object | Who reads it | Who writes it |
 |---|---|---|
-| `public.ipo_public` (view) | `anon`, `authenticated`, `service_role` | nobody |
+| `public.ipo_public` (view) | `ipo_api`, `service_role` | nobody |
 | `public.ipos` (table) | `service_role` only | `service_role` only |
 | `public.ipo_sources` (table) | `service_role` only | `service_role` only |
 
-The app must query `ipo_public`, never `ipos`. The view lists its columns explicitly, so a
+Before `20261204000100`, `anon` and `authenticated` could also read `ipo_public` (through
+PostgREST, with the public anon key). That migration revokes it.
+
+The backend must query `ipo_public`, never `ipos`. The view lists its columns explicitly, so a
 column added to `ipos` later stays private until someone adds it to the view (a test fails
-until every `ipos` column is classified as public or private).
+until every `ipos` column is classified as public or private). The 26-column list is a public
+API contract; `20261204000100` and its rollback check names, order and types.
 
 Private columns, absent from the view: `name_key`, `field_sources`, `needs_review`,
 `review_history`, `primary_source`, `created_at`.
@@ -25,11 +42,15 @@ Private columns, absent from the view: `name_key`, `field_sources`, `needs_revie
 2. **`revoke all` on both tables and on the view from `public`, `anon`, `authenticated`.**
    Supabase's default privileges grant `ALL` on every new table and view in `public` to
    `anon` and `authenticated`. Without the revoke the grants below would be additive.
-3. **`grant select on ipo_public to anon, authenticated`** is the only privilege the app
-   roles hold.
+3. **`grant select on ipo_public to ipo_api`** (`20261204000000`) is the only data privilege
+   the backend holds. `anon`/`authenticated` lost theirs in `20261204000100`.
 4. **The view uses `security_invoker = false`** (owner rights). It reads `ipos` as its owner,
-   which is also the table owner and therefore not subject to RLS. This is what lets the app
-   read the view while holding no privilege at all on `ipos`.
+   which is also the table owner and therefore not subject to RLS. This is what lets the
+   backend read the view while holding no privilege at all on `ipos`.
+5. **The view filters `where not needs_review` with `security_barrier = true`.** Flagged
+   rows are hidden from every reader. Because the filter is now a security boundary, the
+   barrier guarantees that caller-supplied conditions (including functions that could print
+   their arguments) are never evaluated before it.
 
 Things to know about this design:
 
@@ -45,9 +66,12 @@ Things to know about this design:
 - The view must be owned by the same role that owns `ipos` (whoever runs the migration,
   normally `postgres`).
 - `create or replace view` can only append columns. Add new public columns at the end of
-  the select list.
-- Rows with `needs_review = true` are still visible in the view. Hiding them is a product
-  decision (add `where not needs_review`); it is not done today.
+  the select list. It also resets every view option it does not restate: always write
+  `with (security_invoker = false, security_barrier = true)` and `where not needs_review`.
+  A static test fails if the latest definition of `ipo_public` loses either.
+- Rows with `needs_review = true` are hidden from the app (since `20261204000100`). An IPO
+  that is open for subscription disappears until a person clears its flag, so the review
+  backlog must be watched (see section 2).
 - Supabase Realtime does not publish changes for views. If the app later needs live
   updates, that needs a separate decision.
 
@@ -91,6 +115,29 @@ cannot be removed, edited or reordered; only appended). One consequence: if a pe
 a flag while a sync is between its read and its write, that sync's write to the row fails
 and the sync aborts; the next run succeeds.
 
+### Watching the backlog
+
+Flagged IPOs are hidden from the app, so the backlog has to be watched. Nothing automates
+this yet: the scheduled sync's `done:` line reports only what that run did, and the total
+backlog is printed only with `--dry-run`.
+
+- Run M1 and M2 from `supabase/scripts/verify_access.sql` daily (saved snippets in the
+  Supabase SQL editor, as `postgres`), and after any sync that reports new flags. M1's
+  `flagged_live` counts flagged IPOs that are upcoming or open: treat anything above 0 as
+  urgent, because users cannot see that IPO.
+- Reviewing and clearing happens only in the SQL editor or psql with a privileged role.
+  `ipo_api` cannot read `ipos` or `ipo_sources` (it gets `permission denied`), and
+  `review_history`, `needs_review` and the other private columns do not exist in
+  `ipo_public`. There is no admin API.
+- Known gap: the trigger's `cleared` entry records `current_user`, which is `postgres` for
+  everyone using the SQL editor, so it does not say which person cleared a flag. Fixing this
+  needs per-person login roles (a later decision). Do not append custom entries to
+  `review_history` by hand before checking how the sync's re-evaluation compares against
+  the last entry.
+- Planned (needs a scraper/workflow change): add `flagged_total` and `flagged_live` to the
+  sync stats, plus a separate workflow step that fails, and so notifies, when
+  `flagged_live > 0` for more than 24 hours.
+
 ## 3. Read completeness
 
 The resolver's decisions are only valid if it saw every existing row. A truncated read
@@ -128,10 +175,13 @@ table or raises `IncompleteReadError`:
 |---|---|---|
 | `SUPABASE_URL` | project URL | scraper |
 | `SUPABASE_SECRET_KEY` | secret key (`sb_secret_...`) or the legacy `service_role` JWT | scraper only |
+| `DATABASE_URL` | Postgres URL for `ipo_api` through the transaction pooler, with TLS (section 6) | backend only |
 
-- Local runs read these from `scrapers/.env` (never committed; see `scrapers/.env.example`).
-  The scheduled workflow reads repository secrets with the same two names.
-- The publishable (anon) key belongs to the app only. The scraper refuses to start if
+- Local runs read these from `scrapers/.env` and `backend/.env` (never committed; see the
+  `.env.example` files). The scheduled workflow reads repository secrets with the two
+  scraper names.
+- The publishable (anon) key is not needed for data: the app reads through the backend, and
+  `anon` has no access to `ipo_public` after `20261204000100`. The scraper refuses to start if
   `SUPABASE_SECRET_KEY` holds a publishable key or a JWT whose role is not `service_role`,
   and it does not fall back to the old name `SUPABASE_SERVICE_KEY`.
 - The secret key bypasses RLS. It must never be shipped in the app or printed in logs.
@@ -156,7 +206,9 @@ to become one transaction.
 1. **One RPC does the whole write.** A `security definer` function, executable only by
    `service_role`, for example `ingest_batch(expected_generation bigint, ipos jsonb,
    sources jsonb, orphan_flags jsonb)`. It upserts `ipos` and `ipo_sources` in one
-   transaction. This also removes partial writes.
+   transaction. This also removes partial writes. "Executable only by `service_role`" must
+   be made explicit: by default PUBLIC (so `ipo_api` and `anon` too) could call it. Follow the
+   function policy in section 7.
 2. **Advisory lock inside it.** First statement:
    `perform pg_advisory_xact_lock(hashtext('ipo_kasauti.ingest'));`
    Transaction-scoped locks are released on commit or rollback and work through the
@@ -179,3 +231,194 @@ two canonical rows for one issue at the same time; the lock and generation check
 A lease row (`sync_locks(name, holder, expires_at)`) was considered and not recommended:
 it needs expiry and fencing logic to be safe when a job dies, and the generation check is
 needed anyway.
+
+## 6. The backend role `ipo_api`
+
+Created by `20261204000000_create_ipo_api_role.sql`. The migration creates the role or fails:
+it never adopts an existing `ipo_api`, because memberships, default privileges, settings or a
+password on a same-named role would survive any `ALTER`/`REVOKE` it could run.
+
+| | |
+|---|---|
+| Attributes | `LOGIN`, `NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS`, `CONNECTION LIMIT 20` |
+| Data privileges | `SELECT` on `public.ipo_public`; `USAGE` on schema `public` |
+| Session defaults | `default_transaction_read_only=on`, `statement_timeout=5s`, `lock_timeout=2s`, `idle_in_transaction_session_timeout=15s` |
+| Memberships | none, in either direction (except the creator's automatic ADMIN-only grant) |
+| Password | none in any file; set out of band |
+
+- **Schema USAGE.** The migration grants it only if the role running the migration can (owner
+  of `public` or `WITH GRANT OPTION`); otherwise `GRANT` would silently do nothing. In both
+  cases the post-check requires *effective* USAGE, which may come from PUBLIC, and aborts
+  otherwise.
+- **Memberships, both directions.**
+  - If `ipo_api` were a member of another role, it could `SET ROLE` to it. `NOINHERIT` does
+    not prevent `SET ROLE`, and on PostgreSQL 16+ inheritance is decided per membership
+    grant, not by the role attribute. Example: membership in `service_role` with SET would
+    let the API read `review_history` and write `ipos`.
+  - If another role were a member of `ipo_api`, it could `SET ROLE ipo_api` and act as the
+    API in audit trails, and with INHERIT it would gain whatever `ipo_api` is granted later.
+    With ADMIN it could also change `ipo_api`'s password or grant it onward. In particular
+    `authenticator` (PostgREST) must never be a member, or a request could switch to
+    `ipo_api`.
+  - PostgreSQL 16+ automatically gives the creating role (`postgres`) an ADMIN-only grant on
+    every role it creates (no INHERIT, no SET). The post-check allows exactly that grant and
+    nothing else. ADMIN still lets `postgres` grant itself SET or INHERIT on `ipo_api` later;
+    the migration cannot prevent that, so P1 in `verify_access.sql` (both directions) belongs
+    in every access review. Superusers can `SET ROLE` to any role without membership; that is
+    not something a migration can restrict either.
+- **Read-only default** is defence in depth: the role can switch it off for its own
+  session. The privileges are the real boundary.
+- **Password.** Generate it locally (for example
+  `python -c "import secrets; print(secrets.token_urlsafe(32))"`), and set it with psql over
+  a direct connection as `postgres`: `\password ipo_api`. psql sends a SCRAM hash, so the
+  plaintext never reaches the server, its statement log or the SQL editor's history. Do not
+  use `ALTER ROLE ... PASSWORD '...'`. Store it only in the backend's secret store.
+- **Connection** (backend `DATABASE_URL`), through the transaction pooler with full TLS
+  verification:
+  `postgresql+psycopg://ipo_api.<project_ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?sslmode=verify-full&sslrootcert=<path to Supabase CA>`.
+  The backend disables prepared statements (`prepare_threshold=None`) for the pooler and
+  refuses privileged roles and non-TLS URLs in staging/production. Through Supavisor the
+  server-side `application_name` is `Supavisor`, not the client's value, and the role's
+  session defaults (read-only, timeouts) still apply (both seen on the local stack).
+- Rollback: `supabase/scripts/rollback_20261204000000_create_ipo_api_role.sql`, after rolling
+  back `20261204000100`, and only if query R0 shows no unexpected dependencies. It uses a
+  plain `DROP ROLE`, never `DROP OWNED`, and terminates open `ipo_api` sessions, including
+  pooled ones.
+- The rollback scripts do not touch the migration history. After rolling back, the history
+  still lists the migration as applied and the CLI will never apply it again. Record it with
+  `supabase migration repair --status reverted <version>` (against production only with
+  explicit approval) before re-applying.
+
+## 7. Function policy
+
+PostgreSQL grants `EXECUTE` on every new function to PUBLIC, so every role (including
+`ipo_api` and `anon`) can call it. Supabase's default privileges for `postgres` in schema
+`public` additionally grant `EXECUTE` to `anon`, `authenticated` and `service_role`. A
+`SECURITY DEFINER` function runs with its owner's rights, so an unintended `EXECUTE` is a
+privilege escalation.
+
+The built-in PUBLIC default is **not** changed globally (that would also affect functions
+created in Supabase-managed schemas). A per-schema `ALTER DEFAULT PRIVILEGES ... IN SCHEMA
+public REVOKE EXECUTE ... FROM PUBLIC` does not help either: per-schema default privileges
+can only add to the global ones, never remove them. (Checked on the local Supabase stack: after
+such a per-schema revoke, a new function in `public` was still executable by PUBLIC and
+`anon`.) Instead, every migration that creates a function must:
+
+1. Immediately after `create function`, run
+   `revoke all on function public.<name>(<args>) from public, anon, authenticated;`
+   and then grant `EXECUTE` only to the roles that need it (for example `service_role`).
+2. For `SECURITY DEFINER`: set `set search_path = ''` (schema-qualify everything inside),
+   keep the body minimal, and never grant it to `ipo_api`, `anon` or `authenticated` unless
+   that is the explicit purpose.
+3. Prefer putting internal `SECURITY DEFINER` functions in a separate schema that `ipo_api`,
+   `anon` and `authenticated` have no `USAGE` on and that the Data API does not expose.
+   Calling a function needs schema `USAGE` as well, so this holds even if a revoke is
+   forgotten.
+
+Enforcement:
+
+- A static test (`scrapers/tests/test_access_migrations.py`) fails if any `public` function
+  in a migration lacks that revoke from `public, anon, authenticated`, or is `SECURITY
+  DEFINER` without `set search_path`.
+- `20261204000000` refuses to finish if `ipo_api` can execute any `SECURITY DEFINER`
+  function in `public` at that moment.
+- Query F1 (all functions in `public` and who can execute them) and P3 (`SECURITY DEFINER`
+  functions `ipo_api` can execute anywhere it has schema `USAGE`) belong in every access
+  review.
+
+## 8. Migration history and the re-run hazard
+
+**Never re-run `20261202000000_create_ipos.sql` by hand after `20261204000100`.** Its
+`create or replace view public.ipo_public` restates neither `security_barrier` nor the
+filter, and its grants re-add `anon`/`authenticated`. Re-running it would, without any
+error, make flagged IPOs visible again, reset `security_barrier`, and re-grant `SELECT` to
+`anon`/`authenticated`. The file carries this warning at the top.
+
+How it could happen:
+
+- `supabase db push` when `20261202000000` is not recorded in
+  `supabase_migrations.schema_migrations`. The canonical schema was first applied in
+  production with `replace_ipos.sql` in the SQL editor, so it may not be recorded. The CLI
+  applies every local migration missing from that table.
+- Pasting the file into the SQL editor or running it with psql.
+
+`supabase/scripts/replace_ipos.sql` is marked obsolete. Its own guard aborts when `ipos` has
+rows, but its embedded copy of the first migration predates the hardening.
+
+**Detection:** the DRIFT block in `verify_access.sql` raises an error if the hardening was
+undone. Run it after any manual SQL session and with the daily M1/M2 check.
+**Recovery:** re-apply `20261204000100` (it is re-runnable), then V8/V9.
+
+### If `20261202000000` is missing from the history
+
+Check with H1–H3 in `verify_access.sql`, or the read-only `supabase migration list`.
+
+1. Freeze CLI writes to production: no `supabase db push` and no migration command that
+   targets the hosted project (`--remote` in CLI 3.x, `--linked` in 2.x). Never run a remote
+   `supabase db reset`; it wipes the database.
+   **Never accept the CLI's suggestion to add `--include-all`.** When later migrations are
+   recorded but `20261202000000` is not, `db push` refuses with `DbPushMissingRemoteError` and
+   suggests `--include-all`; with it, the push would re-run `20261202000000` (seen in a local
+   dry run). With an empty history, a plain `db push` would apply all three files, the first
+   one included.
+2. Prove production matches the migration: V12 equals its commented values; V9 shows exactly
+   the 26 columns, `{security_invoker=false}`, the same owner for both objects, RLS on and
+   FORCE RLS off; V8 matches the migration's end state. If anything differs, stop. Do not
+   record a migration that is not really in place.
+3. Record it with the supported command `supabase migration repair --status applied
+   20261202000000` (plus `--remote` in CLI 3.x). It inserts a history row and does not
+   execute the file; if the history table does not exist, it creates it (both checked on the
+   local stack). Do not insert
+   rows into `supabase_migrations.schema_migrations` by hand; its columns vary by CLI
+   version. Running repair against production needs explicit approval.
+4. Afterwards H2 must return one row, and `supabase db push --dry-run` must list only the
+   migrations that are really pending (never `20261202000000`).
+5. From then on, apply every production migration the same way (CLI with history), so the
+   history stays complete.
+
+## 9. Verifying access
+
+All queries are in `supabase/scripts/verify_access.sql`. They are read-only (a static test
+checks this). Run them in the Supabase SQL editor as `postgres`, section by section.
+
+| When | Queries | Must show |
+|---|---|---|
+| Before `20261204000000` | V1–V12, H1–H3, D1 | V2 empty; no `public.*` rows in V4–V6; V9 = 26 columns; V12 = commented values; H2 = 1 row |
+| After `20261204000000` | P1–P3, D1 | P1 as in section 6, members of `ipo_api` = only the creator (ADMIN, no INHERIT/SET); P2 = only `ipo_public`; P3 empty; D1 unchanged |
+| After `20261204000100` | V8, V9, DRIFT, D1 | `anon`/`authenticated` `view_select = f`; `{security_invoker=false,security_barrier=true}`; filter on; DRIFT silent; D1 unchanged |
+| Before rolling back `20261204000000` | R0 | only `a` rows for `ipo_public` and schema `public` |
+| Daily | M1, M2, DRIFT, F1 | `flagged_live = 0`; DRIFT silent; no unexpected executors |
+
+D1 fingerprints `ipos` and `ipo_sources`. None of the migrations or rollbacks writes table
+data; compare D1 before and after each one, outside the sync windows (02:37, 05:37, 11:37 and
+14:37 UTC, up to 15 minutes each).
+
+## 10. Go sync (`backend-go/cmd/sync`) and subscriptions
+
+The Go sync reads NSE eIPO (`ipomaster`, and `catwise` for IPOs open today in IST) and writes
+in one transaction as the role in `SYNC_DATABASE_URL` (session pooler, `postgres`).
+
+- **One sync at a time:** `pg_try_advisory_xact_lock(0x0049504F53594E43)` first. If it is held,
+  the run exits 1 before touching NSE.
+- **ipo_id:** the existing `ipo_sources` row for (`nse`, symbol, open_date), else
+  UUIDv5(`6f1d3b1e-...`, `nse|SYMBOL|YYYY-MM-DD`), the same as the Python resolver.
+- **`ipos`:** writes only company_name, symbol, isin, board, price_min, price_max, face_value,
+  lot_size, issue_size_shares, registrar, open_date, close_date (and name_key). A value eIPO does
+  not send keeps the old one (`coalesce`). `issue_type` = `unknown` and `primary_source` = `nse`
+  only on insert. `updated_at` moves only when a data column really changed. Changed fields are
+  marked `"nse"` in `field_sources`. Never written: listing_date, issue_price, allotment_date,
+  lead_managers, rhp_url, needs_review, review_history.
+- **Status:** every run recomputes `status` for all rows from IST today (same rules as
+  `compute_status`), including IPOs no longer in ipomaster. No source sets `listing_date` yet,
+  so an IPO without one becomes `archived` 31 days after close.
+- **`ipo_sources`:** `parsed` and `payload` are merged (old keys stay); `payload.eipo` is the raw
+  ipomaster row. `match_method` is `created` on insert and never changed afterwards.
+- **Snapshots:** one `captured_at` per run. `ipo_subscription_latest` returns the newest row per
+  ipo + category + sub_category, only for IPOs visible in `ipo_public`
+  (`security_barrier`, owner rights). `ipo_api` and `service_role` can read the view;
+  `ipo_api` has no privilege on the table. `anon`/`authenticated` have nothing.
+- `--dry-run` runs the same SQL (except snapshot inserts) and rolls back.
+
+The migration records its own version in `supabase_migrations.schema_migrations` only if that
+table exists (it inserts `version` and `name`). Rollback:
+`supabase/scripts/rollback_20261208000000_create_ipo_subscriptions.sql` (deletes all snapshots).

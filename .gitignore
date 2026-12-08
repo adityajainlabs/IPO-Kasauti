@@ -48,3 +48,13 @@ venv/
 .env.*
 # example file me sirf khaali naam hote hain: ise commit hona chahiye
 !.env.example
+
+# NSE eIPO: probe ke raw jawab aur exchange ke API documents (licence/NDA: repo me nahi)
+scrapers/eipo_samples/
+/EIPO*.pdf
+
+# Local tools (supabase CLI binary): repo me nahi
+/tools/
+
+# Supabase CLI ki local temp files
+supabase/.temp/
