@@ -98,7 +98,6 @@ class AppState extends ChangeNotifier with DataState {
 
   /// Set to false while first data loads (e.g. from a backend); the shell shows glowing placeholders until then.
   bool ready;
-  String userName = 'Rohan Mehta';
 
   /// Bumped each time a registrar result includes an allotment, to fire the confetti.
   int celebrate = 0;

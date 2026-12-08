@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/sample_data.dart';
 import '../features.dart';
-import '../format.dart';
 import '../l10n/labels.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'login.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -20,41 +20,7 @@ class ProfileScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       child: Gap(16, [
         PageTitle(s.l.profile),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Pal.brand,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: p.brandline),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(color: Pal.lav, shape: BoxShape.circle),
-                alignment: Alignment.center,
-                child: Text(
-                  initials(s.userName),
-                  style: Fonts.body(size: 17, weight: FontWeight.w700, color: Pal.brand),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.userName,
-                      style: Fonts.body(size: 17, weight: FontWeight.w700, color: Pal.onhero),
-                    ),
-                    Text(s.l.guestB, style: Fonts.body(size: 12, color: Pal.heromut)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        if (!s.auth.signedIn) SignInCard(title: s.l.signInProfileT, body: s.l.signInProfileB) else _Account(),
         Btn(
           onTap: s.openPans,
           child: Box(
@@ -100,30 +66,55 @@ class ProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                 child: Text(s.l.notifPrefs, style: Fonts.head(size: 15, color: p.tx)),
               ),
-              for (final k in ['open', 'closing', 'allot', 'listing'])
-                Btn(
-                  selected: s.prefs[k],
-                  label: s.l.notifCat(k),
-                  onTap: () => s.setPref(k),
-                  child: Container(
-                    height: 56,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      border: Border(top: BorderSide(color: p.line)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            s.l.notifCat(k),
-                            style: Fonts.body(weight: FontWeight.w500, color: p.tx),
-                          ),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: caption(s.l.remindersSub, p)),
+              Btn(
+                selected: s.remindersOn,
+                label: s.l.remindersAll,
+                onTap: () => s.setRemindersOn(!s.remindersOn),
+                child: Container(
+                  height: 56,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: p.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          s.l.remindersAll,
+                          style: Fonts.body(weight: FontWeight.w700, color: p.tx),
                         ),
-                        _Switch(on: s.prefs[k]!),
-                      ],
-                    ),
+                      ),
+                      _Switch(on: s.remindersOn),
+                    ],
                   ),
                 ),
+              ),
+              for (final k in ['open', 'closing', 'allot', 'listing'])
+                if (s.remindersOn)
+                  Btn(
+                    selected: s.prefs[k],
+                    label: s.l.notifCat(k),
+                    onTap: () => s.setPref(k),
+                    child: Container(
+                      height: 56,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        border: Border(top: BorderSide(color: p.line)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              s.l.notifCat(k),
+                              style: Fonts.body(weight: FontWeight.w500, color: p.tx),
+                            ),
+                          ),
+                          _Switch(on: s.prefs[k]!),
+                        ],
+                      ),
+                    ),
+                  ),
             ],
           ),
         ),
@@ -228,6 +219,63 @@ class _Switch extends StatelessWidget {
           height: 22,
           decoration: BoxDecoration(shape: BoxShape.circle, color: on ? Pal.lav : p.mut),
         ),
+      ),
+    );
+  }
+}
+
+/// Login ke baad: masked email aur logout.
+class _Account extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final s = App.of(context), p = s.pal, email = s.me.data?.emailMasked;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Pal.brand,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: p.brandline),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: const BoxDecoration(color: Pal.lav, shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: Text(
+              (email ?? '?').substring(0, 1).toUpperCase(),
+              style: Fonts.body(size: 17, weight: FontWeight.w700, color: Pal.brand),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  email ?? (s.me.loading ? s.l.loadingL : s.l.signedInL),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Fonts.body(size: 16, weight: FontWeight.w700, color: Pal.onhero),
+                ),
+                Text(s.l.viaGoogle, style: Fonts.body(size: 12, color: Pal.heromut)),
+              ],
+            ),
+          ),
+          Btn(
+            onTap: s.signOut,
+            label: s.l.logout,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Pal.heroline),
+              ),
+              child: Text(s.l.logout, style: Fonts.head(size: 13, color: Pal.lav)),
+            ),
+          ),
+        ],
       ),
     );
   }

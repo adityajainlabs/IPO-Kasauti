@@ -527,5 +527,12 @@
   "doneT": "Application submitted",
   "doneQueuedT": "Application queued",
   "doneReplay": "This application was already received; nothing was sent twice.",
-  "viewApp": "View application"
+  "viewApp": "View application",
+  "signInProfileT": "Sign in",
+  "signInProfileB": "Sign in to apply for IPOs and see your applications. Saved PANs and reminders work without it.",
+  "signedInL": "Signed in",
+  "viaGoogle": "Signed in with Google",
+  "logout": "Log out",
+  "remindersAll": "Reminders on this phone",
+  "remindersSub": "For IPOs where you tap Remind me. Server alerts are coming soon."
 }

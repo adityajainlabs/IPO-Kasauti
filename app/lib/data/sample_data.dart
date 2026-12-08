@@ -511,28 +511,38 @@ const List<Notif> kNotifs = [
 ];
 
 const List<List<String>> kPrivacy = [
-  ['PANs are stored only in this device’s local storage.', 'PAN केवल इस डिवाइस के लोकल स्टोरेज में रहते हैं।'],
-  ['No account, no login and no cloud backup of PANs.', 'कोई अकाउंट, लॉगिन या PAN का क्लाउड बैकअप नहीं।'],
   [
-    'A PAN is sent only to the official registrar while checking allotment.',
-    'अलॉटमेंट जाँचते समय PAN केवल आधिकारिक रजिस्ट्रार को भेजा जाता है।',
+    'Saved PANs stay encrypted on this phone. Removing one deletes it.',
+    'सेव किए PAN इसी फ़ोन में एन्क्रिप्टेड रहते हैं। हटाने पर मिट जाते हैं।',
   ],
   [
-    'PANs are always shown masked. Removing a PAN deletes it from the device.',
-    'PAN हमेशा छिपाकर दिखाए जाते हैं। हटाने पर PAN डिवाइस से मिट जाता है।',
+    'A PAN reaches IPOLagao only inside an application you submit, and goes on to NSE.',
+    'PAN IPOLagao तक केवल आपके भेजे गए आवेदन में पहुँचता है, और वहाँ से NSE को।',
+  ],
+  [
+    'You sign in with Google. We keep your email only to link your applications.',
+    'लॉगिन Google से होता है। ईमेल केवल आपके आवेदन जोड़ने के लिए रखा जाता है।',
+  ],
+  [
+    'PAN and UPI are always shown masked and are never written to logs.',
+    'PAN और UPI हमेशा छिपाकर दिखते हैं और कभी लॉग में नहीं लिखे जाते।',
+  ],
+  [
+    'Reminders are set on this phone; nothing about them goes to a server.',
+    'रिमाइंडर इसी फ़ोन पर लगते हैं; इनकी कोई जानकारी सर्वर पर नहीं जाती।',
   ],
 ];
 
 const List<List<String>> kAbout = [
-  ['IPOLagao explains Indian IPOs in simple Hindi and English.', 'IPOLagao भारतीय IPO को सरल हिंदी और अंग्रेज़ी में समझाता है।'],
   [
-    'It is educational and informational. It does not give buy, apply or avoid advice.',
-    'यह शैक्षिक और सूचनात्मक है। यह ख़रीदने, आवेदन करने या बचने की सलाह नहीं देता।',
+    'IPOLagao shows Indian IPOs simply and lets you apply with UPI.',
+    'IPOLagao भारतीय IPO सरल तरीके से दिखाता है और UPI से आवेदन करने देता है।',
   ],
   [
-    'Figures come from the RHP, exchanges and registrars, shown with source and time.',
-    'आँकड़े RHP, एक्सचेंज और रजिस्ट्रार से आते हैं, स्रोत और समय के साथ।',
+    'It is informational. It does not give buy, apply or avoid advice.',
+    'यह सूचनात्मक है। यह ख़रीदने, आवेदन करने या बचने की सलाह नहीं देता।',
   ],
+  ['IPO data comes from NSE, shown with source and time.', 'IPO का डेटा NSE से आता है, स्रोत और समय के साथ।'],
 ];
 
 /// Demo allotment results per saved PAN id and IPO id: a = allotted, n = not allotted, x = no application.
