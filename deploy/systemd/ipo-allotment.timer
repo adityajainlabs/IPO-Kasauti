@@ -1,0 +1,13 @@
+# Allotment: roz 19:30 aur 21:30 IST.
+[Unit]
+Description=IPO Kasauti allotment schedule
+
+[Timer]
+OnCalendar=*-*-* 19:30:00 Asia/Kolkata
+OnCalendar=*-*-* 21:30:00 Asia/Kolkata
+Persistent=true
+AccuracySec=1min
+Unit=ipo-allotment.service
+
+[Install]
+WantedBy=timers.target

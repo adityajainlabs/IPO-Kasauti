@@ -1,0 +1,303 @@
+# Deploy: backend-go → Ubuntu server (api.ipolagao.com)
+
+Server: Ubuntu 24.04, SSH user `ubuntu`. Is server par **pehle se Nginx** (80/443, doosri websites)
+aur 8082 par ek aur app (straddle) chal rahe hain. Isliye:
+
+- Docker nahi, Caddy nahi. Hamari API sirf `127.0.0.1:8000` par sunti hai. Bahar Nginx ka **naya**
+  server block `api.ipolagao.com` ise aage bhejta hai.
+- Doosri sites ki Nginx files kabhi nahi chhuni. Har Nginx badlaav ke baad pehle `sudo nginx -t`, pass ho
+  tabhi `sudo systemctl reload nginx` (**restart kabhi nahi**). `install.sh` khud yahi karta hai.
+- ufw ko enable ya badalna **nahi** (doosre apps ke port band ho sakte hain). Sirf jaanch (§6).
+
+| Kya | Kahan |
+|---|---|
+| Binaries (release-wise) | `/opt/ipo-kasauti/releases/<version>/bin/`, chalu = symlink `/opt/ipo-kasauti/current` |
+| Env files (secrets) | `/etc/ipo-kasauti/api.env`, `sync.env`, `allotment.env` (dir 700, files 600, root) |
+| Login failure counter, probe samples | `/var/lib/ipo-kasauti/` (user `ipokasauti`) |
+| Services | `ipo-api.service`; `ipo-sync.timer`; `ipo-allotment.timer` |
+| Nginx | `/etc/nginx/sites-available/ipolagao-api` + `sites-enabled` symlink |
+| Nginx ke purane backup | `/var/backups/ipo-kasauti/` |
+| Logs | `journalctl -u ipo-api` …; Nginx: `/var/log/nginx/ipolagao-api.access.log` (query string nahi) |
+
+Repo me: `deploy/build.ps1`, `install.sh`, `rollback.sh`, `probe.sh`, `smoke-test.sh`,
+`deploy/systemd/*`, `deploy/nginx/*`, `deploy/*.env.example`.
+
+---
+
+## 1. Pehli baar
+
+### 1.1 Windows par: build
+
+```powershell
+cd C:\IPO-Kasauti
+git status                       # saaf hona chahiye (build.ps1 warna rukta hai)
+powershell -ExecutionPolicy Bypass -File deploy\build.ps1
+```
+
+Ye `go vet` + `go test` chalata hai, phir linux/amd64 binaries (`CGO_ENABLED=0`) banata hai. Har binary
+me version aur git commit hota hai. Nateeja: `dist\ipo-kasauti-<version>.tar.gz`. Usme `bin/`,
+`deploy/`, `VERSION`, `SHA256SUMS` hain. Koi asli `.env` andar nahi jaata. `dist/` git me nahi hai.
+
+### 1.2 DNS (Cloudflare)
+
+- `api.ipolagao.com` ka **A record** = server ka public IP. Proxy status **DNS only** (grey cloud).
+  Orange cloud par certbot aur NSE ka IP/TLS dono gadbad karte hain.
+- Jaanch (Windows ya server se):
+  ```sh
+  nslookup api.ipolagao.com      # server ka IP aana chahiye
+  ```
+
+### 1.3 Cloud firewall
+
+Doosri sites chal rahi hain, isliye 80/443 cloud firewall me pehle se khule hone chahiye. Ek baar dekh lein:
+
+- **Oracle Cloud:** VCN → Subnet → Security List → Ingress rules me TCP 80 aur 443 (source `0.0.0.0/0`).
+- **AWS:** EC2 → Security Group → Inbound rules me HTTP 80 aur HTTPS 443.
+
+Port 8000 bahar kabhi mat kholiye: API sirf localhost par hai.
+
+### 1.4 Server par copy
+
+```powershell
+scp dist\ipo-kasauti-<version>.tar.gz ubuntu@<server-ip>:~/
+```
+
+```sh
+ssh ubuntu@<server-ip>
+tar -xzf ipo-kasauti-<version>.tar.gz
+cd ipo-kasauti-<version>
+```
+
+### 1.5 install.sh
+
+```sh
+sudo bash deploy/install.sh --dry-run     # sirf dikhata hai kya badlega
+sudo bash deploy/install.sh               # wahi list, phir "yes" likhne par hi badlaav
+```
+
+Kuch bhi badalne se pehle ye jaanch hoti hai:
+- **SHA256SUMS** match karein.
+- `nginx` maujood ho.
+- **Port 8000** khaali ho, ya us par hamari hi `ipo-api` sun rahi ho. Koi aur app 8000 par ho to
+  script ruk jaati hai aur batati hai kaun sun raha hai. Tab kuch nahi badalta.
+- `api.env` ho to usme `HOST=127.0.0.1`, `PORT=8000` hi ho.
+
+Phir list dikhati hai: har file NEW / CHANGE / SAME / KEEP. CHANGE wali file ka diff bhi, aur kaun si
+service chalu ya reload hogi. `yes` ke baad:
+- user `ipokasauti` (login nahi), dirs, release, `current` symlink.
+- Env files **sirf na hon to** khaali example se, chmod 600. Bhari env kabhi overwrite nahi hoti.
+- systemd units, `daemon-reload`.
+- `ipo-api` enable. Restart sirf jab `api.env` bhari ho. Timers sirf jab unki env bhari ho.
+- Nginx site: purani file ka backup, nayi file, `nginx -t`.
+  - Pass: `systemctl reload nginx`.
+  - Fail: purani haalat wapas, reload nahi, script ruk jaati hai.
+  - Cert abhi nahi hai to sirf port 80 wala roop lagta hai.
+
+### 1.6 Env files bharna
+
+```sh
+sudo nano /etc/ipo-kasauti/api.env
+sudo nano /etc/ipo-kasauti/allotment.env
+sudo nano /etc/ipo-kasauti/sync.env        # pehle §1.6 ki chetavani padhein
+sudo ls -l /etc/ipo-kasauti/               # sab -rw------- root root
+sudo chmod 600 /etc/ipo-kasauti/*.env      # agar kuch aur dikhe
+```
+
+- Har service ko sirf uske secrets milte hain:
+  - **api:** `DATABASE_URL` (ipo_api), `DATABASE_APP_URL` (ipo_app), Supabase `AUTH_*`, `ADMIN_EMAILS`,
+    `APP_ENCRYPTION_KEY`, apply switches, `QUEUE_*`, `NSE_*`, `EIPO_CALLBACK_PASSWORD`.
+  - **sync:** `SYNC_DATABASE_URL` + `NSE_*`.
+  - **allotment:** `DATABASE_APP_URL` + `NSE_*`.
+- `AUTH_DEV_TOKEN` production me **kabhi nahi**. Server start hi nahi hoga.
+- Shuru me `APPLY_ENABLED=false` rakhein (go-live §5).
+- Env file me quotes ki zaroorat nahi (`KEY=value`). Password me `#` ya space ho to poori value
+  `"..."` me rakhein.
+
+> **Chetavani (sync):** purana Python cron (`.github/workflows/sync-ipos.yml`) `developer/aditya` se hata
+> diya gaya hai, par GitHub scheduled workflows sirf `main` branch se chalte hain. `main` me merge hone tak
+> (ya GitHub → Actions me us workflow ko "Disable" karne tak) woh production tables likhta rahega.
+> `sync.env` bharte hi agli `install.sh` `ipo-sync.timer` chalu kar degi. Isliye pehle Python cron band
+> karein, tab tak `sync.env` khaali rakhein.
+
+Env bharne ke baad `install.sh` dobara chalayein. Woh `ipo-api` restart karegi aur bhari env wale
+timers chalu karegi:
+
+```sh
+sudo bash deploy/install.sh
+systemctl status ipo-api --no-pager
+bash deploy/smoke-test.sh http://127.0.0.1:8000      # Nginx ke bina, seedha API
+```
+
+### 1.7 HTTPS (certbot)
+
+```sh
+sudo apt update
+sudo apt install certbot python3-certbot-nginx
+sudo certbot certonly --nginx -d api.ipolagao.com --deploy-hook "systemctl reload nginx"
+```
+
+- `certonly` jaan-boojh kar: certbot sirf cert leta hai aur **kisi Nginx file ko edit nahi karta**, na
+  hamari, na doosri sites ki. Sirf `-d api.ipolagao.com`.
+- Cert aane ke baad `install.sh` dobara chalayein. Woh cert dekh kar HTTPS wala roop lagati hai (80 → 301
+  https, 443 par API, HSTS). Pehle `nginx -t`, phir reload.
+  ```sh
+  sudo bash deploy/install.sh
+  ```
+- **Auto-renew:** package ka `certbot.timer` din me do baar jaanchta hai. Renew par `--deploy-hook` Nginx
+  reload karta hai (restart nahi).
+  ```sh
+  systemctl list-timers certbot.timer
+  sudo certbot renew --dry-run       # renew ka abhyaas, cert nahi badalta
+  ```
+
+### 1.8 Smoke test
+
+```sh
+bash deploy/smoke-test.sh                       # https://api.ipolagao.com
+```
+
+Sirf GET: `/health`, `/health/ready`, `/api/v1/ipos?limit=1`, `/api/v1/calendar`, aur bina token
+`/api/v1/me` = 401. Saath me HSTS header aur http → https redirect. NSE ko kuch nahi jaata. Koi FAIL ho
+to exit 1.
+
+Server par ek baar units aur Nginx ki jaanch:
+
+```sh
+sudo systemd-analyze verify /etc/systemd/system/ipo-*.service /etc/systemd/system/ipo-*.timer
+sudo nginx -t
+```
+
+---
+
+## 2. Update
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\build.ps1
+scp dist\ipo-kasauti-<version>.tar.gz ubuntu@<server-ip>:~/
+```
+
+```sh
+tar -xzf ipo-kasauti-<version>.tar.gz && cd ipo-kasauti-<version>
+sudo bash deploy/install.sh        # list dekhein, "yes"
+bash deploy/smoke-test.sh
+```
+
+- **Migration wala release ho to pehle migration (Supabase SQL Editor), phir install.sh.**
+- `ipo-api` restart par SIGTERM milta hai. HTTP requests 15s me band hoti hain, phir queue sender aur
+  reconciler rukte hain. Koi NSE add chal rahi ho to woh poori hoti hai (`TimeoutStopSec=90`).
+- Timers agle run me khud naya `current` le lete hain.
+- Purani releases mitayi nahi jaatin. Jagah bachani ho to purani release dir haath se hatayein, par
+  `current` wali kabhi nahi.
+
+## 3. Rollback
+
+```sh
+sudo bash /opt/ipo-kasauti/current/deploy/rollback.sh             # releases ki list (* = chalu)
+sudo bash /opt/ipo-kasauti/current/deploy/rollback.sh <version>   # dikhata hai, "yes" par badalta hai
+bash /opt/ipo-kasauti/current/deploy/smoke-test.sh
+```
+
+Ye sirf `current` symlink badalta hai aur `ipo-api` restart karta hai. **Database migration wapas nahi
+hoti.** Naya code migration par tika ho to purana code naye schema par chalna chahiye. Warna us migration ki
+`supabase/scripts/rollback_*.sql` (guard ke saath) alag se, soch kar chalayein.
+
+Nginx ki galti: purani file `/var/backups/ipo-kasauti/ipolagao-api.<time>` me hai:
+
+```sh
+sudo cp /var/backups/ipo-kasauti/ipolagao-api.<time> /etc/nginx/sites-available/ipolagao-api
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+## 4. Logs aur timers
+
+```sh
+journalctl -u ipo-api -f                         # API (JSON log)
+journalctl -u ipo-api --since "1 hour ago" | grep -i "queue sender"
+journalctl -u ipo-sync --since today
+journalctl -u ipo-allotment --since today
+systemctl list-timers 'ipo-*'                    # agla/pichhla run
+systemctl status ipo-sync.service --no-pager     # aakhri run ka nateeja
+sudo systemctl start ipo-sync.service            # haath se ek run (NSE login hota hai!)
+sudo tail -f /var/log/nginx/ipolagao-api.access.log
+sudo tail -f /var/log/nginx/ipolagao-api.error.log
+```
+
+Schedule (IST, `Asia/Kolkata`):
+- **sync:** Mon–Fri 09:00–18:00 har 30 min, aur roz 08:00 aur 20:00. Args `--yes --skip-subscription`.
+- **allotment:** roz 19:30 aur 21:30.
+
+Dono `Persistent=true` hain: server band tha to chalu hote hi chhoota run ho jaata hai. Pichhla run chal
+raha ho to naya shuru nahi hota (oneshot service; sync ka DB lock bhi).
+
+Login failure counter `/var/lib/ipo-kasauti/.eipo_login_failures` teeno ka ek hai. 24 ghante me 2
+failed login par sab ruk jaate hain. Password theek karke hi khaali karein:
+
+```sh
+sudo -u ipokasauti sh -c 'cd /var/lib/ipo-kasauti && /opt/ipo-kasauti/current/bin/sync --reset-failures'
+```
+
+## 5. Go-live checklist
+
+1. **Migrations:** sab Supabase **Mumbai (ap-south-1)** project me, isi kram me:
+   `20261202000000`, `20261204000000`, `20261204000100`, `20261208000000`, `20261208000100`,
+   `20261209000000`, `20261209000100`, `20261209000200`, `20261210000000`, `20261210000100`,
+   `20261211000000`, `20261212000000`, `20261213000000`.
+   Milaan:
+   ```sql
+   select version from public.schema_migrations order by 1;
+   ```
+   Phir `supabase/scripts/verify_access.sql`. V18 me `stuck_submitting` = 0.
+2. **NSE ko dena:**
+   - server ka public IP whitelist ke liye: `curl -4 ifconfig.me`.
+   - Callback URLs:
+     - `https://api.ipolagao.com/eipo/callback/v1/appdpstatus`
+     - `https://api.ipolagao.com/eipo/callback/v1/apppaystatus`
+     - `https://api.ipolagao.com/eipo/callback/v1/notification`
+   - `EIPO_CALLBACK_PASSWORD` safe raaste se bhejein. Wahi `api.env` me.
+3. **eipo-probe server se ek baar**, sirf project owner ki haan ke baad (asli NSE login; 5 galat login =
+   account lock):
+   ```sh
+   sudo bash /opt/ipo-kasauti/current/deploy/probe.sh
+   ```
+   Credentials `sync.env` se systemd ke zariye aate hain, command line par nahi. Probe login se pehle khud
+   `yes` maangta hai. Samples `/var/lib/ipo-kasauti/eipo_samples/` me rehte hain; unhe server se bahar ya
+   git me mat le jaiye.
+4. **Supabase:** Authentication → Providers → Google chalu. Redirect URLs Flutter team ke hisaab se.
+   `AUTH_JWKS_URL` / `AUTH_ISSUER` / `AUTH_AUDIENCE` `api.env` me.
+5. **Flutter:** base URL `https://api.ipolagao.com/api/v1` (docs/api.md).
+6. **Apply chalu karna, dheere-dheere:**
+   - Pehle `APPLY_ENABLED=true`, `APPLY_DRY_RUN=true` (+ `APPLY_IPOMASTER_FILE`), aur
+     `APPLY_ALLOWED_EMAILS` me sirf team ke emails.
+   - Phir `APPLY_DRY_RUN=false` aur chhota `APPLY_MAX_AMOUNT`.
+   - Har badlaav ke baad `sudo systemctl restart ipo-api`.
+7. **Pehla asli order:** team ka ek member, 1 lot, bidding ke samay. Dekhein:
+   - `journalctl -u ipo-api` me `nse.add`.
+   - App me `submitted`.
+   - UPI mandate aata hai.
+   - Cancel abhi band hai (`CANCEL_ENABLED=false`).
+8. **`APP_ENCRYPTION_KEY` ka backup:** server ke bahar offline (password manager / sealed note), 2 logon ke
+   paas. Kho gaya = purani applications ka investor data kabhi nahi khulega. Key kabhi mat badaliye
+   (purani rows usi se khulti hain).
+
+## 6. Firewall: sirf jaanch, badlaav nahi
+
+```sh
+sudo ufw status verbose          # inactive ho to waise hi rehne dein
+sudo ss -ltnp                    # kaun kis port par: 8000 sirf 127.0.0.1 par hona chahiye
+```
+
+`ss` me `127.0.0.1:8000` dikhna chahiye, `0.0.0.0:8000` ya `*:8000` nahi. ufw active ho to 80/443
+pehle se allow honge (doosri sites). Hamein koi naya rule nahi chahiye.
+
+## 7. `go test -race` (Linux par)
+
+Windows par race detector nahi chalta (cgo). WSL (Ubuntu) me:
+
+```sh
+sudo apt install golang-go gcc git      # go.mod wala Go version chahiye; purana ho to go.dev se
+git clone <repo> && cd IPO-Kasauti/backend-go
+CGO_ENABLED=1 go test -race ./...
+```
+
+Isme koi NSE call ya `.env` nahi chahiye. DB integration tests `TEST_DATABASE_URL` ke bina skip hote hain.
+Production server par Go/gcc install na karein. Wahan sirf binaries chalti hain.

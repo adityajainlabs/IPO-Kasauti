@@ -1,0 +1,5 @@
+# Linux par jaane wali files hamesha LF (CRLF se bash/systemd/nginx toot-te hain).
+*.sh text eol=lf
+deploy/systemd/* text eol=lf
+deploy/nginx/* text eol=lf
+deploy/*.env.example text eol=lf

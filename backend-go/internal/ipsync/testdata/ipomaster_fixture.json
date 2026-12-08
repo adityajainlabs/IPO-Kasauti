@@ -1,0 +1,30 @@
+{
+  "status": "success",
+  "reason": "",
+  "data": [
+    {"symbol": "ALPHAIND", "name": "Alpha Industries Limited", "issueType": "EQUITY", "subType": "",
+     "lotSize": 98, "minBidQuantity": 98, "faceValue": 10.0, "minPrice": 142.0, "maxPrice": 152.0,
+     "tickSize": 1, "cutOffPrice": 152.0, "biddingStartDate": "07-12-2026", "biddingEndDate": "09-12-2026",
+     "dailyStartTime": "10:00:00", "dailyEndTime": "17:00:00", "isin": "INE000A01011", "issueSize": 12950000,
+     "registrar": "Example Registrar Pvt Ltd", "t1ModStartDate": "10-12-2026", "t1ModEndDate": "10-12-2026",
+     "t1ModStartTime": "10:00:00", "t1ModEndTime": "13:00:00",
+     "categoryDetails": [{"code": "RETAIL", "startTime": "10:00:00", "endTime": "17:00:00", "lastDayEndTime": "17:00:00"}],
+     "subCategorySettings": [{"caCode": "RETAIL", "subCatCode": "IND", "minValue": 0, "maxValue": 200000,
+       "allowCutOff": true, "discountType": "", "discountPrice": 0, "maxQuantity": 1274, "allowUpi": true, "maxUpiLimit": 500000}]},
+    {"symbol": "BETASME", "name": "Beta Foods (India) Limited", "issueType": "EQUITY", "subType": "SME",
+     "lotSize": 1200, "minBidQuantity": "2400", "faceValue": 10.0, "minPrice": 101.0, "maxPrice": 106.0, "cutOffPrice": 106.0,
+     "biddingStartDate": "09-12-2026", "biddingEndDate": "11-12-2026", "isin": "INE000B01012",
+     "issueSize": 5196000, "registrar": "Example Registrar Pvt Ltd", "subCategorySettings": []},
+    {"symbol": "GAMMATECH", "name": "Gamma Tech Limited", "issueType": "EQUITY", "subType": "",
+     "lotSize": 23, "faceValue": 2.0, "minPrice": 611.0, "maxPrice": 642.0, "cutOffPrice": 642.0,
+     "biddingStartDate": "04-12-2026", "biddingEndDate": "08-12-2026", "isin": "INE000C01013",
+     "issueSize": 4969258, "registrar": "Other Registrar Limited", "subCategorySettings": []},
+    {"symbol": "DELTARE", "name": "Delta Rights Limited", "issueType": "RIGHTS", "subType": "",
+     "lotSize": 1, "minPrice": 50.0, "maxPrice": 50.0, "biddingStartDate": "02-12-2026",
+     "biddingEndDate": "16-12-2026", "isin": "INE000D01014", "issueSize": 16383358, "subCategorySettings": []},
+    {"symbol": "TESTSMEAPI", "name": "Test Sme Api", "issueType": "EQUITY", "subType": "SME",
+     "lotSize": 10, "faceValue": 10.0, "minPrice": 90.0, "maxPrice": 110.0, "cutOffPrice": 110.0,
+     "biddingStartDate": "07-12-2026", "biddingEndDate": "09-12-2026", "issueSize": 1000000,
+     "subCategorySettings": []}
+  ]
+}

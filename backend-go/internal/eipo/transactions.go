@@ -1,0 +1,350 @@
+package eipo
+
+// Bid lagane wali calls (EIPO-WEB API v1.20.7): transactions/add, transactions/fetch,
+// allotment/fetch, allotment/{from}/{to}.
+//
+// Niyam:
+//   - transactions/add KABHI dobara nahi bheja jaata: na 401 par, na timeout par. Pakka jawab na
+//     mile to ErrUnknownOutcome; bulane wala transactions/fetch se pata kare.
+//   - NSE jawab me PAN, UPI, DP/BO id, naam wapas bhejta hai. Hamare types unhe padhte hi nahi,
+//     isliye woh kabhi log/DB tak nahi pahunchte. Raw body bhi nahi rakhte.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// BidRequest: ek bid (NSE "bids[]").
+type BidRequest struct {
+	ActivityType       string // new | modify | cancel
+	BidReferenceNumber int64  // modify/cancel me zaroori; new me 0
+	Quantity           int64
+	AtCutOff           bool
+	Price              string // "106" ya "105.50"; cut-off par khaali
+	Amount             string // quantity × price (cut-off par × cutoff price)
+	Remark             string // 30 tak; hamari bid id
+}
+
+// AddRequest: transactions/add. Investor fields Sensitive hain: print/log me "****".
+// Hamesha UPI bid: upiFlag Y, allotmentMode demat, bankCode/locationCode null.
+type AddRequest struct {
+	Symbol            string
+	ApplicationNumber string
+	Category          string // IND
+	ClientName        Sensitive
+	Depository        string    // NSDL | CDSL
+	DPID              Sensitive // NSDL: IN + 6 ank; CDSL: khaali
+	ClientBenID       Sensitive // NSDL 8 ank, CDSL 16 ank
+	PAN               Sensitive
+	UPI               Sensitive
+	Timestamp         string // modify/cancel: pichhle jawab ka timestamp
+	Bids              []BidRequest
+}
+
+var (
+	decimalRe  = regexp.MustCompile(`^(0|[1-9][0-9]{0,11})(\.[0-9]{1,2})?$`)
+	symbolRe   = regexp.MustCompile(`^[A-Z0-9&_-]{1,12}$`)
+	appNoRe    = regexp.MustCompile(`^[A-Z0-9]{1,16}$`)
+	panFullRe  = regexp.MustCompile(`^[A-Z]{5}[0-9]{4}[A-Z]$`)
+	dpIDFullRe = regexp.MustCompile(`^IN[0-9]{6}$`)
+	upiFullRe  = regexp.MustCompile(`^[A-Za-z0-9._-]{2,40}@[A-Za-z][A-Za-z0-9]{1,19}$`)
+)
+
+// check: NSE ke field type/length (403 se bachne ke liye). Business niyam (price band, lot ...)
+// bulane wale ka kaam. Error me koi value nahi.
+func (r *AddRequest) check() error {
+	bad := func(field string) error {
+		return &Error{Op: "add", Msg: "request galat: " + field, Kind: ErrRejected, local: true}
+	}
+	switch {
+	case !symbolRe.MatchString(r.Symbol):
+		return bad("symbol")
+	case !appNoRe.MatchString(r.ApplicationNumber):
+		return bad("applicationNumber")
+	case r.Category == "" || len(r.Category) > 5:
+		return bad("category")
+	case len(r.ClientName.Reveal()) > 50:
+		return bad("clientName")
+	case !panFullRe.MatchString(r.PAN.Reveal()):
+		return bad("pan")
+	case len(r.UPI.Reveal()) > 45 || !upiFullRe.MatchString(r.UPI.Reveal()):
+		return bad("upi")
+	case len(r.Bids) == 0 || len(r.Bids) > 3:
+		return bad("bids")
+	}
+	ben := r.ClientBenID.Reveal()
+	switch r.Depository {
+	case "NSDL":
+		if !dpIDFullRe.MatchString(r.DPID.Reveal()) || len(ben) != 8 || !allDigits(ben) {
+			return bad("dpId/clientBenId")
+		}
+	case "CDSL":
+		if len(ben) != 16 || !allDigits(ben) {
+			return bad("clientBenId")
+		}
+	default:
+		return bad("depository")
+	}
+	for i, b := range r.Bids {
+		f := func(name string) error { return bad(fmt.Sprintf("bids[%d].%s", i, name)) }
+		switch b.ActivityType {
+		case "new":
+			if b.BidReferenceNumber != 0 {
+				return f("bidReferenceNumber")
+			}
+		case "modify", "cancel":
+			if b.BidReferenceNumber <= 0 || r.Timestamp == "" {
+				return f("bidReferenceNumber/timestamp")
+			}
+		default:
+			return f("activityType")
+		}
+		if b.Quantity <= 0 || b.Quantity > 1e12 {
+			return f("quantity")
+		}
+		if b.AtCutOff != (b.Price == "") || (b.Price != "" && !decimalRe.MatchString(b.Price)) {
+			return f("price")
+		}
+		if !decimalRe.MatchString(b.Amount) {
+			return f("amount")
+		}
+		if len(b.Remark) > 30 {
+			return f("remark")
+		}
+	}
+	return nil
+}
+
+// Check: wahi jaanch jo AddTransaction bhejne se pehle karta hai (dry run ke liye).
+func (r *AddRequest) Check() error { return r.check() }
+
+func allDigits(s string) bool {
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// body: NSE ka JSON. Sirf yahin asli investor values nikalti hain.
+func (r *AddRequest) body() map[string]any {
+	nullable := func(s string) any {
+		if s == "" {
+			return nil
+		}
+		return s
+	}
+	bids := make([]map[string]any, 0, len(r.Bids))
+	for _, b := range r.Bids {
+		var ref, price any
+		if b.BidReferenceNumber > 0 {
+			ref = b.BidReferenceNumber
+		}
+		if b.Price != "" {
+			price = json.Number(b.Price)
+		}
+		bids = append(bids, map[string]any{
+			"activityType": b.ActivityType, "bidReferenceNumber": ref, "quantity": b.Quantity,
+			"atCutOff": b.AtCutOff, "price": price, "amount": json.Number(b.Amount), "remark": nullable(b.Remark),
+		})
+	}
+	var dpID any
+	if r.Depository == "NSDL" {
+		dpID = r.DPID.Reveal()
+	}
+	// clientBenId NSE me Number hai; JSON number me aage ke 0 nahi chal sakte.
+	ben := strings.TrimLeft(r.ClientBenID.Reveal(), "0")
+	if ben == "" {
+		ben = "0"
+	}
+	return map[string]any{
+		"symbol": r.Symbol, "applicationNumber": r.ApplicationNumber, "category": r.Category,
+		"clientName": nullable(r.ClientName.Reveal()), "depository": r.Depository, "dpId": dpID,
+		"clientBenId": json.Number(ben), "pan": r.PAN.Reveal(), "referenceNumber": nil,
+		"allotmentMode": "demat", "upiFlag": "Y", "upi": r.UPI.Reveal(),
+		"bankCode": nil, "locationCode": nil, "timestamp": nullable(r.Timestamp), "bids": bids,
+	}
+}
+
+// Bid: jawab ki ek bid.
+type Bid struct {
+	ActivityType       Text   `json:"activityType"`
+	BidReferenceNumber Number `json:"bidReferenceNumber"`
+	Quantity           Number `json:"quantity"`
+	AtCutOff           Flag   `json:"atCutOff"`
+	Price              Number `json:"price"`
+	Amount             Number `json:"amount"`
+	Remark             Text   `json:"remark"`
+	Status             Text   `json:"status"`
+	ReasonCode         Number `json:"reasonCode"`
+	Reason             Text   `json:"reason"`
+}
+
+// Transaction: add/fetch ka jawab. Investor fields jaan-boojh kar nahi padhe jaate.
+type Transaction struct {
+	Symbol               Text   `json:"symbol"`
+	ApplicationNumber    Text   `json:"applicationNumber"`
+	Category             Text   `json:"category"`
+	DPVerStatusFlag      Text   `json:"dpVerStatusFlag"` // P / S / F
+	DPVerFailCode        Text   `json:"dpVerFailCode"`
+	DPVerReason          Text   `json:"dpVerReason"`
+	UPIPaymentStatusFlag Number `json:"upiPaymentStatusFlag"`
+	UPIAmtBlocked        Number `json:"upiAmtBlocked"`
+	Timestamp            Text   `json:"timestamp"`
+	Status               Text   `json:"status"` // success / failed
+	ReasonCode           Number `json:"reasonCode"`
+	Reason               Text   `json:"reason"`
+	Bids                 []Bid  `json:"bids"`
+}
+
+// Succeeded: NSE ne application "success" kaha.
+func (t *Transaction) Succeeded() bool { return strings.EqualFold(string(t.Status), "success") }
+
+// CleanReason: NSE ka reason log/DB/user ke layak: chhota, bina control characters, bina PII.
+func CleanReason(s string) string { return RedactPII(reasonText(s, "")) }
+
+// AddTransaction: ek baar POST transactions/add. Kabhi dobara nahi.
+//
+//   - nil error: NSE ka jawab mila (Status success ya failed; bids ke apne status).
+//   - NotSent(err): request gayi hi nahi (field galat, login nahi hua, context pehle band).
+//   - ErrRejected: NSE ne HTTP 4xx diya (403 = field type/length). Order nahi laga.
+//   - ErrUnknownOutcome: bheja gaya par pakka jawab nahi. transactions/fetch se pata karo.
+func (c *Client) AddTransaction(ctx context.Context, r *AddRequest) (*Transaction, error) {
+	const op = "add"
+	if err := r.check(); err != nil {
+		return nil, err
+	}
+	tok, err := c.ensureToken(ctx, op)
+	if err != nil {
+		return nil, markLocal(err)
+	}
+	if err := c.limit(ctx, op); err != nil {
+		return nil, err
+	}
+	h := http.Header{}
+	h.Set("Access-Token", tok)
+	status, data, err := c.do(ctx, http.MethodPost, c.webURL("transactions/add"), op, h, r.body())
+	switch {
+	case err == nil:
+	case NotSent(err):
+		return nil, err
+	case errors.Is(err, ErrRateLimited): // HTTP 429: NSE ne liya hi nahi
+		return nil, &Error{Op: op, Msg: "rate limit (HTTP 429)", Kind: ErrRejected}
+	default:
+		return nil, unknown(err)
+	}
+	switch {
+	case status == http.StatusUnauthorized:
+		// Session gaya: token hatao (agli call naya login), par add dobara NAHI.
+		c.dropToken(tok)
+		return nil, &Error{Op: op, Msg: "HTTP 401 (session); dobara nahi bheja", Kind: ErrUnknownOutcome}
+	case status >= 500 || status < 200:
+		return nil, &Error{Op: op, Msg: fmt.Sprintf("HTTP %d", status), Kind: ErrUnknownOutcome}
+	case status >= 300:
+		return nil, &Error{Op: op, Msg: fmt.Sprintf("HTTP %d", status), Kind: ErrRejected}
+	}
+	t, err := decode[Transaction](op, data)
+	if err != nil || t.Status == "" {
+		return nil, &Error{Op: op, Msg: "jawab samajh nahi aaya", Kind: ErrUnknownOutcome}
+	}
+	return t, nil
+}
+
+func unknown(err error) error {
+	var e *Error
+	msg := "jawab nahi mila"
+	if errors.As(err, &e) {
+		msg = e.Msg
+	}
+	return &Error{Op: "add", Msg: msg + "; dobara nahi bheja", Kind: ErrUnknownOutcome, cause: errors.Unwrap(err)}
+}
+
+// markLocal: login wagairah ki galti: add request NSE tak nahi gayi.
+func markLocal(err error) error {
+	var e *Error
+	if errors.As(err, &e) {
+		c := *e
+		c.local = true
+		return &c
+	}
+	return &Error{Op: "add", Msg: "login nahi hua", local: true, cause: err}
+}
+
+type transactionsResponse struct {
+	Status       Text            `json:"status"`
+	Reason       Text            `json:"reason"`
+	Transactions json.RawMessage `json:"transactions"`
+}
+
+// FetchTransactions: POST transactions/fetch {symbol, applicationNumber}. NSE "No Records Found"
+// kahe = ErrNoRecords (khaali list nahi), taaki "nahi mili" aur "pata nahi" alag rahein.
+func (c *Client) FetchTransactions(ctx context.Context, symbol, applicationNumber string) ([]Transaction, error) {
+	data, err := c.webCall(ctx, "fetch", http.MethodPost, "transactions/fetch",
+		map[string]string{"symbol": symbol, "applicationNumber": applicationNumber})
+	if err != nil {
+		return nil, err
+	}
+	r, err := decode[transactionsResponse]("fetch", data)
+	if err != nil {
+		return nil, err
+	}
+	if !strings.EqualFold(string(r.Status), "success") && strings.HasPrefix(strings.ToLower(strings.TrimSpace(string(r.Reason))), "no record") {
+		return nil, ErrNoRecords
+	}
+	return rows[Transaction]("fetch", r.Status, r.Reason, r.Transactions)
+
+}
+
+// Allotment: ek application ka nateeja. panNumber jaan-boojh kar nahi padha jaata.
+type Allotment struct {
+	Symbol            Text   `json:"symbol"`
+	NameOfSecurity    Text   `json:"nameOfSecurity"`
+	ApplicationNumber Text   `json:"applicationNumber"`
+	AllotedQuantity   Number `json:"allotedQuantity"`
+	Price             Number `json:"price"`
+}
+
+// FetchAllotment: POST allotment/fetch {symbol, applicationNumber}. Abhi nahi = khaali list.
+func (c *Client) FetchAllotment(ctx context.Context, symbol, applicationNumber string) ([]Allotment, error) {
+	data, err := c.webCall(ctx, "allotment-fetch", http.MethodPost, "allotment/fetch",
+		map[string]string{"symbol": symbol, "applicationNumber": applicationNumber})
+	if err != nil {
+		return nil, err
+	}
+	r, err := decode[transactionsResponse]("allotment-fetch", data)
+	if err != nil {
+		return nil, err
+	}
+	return rows[Allotment]("allotment-fetch", r.Status, r.Reason, r.Transactions)
+}
+
+// AllotmentWindow: GET allotment/{from}/{to} (IST, dd-MM-yyyy HH:mm:ss). Is client se 15 min me
+// ek hi baar; doosri baar NSE tak jaaye bina ErrRateLimited. NSE ek baar me 25000 tak deta hai.
+func (c *Client) AllotmentWindow(ctx context.Context, from, to time.Time) ([]Allotment, error) {
+	const op = "allotment-window"
+	if !from.Before(to) {
+		return nil, &Error{Op: op, Msg: "from, to se pehle hona chahiye", local: true}
+	}
+	if err := c.reserveWindow(); err != nil {
+		return nil, err
+	}
+	// Doc jaisa: space = %20, ":" waisa hi (01-08-2024%2009:30:00).
+	path := "allotment/" + url.PathEscape(from.In(IST).Format(DateTimeLayout)) + "/" + url.PathEscape(to.In(IST).Format(DateTimeLayout))
+	data, err := c.webCall(ctx, op, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	r, err := decode[transactionsResponse](op, data)
+	if err != nil {
+		return nil, err
+	}
+	return rows[Allotment](op, r.Status, r.Reason, r.Transactions)
+}
