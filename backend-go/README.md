@@ -13,6 +13,7 @@ this service never creates or migrates tables.
 
 ```
 cmd/api/main.go            entry point: load config, serve, graceful shutdown
+cmd/allotment/             NSE allotment window -> our applications (eipo_job_state)
 internal/
   config/                  settings from environment / ./.env, with validation
   logging/                 slog (text or JSON) with request id on every record
@@ -167,6 +168,14 @@ go run ./cmd/sync --yes --skip-subscription   # real run (catwise abhi band: NSE
 It has the probe's login guards (target shown first, `yes` or `--yes`, stop after 2 failed logins
 in 24 hours). It connects to the database and takes the advisory lock before it logs in to NSE.
 Exit codes: 0 ok, 1 sync/DB error (including "another sync is running"), 2 config/auth error.
+
+## Allotment job (`cmd/allotment`)
+
+`go run ./cmd/allotment --yes` fetches allotment results for our submitted applications with one
+NSE `allotment/{from}/{to}` call per run (NSE allows one per 15 minutes; the job keeps
+`eipo_job_state`). It reads `DATABASE_APP_URL` (role `ipo_app`) and `NSE_*`; when there is nothing
+to fetch or the last call was under 15 minutes ago it exits without touching NSE. Same login guards
+as `cmd/sync`. Details: `../docs/apply.md`.
 
 ## Tests and checks
 

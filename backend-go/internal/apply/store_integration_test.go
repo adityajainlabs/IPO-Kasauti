@@ -180,6 +180,60 @@ func TestIntegrationStoreLifecycle(t *testing.T) {
 		t.Fatal("allotment")
 	}
 
+	// cmd/allotment ka JobDB (ipo_app).
+	conn, err := st.Pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(conn.Release)
+	job := JobDB{Conn: conn.Conn()}
+	if _, err := admin.Exec(ctx, `delete from public.eipo_job_state where name = 'allotment_window'`); err != nil {
+		t.Fatal(err)
+	}
+	if lt, lr, err := job.JobState(ctx); err != nil || lt != nil || lr != nil {
+		t.Fatal("job state", err)
+	}
+	if ok, err := job.Claim(ctx, now); err != nil || !ok {
+		t.Fatal("claim", err)
+	}
+	if ok, _ := job.Claim(ctx, now.Add(10*time.Minute)); ok {
+		t.Fatal("claimed again within 15 min")
+	}
+	if ok, _ := job.Claim(ctx, now.Add(15*time.Minute)); !ok {
+		t.Fatal("claim after 15 min")
+	}
+	if err := job.SaveLastTo(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	if lt, _, _ := job.JobState(ctx); lt == nil || !lt.Equal(now) {
+		t.Fatal("last_to")
+	}
+	b2 := newApp(bob.ID, "key-int-0005", false, "ABCPE7777F")
+	b2.IPOID = ipoID
+	if _, err := admin.Exec(ctx, `update public.applications set status = 'failed' where id = $1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	sub, err := st.Create(ctx, b2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(ctx, `update public.applications set status = 'submitted' where id = $1`, sub.ID); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := job.OldestOpen(ctx); err != nil || o == nil {
+		t.Fatal("oldest", err)
+	}
+	price := int64(15200)
+	if mine, err := job.ApplyAllotment(ctx, "GUJVICTORY", sub.Number, 98, &price, now); err != nil || !mine {
+		t.Fatal("apply allotment", err)
+	}
+	if mine, _ := job.ApplyAllotment(ctx, "GUJVICTORY", "NOTOURS00000001", 98, &price, now); mine {
+		t.Fatal("other application matched")
+	}
+	if got, _ := st.Get(ctx, bob.ID, sub.ID); got.AllottedQuantity == nil || *got.AllottedQuantity != 98 {
+		t.Fatal("allotment not saved")
+	}
+
 	// investor_enc saaf PAN nahi; events me bhi nahi.
 	var blob []byte
 	var events int

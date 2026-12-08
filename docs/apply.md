@@ -188,6 +188,28 @@ pakka, dobara NSE nahi. Na mila = `not_available`, sirf `allotment_checked_at`. 
 (agar hon) na save, na log. Dry run: NSE nahi; nakli nateeja (pehli bid poori, usi bhav par).
 Bulk nateeje `cmd/allotment` laata hai.
 
+### `cmd/allotment` (bulk nateeje)
+
+```
+cd backend-go
+go run ./cmd/allotment --dry-run   # NSE poochho, kuch save nahi (15 min phir bhi gine jaate hain)
+go run ./cmd/allotment --yes       # asli run (cron me --yes zaroori)
+```
+
+- Config: `DATABASE_APP_URL` (role `ipo_app`) aur `NSE_*` + `EIPO_ENV`. API ke `APPLY_*` nahi chahiye.
+- **DB pehle, NSE baad me.** Window: `eipo_job_state.last_to` se ab tak; pehli baar sabse purani
+  asli `submitted` application (bina nateeje) ke `created_at` se. Koi aisi application nahi, ya
+  pichhla window call 15 min se kam pehle = **NSE ko chhuye bina** exit 0.
+- `last_run_at` ek conditional update se "claim" hota hai (do run saath chalen to ek hi NSE tak
+  jaata hai), NSE call se **pehle**. Call fail ho ya login fail ho, tab bhi agla run 15 min baad.
+- `allotment/{from}/{to}` **ek baar**. Sirf hamari asli `submitted` applications (number + symbol)
+  par `allotted_quantity`, `allotment_price`, `allotment_checked_at` + event. Baaki rows (doosre
+  channels; `panNumber` kabhi padha hi nahi jaata) na save, na log; sirf ginti.
+- 25000 rows (NSE ki seema) aayein to `last_to` aage nahi badhta aur exit 1: window chhota karke
+  ya per-application endpoint se baaki dekhna.
+- Login se pehle sync jaisi hifazat: target dikhana, "yes" (ya `--yes`), 24 ghante me 2 failed login
+  par ruk jaana (`--reset-failures`). Exit: 0 ok / kuch karna nahi, 1 DB/NSE, 2 config/login.
+
 ### Abhi baaki
 
-Callbacks (`appdpstatus`, `apppaystatus`), `cmd/allotment`.
+Callbacks (`appdpstatus`, `apppaystatus`, `notification`).
