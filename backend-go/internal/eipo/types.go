@@ -247,3 +247,15 @@ func (c *Catwise) UnmarshalJSON(b []byte) error {
 		Raw: append(json.RawMessage(nil), b...)}
 	return nil
 }
+
+// Int64: raw se poora integer (float64 ki precision ke bina; bid reference 16 ank tak). Na ho = false.
+func (n Number) Int64() (int64, bool) {
+	s := strings.ReplaceAll(n.raw, ",", "")
+	if i, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return i, true
+	}
+	if n.valid && n.value == math.Trunc(n.value) && math.Abs(n.value) < 1<<53 {
+		return int64(n.value), true // "123.0" jaisa
+	}
+	return 0, false
+}

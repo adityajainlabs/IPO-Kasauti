@@ -150,3 +150,18 @@ func IsTerminal(f *os.File) bool {
 	fi, err := f.Stat()
 	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
+
+// Gate: lambi chalne wali process (API) ke liye: har eipo login se pehle counter jaancho, prompt
+// nahi. 24 ghante me 2 failed = login nahi.
+func Gate(path string, now func() time.Time) eipo.Option {
+	return eipo.WithLoginGate(func() error {
+		n, err := RecentFailures(path, now())
+		if err != nil {
+			return errors.New("failure counter padh nahi paaye")
+		}
+		if n >= MaxRecentFailures {
+			return fmt.Errorf("pichhle 24 ghante me %d failed login", n)
+		}
+		return nil
+	})
+}

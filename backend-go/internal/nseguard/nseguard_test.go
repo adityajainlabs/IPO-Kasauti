@@ -2,6 +2,10 @@ package nseguard
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,5 +90,36 @@ func TestPrintTargetHidesSecrets(t *testing.T) {
 	if !strings.Contains(o, "PRODUCTION") || !strings.Contains(o, "P****E") || strings.Contains(o, "Secret-123") ||
 		strings.Contains(o, "PROBE") {
 		t.Fatal(o)
+	}
+}
+
+func TestGateRefusesAfterTwoFailures(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "failures")
+	t0 := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits++
+		w.WriteHeader(500)
+	}))
+	defer srv.Close()
+	s := &config.EIPOSettings{BaseURL: srv.URL}
+	for range 2 {
+		if err := RecordFailure(path, t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, err := eipo.New(s, Gate(path, func() time.Time { return t0 }), eipo.WithMinInterval(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Login(context.Background()); !errors.Is(err, eipo.ErrAuth) || hits != 0 {
+		t.Fatalf("err=%v hits=%d", err, hits)
+	}
+	// 24 ghante baad phir chalne do (server 500 deta hai, par request gayi).
+	later := t0.Add(25 * time.Hour)
+	c, _ = eipo.New(s, Gate(path, func() time.Time { return later }), eipo.WithMinInterval(0))
+	_ = c.Login(context.Background())
+	if hits != 1 {
+		t.Fatalf("hits=%d", hits)
 	}
 }

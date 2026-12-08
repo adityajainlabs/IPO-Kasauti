@@ -26,7 +26,7 @@ const (
 	DefaultHeartbeatInterval = 20 * time.Minute       // token 1 ghante idle par expire hota hai
 	DefaultTimeout           = 20 * time.Second
 	apiVersion               = "v1"
-	maxLogins                = 2 // ek client: zyada login ka matlab gadbad, account lock se bachao
+	defaultMaxLogins         = 2 // CLI: ek client ki poori umar me; API WithLoginLimit se
 	maxBodyBytes             = 32 << 20
 	logoutTimeout            = 10 * time.Second
 )
@@ -68,6 +68,16 @@ func WithMinInterval(d time.Duration) Option { return func(c *Client) { c.minInt
 // WithLogger: heartbeat ki galtiyon ke liye.
 func WithLogger(l *slog.Logger) Option { return func(c *Client) { c.log = l } }
 
+// WithLoginLimit: per ke andar zyada se zyada max login (per 0 = client ki poori umar). Default 2
+// poori umar (CLI). Lambi chalne wali API jaisi process e.g. 6 per ghanta.
+func WithLoginLimit(max int, per time.Duration) Option {
+	return func(c *Client) { c.loginMax, c.loginPer = max, per }
+}
+
+// WithLoginGate: har login se pehle; error = login nahi (NSE tak request nahi). nseguard counter ke
+// liye (24 ghante me 2 failed = band).
+func WithLoginGate(f func() error) Option { return func(c *Client) { c.loginGate = f } }
+
 // WithLoginObserver: har us login ke baad bulaya jaata hai jis par NSE ne credentials ka faisla
 // diya: success true, ya auth fail (failed, passwordExpired, HTTP 401/403) par false. Network
 // error, HTTP 5xx aur client ki apni 2-login seema par nahi. Re-login bhi isme aata hai.
@@ -82,6 +92,10 @@ type Client struct {
 	minInterval time.Duration
 	log         *slog.Logger
 	onLogin     func(success bool)
+	loginGate   func() error
+	loginMax    int
+	loginPer    time.Duration
+	spacers     map[string]*spacer
 
 	throttleMu sync.Mutex // sleep ke dauraan bhi pakda rehta hai: calls line me chalti hain
 	lastCall   time.Time
@@ -91,7 +105,8 @@ type Client struct {
 
 	mu         sync.Mutex // neeche ke fields
 	token      string
-	logins     int
+	loginTimes []time.Time
+	windowLast time.Time
 	closed     bool
 	heartbeats []func()
 }
@@ -107,6 +122,11 @@ func New(cfg *config.EIPOSettings, opts ...Option) (*Client, error) {
 		clock:       realClock{},
 		minInterval: DefaultMinInterval,
 		log:         slog.New(slog.DiscardHandler),
+		loginMax:    defaultMaxLogins,
+		spacers:     map[string]*spacer{},
+	}
+	for op, gap := range opSpacing {
+		c.spacers[op] = &spacer{gap: gap}
 	}
 	for _, opt := range opts {
 		opt(c)
@@ -148,19 +168,19 @@ func (c *Client) do(ctx context.Context, method, rawURL, op string, header http.
 // doResp: do jaisa, saath me response headers (sirf jaanch ke liye).
 func (c *Client) doResp(ctx context.Context, method, rawURL, op string, header http.Header, body any) (int, http.Header, []byte, error) {
 	if err := c.throttle(ctx); err != nil {
-		return 0, nil, nil, fmt.Errorf("eIPO %s: %w", op, err)
+		return 0, nil, nil, &Error{Op: op, Msg: "ruk gaye (context)", local: true, cause: err}
 	}
 	var reader io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			return 0, nil, nil, &Error{Op: op, Msg: "request body nahi bani"}
+			return 0, nil, nil, &Error{Op: op, Msg: "request body nahi bani", local: true}
 		}
 		reader = bytes.NewReader(b)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, rawURL, reader)
 	if err != nil {
-		return 0, nil, nil, &Error{Op: op, Msg: "request nahi bani"}
+		return 0, nil, nil, &Error{Op: op, Msg: "request nahi bani", local: true}
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -172,7 +192,7 @@ func (c *Client) doResp(ctx context.Context, method, rawURL, op string, header h
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return 0, nil, nil, fmt.Errorf("eIPO %s: %w", op, ctx.Err())
+			return 0, nil, nil, &Error{Op: op, Msg: "context band (timeout?)", cause: ctx.Err()}
 		}
 		return 0, nil, nil, networkError(op, err)
 	}
@@ -261,12 +281,32 @@ func (c *Client) attemptLogin(ctx context.Context) error {
 		c.mu.Unlock()
 		return errClosed("login")
 	}
-	if c.logins >= maxLogins {
-		c.mu.Unlock()
-		return &Error{Op: "login", Msg: "is client se pehle hi 2 baar login ho chuka, ruk rahe hain", Kind: ErrAuth, local: true}
-	}
-	c.logins++
 	c.mu.Unlock()
+	if c.loginGate != nil {
+		if err := c.loginGate(); err != nil {
+			return &Error{Op: "login", Msg: "login guard ne roka: " + err.Error(), Kind: ErrAuth, local: true}
+		}
+	}
+	c.mu.Lock()
+	now := c.clock.Now()
+	if c.loginPer > 0 {
+		kept := c.loginTimes[:0]
+		for _, t := range c.loginTimes {
+			if now.Sub(t) < c.loginPer {
+				kept = append(kept, t)
+			}
+		}
+		c.loginTimes = kept
+	}
+	if len(c.loginTimes) >= c.loginMax {
+		c.mu.Unlock()
+		return &Error{Op: "login", Msg: fmt.Sprintf("login seema poori (%d), ruk rahe hain", c.loginMax), Kind: ErrAuth, local: true}
+	}
+	c.loginTimes = append(c.loginTimes, now)
+	c.mu.Unlock()
+	if err := c.limit(ctx, "login"); err != nil {
+		return err
+	}
 
 	payload := map[string]string{
 		"member": c.creds.Member, "loginId": c.creds.LoginID, "password": c.creds.Password.Reveal(),
@@ -343,14 +383,27 @@ func (c *Client) dropToken(tok string) {
 
 // web: Access-Token ke saath GET. 401 par ek re-login aur wahi call ek baar dobara.
 func (c *Client) web(ctx context.Context, op, path string) (*webResponse, error) {
+	data, err := c.webCall(ctx, op, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	return decode[webResponse](op, data)
+}
+
+// webCall: Access-Token ke saath koi bhi idempotent call (GET, ya fetch jaisa POST). 401 par ek
+// re-login aur wahi call ek baar dobara. transactions/add isse KABHI nahi (AddTransaction dekho).
+func (c *Client) webCall(ctx context.Context, op, method, path string, body any) ([]byte, error) {
 	for attempt := 0; ; attempt++ {
 		tok, err := c.ensureToken(ctx, op)
 		if err != nil {
 			return nil, err
 		}
+		if err := c.limit(ctx, op); err != nil {
+			return nil, err
+		}
 		h := http.Header{}
 		h.Set("Access-Token", tok)
-		status, data, err := c.do(ctx, http.MethodGet, c.webURL(path), op, h, nil)
+		status, data, err := c.do(ctx, method, c.webURL(path), op, h, body)
 		if err != nil {
 			return nil, err
 		}
@@ -364,7 +417,7 @@ func (c *Client) web(ctx context.Context, op, path string) (*webResponse, error)
 		if status >= 300 {
 			return nil, &Error{Op: op, Msg: fmt.Sprintf("HTTP %d", status)}
 		}
-		return decode[webResponse](op, data)
+		return data, nil
 	}
 }
 

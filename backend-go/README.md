@@ -90,15 +90,29 @@ triggers at most one refresh per minute. Tokens are never logged. Client docs: `
 
 ## NSE eIPO client
 
-`internal/eipo` is a read-only client for the NSE eIPO member APIs (WEB API v1: login,
-heartbeat, logout, ipomaster; query server: demand, catwise). Bid APIs are deliberately absent.
+`internal/eipo` is the client for the NSE eIPO member APIs (WEB API v1: login, heartbeat, logout,
+ipomaster, transactions/add, transactions/fetch, allotment/fetch, allotment/{from}/{to}; query
+server: demand, catwise). Bid rules:
+
+- `transactions/add` is sent exactly once: never retried, not even after a 401 or a timeout. A
+  missing or unclear answer is `eipo.ErrUnknownOutcome`; the caller confirms with
+  `transactions/fetch`. HTTP 4xx is `eipo.ErrRejected`. `eipo.NotSent(err)` means the request never
+  left (bad field, login guard, limiter).
+- Investor values (PAN, UPI, DP/BO id, name) are `eipo.Sensitive` (always `****` when printed,
+  logged or marshalled). Response structs do not decode the echoed investor fields, and NSE reasons
+  pass through `eipo.RedactPII`.
+- Per-endpoint spacing: login 500 ms, add 100 ms, fetch 50 ms, allotment/fetch 125 ms;
+  `allotment/{from}/{to}` once per 15 minutes per client (a second call fails locally).
+- `WithLoginLimit(max, per)` replaces the lifetime cap for long-running processes;
+  `nseguard.Gate` refuses a login after 2 failed logins in 24 hours.
+
 It is configured by `EIPO_ENV` (`uat` | `production`, no default), optional `EIPO_BASE_URL`,
 and `NSE_MEMBER` / `NSE_LOGIN_ID` / `NSE_PASSWORD`; with none of the `NSE_*` set it is off.
 Only the NSE commands read these, through `config.LoadEIPO()`. The API server (`config.Load()`)
 never does, so a missing or partial NSE config does not affect it.
 
 - A failed or expired-password login is `eipo.ErrAuth` and is never retried (5 wrong passwords
-  lock the account). One client logs in at most twice.
+  lock the account). By default one client logs in at most twice (CLIs).
 - HTTP 401 on a WEB API call: one re-login, the call repeated once. HTTP 429: `eipo.ErrRateLimited`.
 - Calls are at least 600 ms apart. Redirects are not followed.
 - Passwords, tokens and auth headers never appear in errors or logs.

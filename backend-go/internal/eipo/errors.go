@@ -6,7 +6,9 @@
 //   - Query server: /mktdata/v1/{demand,catwise}/{symbol}, header
 //     "Authorization: Basic base64(member^loginId:password)".
 //
-// Bid lagane wali APIs (transactions/*, eforms/*) jaan-boojh kar is package me NAHI hain.
+// Bid calls (transactions/add, fetch, allotment) transactions.go me: add kabhi dobara nahi
+// bheja jaata, investor ki values Sensitive type me rehti hain aur jawab se padhi nahi jaati.
+// eforms/* aur addbulk nahi hain.
 // Password, token aur Authorization header kabhi kisi error ya log me nahi jaate.
 package eipo
 
@@ -22,8 +24,13 @@ var (
 	// ErrAuth: login nahi hua (galat password, password expire, IP whitelist). Dobara try MAT
 	// karo: 5 galat password par account lock ho jaata hai.
 	ErrAuth = errors.New("eipo: auth")
-	// ErrRateLimited: NSE ne HTTP 429 diya.
+	// ErrRateLimited: NSE ne HTTP 429 diya, ya client ki apni seema.
 	ErrRateLimited = errors.New("eipo: rate limited")
+	// ErrUnknownOutcome: transactions/add bheja gaya par pakka jawab nahi mila (timeout, network,
+	// 5xx, 401, samajh na aane wala body). Order lag bhi sakta hai: DOBARA MAT BHEJO, fetch se pata karo.
+	ErrUnknownOutcome = errors.New("eipo: outcome unknown")
+	// ErrRejected: NSE ne HTTP 4xx se request thukrayi (403 = field type/length galat). Order nahi laga.
+	ErrRejected = errors.New("eipo: rejected")
 )
 
 // Error: eIPO ki galti. Message me kabhi koi secret ya URL nahi hota.
@@ -32,10 +39,20 @@ type Error struct {
 	Msg  string
 	Kind error // ErrAuth, ErrRateLimited ya nil
 
-	local bool // NSE tak request gayi hi nahi (client ne khud roka)
+	local bool  // NSE tak request gayi hi nahi (client ne khud roka)
+	cause error // context jaisi wajah (errors.Is ke liye); message me nahi
 }
 
 func (e *Error) Error() string { return "eIPO " + e.Op + ": " + e.Msg }
+
+// Unwrap: sirf context errors jaisi wajah.
+func (e *Error) Unwrap() error { return e.cause }
+
+// NotSent: request NSE tak gayi hi nahi (validation, login guard, limiter, context pehle hi band).
+func NotSent(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.local
+}
 
 func (e *Error) Is(target error) bool {
 	return target == ErrEIPO || (e.Kind != nil && target == e.Kind)
@@ -49,6 +66,7 @@ func reasonText(reason, fallback string) string {
 		}
 		return c
 	}, strings.TrimSpace(reason))
+	r = RedactPII(r) // NSE reason me PAN/UPI/BO id aa sakta hai
 	if runes := []rune(r); len(runes) > 100 {
 		r = string(runes[:100])
 	}
