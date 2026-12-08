@@ -31,11 +31,12 @@ type fakeStore struct {
 	ipos   map[string]IPORef
 	events []string
 	blobs  [][]byte
+	enc    map[string][]byte
 	seq    int64
 }
 
 func newFakeStore() *fakeStore {
-	return &fakeStore{apps: map[string]*Application{}, keys: map[string]string{}, pans: map[string][]byte{},
+	return &fakeStore{apps: map[string]*Application{}, enc: map[string][]byte{}, keys: map[string]string{}, pans: map[string][]byte{},
 		ipos: map[string]IPORef{"11111111-1111-4111-8111-111111111111": {ID: "11111111-1111-4111-8111-111111111111", Symbol: "GUJVICTORY"}}}
 }
 
@@ -91,6 +92,7 @@ func (f *fakeStore) Create(_ context.Context, n NewApplication) (*Application, e
 	}
 	f.apps[n.ID], f.keys[n.UserID+"|"+n.IdemKey], f.pans[n.ID] = a, n.ID, n.PANHMAC
 	f.blobs = append(f.blobs, n.InvestorEnc)
+	f.enc[n.ID] = n.InvestorEnc
 	ev, _ := json.Marshal(n.Event)
 	f.events = append(f.events, "application.created "+string(ev))
 	return f.copy(a), nil
@@ -101,6 +103,9 @@ func (f *fakeStore) SaveOutcome(_ context.Context, id string, o Outcome, at time
 	defer f.mu.Unlock()
 	a := f.apps[id]
 	a.Status, a.NSEStatus, a.NSEReason, a.DPVerStatus, a.NSECheckedAt = o.Status, o.NSEStatus, o.NSEReason, o.DPVerStatus, &at
+	if o.NSETimestamp != nil {
+		a.NSETimestamp = o.NSETimestamp
+	}
 	for _, b := range o.Bids {
 		for i := range a.Bids {
 			if a.Bids[i].No == b.No {
@@ -108,6 +113,22 @@ func (f *fakeStore) SaveOutcome(_ context.Context, id string, o Outcome, at time
 			}
 		}
 	}
+	return nil
+}
+
+func (f *fakeStore) InvestorEnc(_ context.Context, user, id string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if a, ok := f.apps[id]; ok && a.UserID == user {
+		return f.enc[id], nil
+	}
+	return nil, ErrNotFound
+}
+
+func (f *fakeStore) SetCancelRequested(_ context.Context, id string, at *time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.apps[id].CancelRequestedAt = at
 	return nil
 }
 
@@ -176,8 +197,11 @@ func (n *fakeNSE) FetchTransactions(context.Context, string, string) ([]eipo.Tra
 }
 
 func success(r *eipo.AddRequest) (*eipo.Transaction, error) {
-	t := &eipo.Transaction{ApplicationNumber: eipo.Text(r.ApplicationNumber), Status: "success", DPVerStatusFlag: "P"}
+	t := &eipo.Transaction{ApplicationNumber: eipo.Text(r.ApplicationNumber), Status: "success", DPVerStatusFlag: "P", Timestamp: "09-12-2026 11:00:05"}
 	for i, b := range r.Bids {
+		if b.ActivityType == "cancel" {
+			continue
+		}
 		t.Bids = append(t.Bids, eipo.Bid{Remark: eipo.Text(b.Remark), Status: "success",
 			BidReferenceNumber: eipo.NewNumber(float64(2026120900000011 + i))})
 	}

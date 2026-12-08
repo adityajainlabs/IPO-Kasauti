@@ -36,6 +36,9 @@ func (d *DryRunNSE) AddTransaction(_ context.Context, r *eipo.AddRequest) (*eipo
 		Timestamp: eipo.Text(now().In(eipo.IST).Format(eipo.DateTimeLayout)),
 	}
 	for _, b := range r.Bids {
+		if b.ActivityType == "cancel" { // NSE doc: cancel hui bid jawab me nahi aati
+			continue
+		}
 		t.Bids = append(t.Bids, eipo.Bid{
 			ActivityType: eipo.Text(b.ActivityType), Remark: eipo.Text(b.Remark), Status: "success",
 			BidReferenceNumber: eipo.NewNumber(float64(9_000_000_000 + d.seq.Add(1))),

@@ -45,6 +45,7 @@ type Service struct {
 	DryRun         bool
 	Prefix         string
 	MaxAmountPaise int64
+	CancelEnabled  bool
 	Allowed        func(phone string) bool
 	Log            *slog.Logger
 	Now            func() time.Time
@@ -328,6 +329,9 @@ func (s *Service) reconcile(ctx context.Context, app *Application) bool {
 		o = outcomeFrom(t, app.Bids)
 		if app.Status == "submitted" {
 			o.Status = "submitted" // fetch flags badalta hai, submitted wapas nahi jaata
+		}
+		if app.CancelRequestedAt != nil && !bidsLeft(t, app.Bids) {
+			o.Status = "cancelled" // cancel bheja tha, ab koi bid nahi bachi
 		}
 		s.event(bg, app.ID, "nse.fetch.response", 200, transactionEvent(t))
 	case app.Status == "pending" && now.Sub(app.CreatedAt) >= notFoundFailedIn:

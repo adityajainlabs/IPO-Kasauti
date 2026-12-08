@@ -159,7 +159,27 @@ Background loop abhi nahi: jaanch tab hoti hai jab app detail kholta hai.
   reason codes, bid reference). Reason text `RedactPII` ke baad. Investor values kabhi nahi.
 - Logs: application id aur error type. PAN, UPI, token kabhi nahi.
 
+### Cancel (`POST /applications/{id}/cancel`, `CANCEL_ENABLED`, default false)
+
+**Niyam kaam-chalau hai** (NSE ke asli cancel samples aane tak isiliye band):
+
+1. Sirf apni `submitted` application, us category ke bidding samay me (ipomaster se, IST).
+   `nse_timestamp` aur NSE par lagi (`success`) bids zaroori.
+2. `investor_enc` khol kar `transactions/add`: wahi application number, `timestamp` = pichhla
+   `nse_timestamp`, har lagi bid `activityType: "cancel"` + `bidReferenceNumber` (quantity, price,
+   amount wahi). Bhejne se pehle `cancel_requested_at` DB me. **Ek baar**, kabhi dobara nahi.
+3. NSE doc ke sample me cancel hui bid jawab me nahi aati. Isliye: jawab `success` aur hamari koi
+   bid jawab me `success` (aur `cancel` nahi) na bachi = `cancelled`.
+4. NSE ne mana kiya (application `failed` ya bid bachi) = 409 `cancel_rejected`, application waisi
+   hi, `cancel_requested_at` hat jaata hai. NSE tak nahi gaya / 4xx = 503 `cancel_not_sent`.
+5. Pakka jawab nahi (timeout, 5xx) = 202; `cancel_requested_at` rehta hai. Baad ki har jaanch
+   `transactions/fetch` karti hai; hamari koi bid na bache = `cancelled`. Dobara cancel call kuch
+   nahi bhejti.
+
+Asli samples aane par pakka karna: cancel request me price/amount chahiye ya nahi (doc ke sample me
+nahi hain; hum bhejte hain), aur fetch me cancel hui bid kaise dikhti hai.
+
 ### Abhi baaki
 
-Cancel (`CANCEL_ENABLED`, NSE ke asli samples ke baad), `GET /applications/{id}/allotment`,
+`GET /applications/{id}/allotment`,
 callbacks (`appdpstatus`, `apppaystatus`), `cmd/allotment`.

@@ -59,6 +59,7 @@ type Application struct {
 	UPIAmtBlockedPaise *int64
 	NSETimestamp       *string
 	NSECheckedAt       *time.Time
+	CancelRequestedAt  *time.Time
 	PANLast4           string
 	UPIMasked          string
 	RequestHash        []byte
@@ -122,6 +123,10 @@ type Store interface {
 	Get(ctx context.Context, userID, id string) (*Application, error)
 	List(ctx context.Context, userID string, limit int) ([]Application, error)
 	AddEvent(ctx context.Context, appID string, kind string, httpStatus int, payload map[string]any) error
+	// InvestorEnc: cancel ke liye investor_enc (sirf apni application).
+	InvestorEnc(ctx context.Context, userID, id string) ([]byte, error)
+	// SetCancelRequested: at nil = hatao (cancel pakka fail).
+	SetCancelRequested(ctx context.Context, id string, at *time.Time) error
 }
 
 // PGStore: pgx pool (ipo_app).
@@ -153,7 +158,7 @@ func (s *PGStore) IPO(ctx context.Context, id string) (*IPORef, error) {
 const appColumns = `a.id::text, a.user_id::text, a.ipo_id::text, a.symbol, a.application_number, a.ca_code,
 	a.status, a.dry_run, (a.amount * 100)::bigint, a.nse_status, a.nse_reason_code, a.nse_reason,
 	a.dp_ver_status, a.dp_ver_fail_code, a.dp_ver_reason, a.upi_payment_status, a.upi_pay_reason,
-	(a.upi_amt_blocked * 100)::bigint, a.nse_timestamp, a.nse_checked_at, a.pan_last4, a.upi_masked,
+	(a.upi_amt_blocked * 100)::bigint, a.nse_timestamp, a.nse_checked_at, a.cancel_requested_at, a.pan_last4, a.upi_masked,
 	a.request_hash, a.created_at, a.updated_at`
 
 func scanApp(row pgx.Row) (*Application, error) {
@@ -161,7 +166,7 @@ func scanApp(row pgx.Row) (*Application, error) {
 	err := row.Scan(&a.ID, &a.UserID, &a.IPOID, &a.Symbol, &a.Number, &a.CaCode, &a.Status, &a.DryRun,
 		&a.AmountPaise, &a.NSEStatus, &a.NSEReasonCode, &a.NSEReason, &a.DPVerStatus, &a.DPVerFailCode,
 		&a.DPVerReason, &a.UPIPaymentStatus, &a.UPIPayReason, &a.UPIAmtBlockedPaise, &a.NSETimestamp,
-		&a.NSECheckedAt, &a.PANLast4, &a.UPIMasked, &a.RequestHash, &a.CreatedAt, &a.UpdatedAt)
+		&a.NSECheckedAt, &a.CancelRequestedAt, &a.PANLast4, &a.UPIMasked, &a.RequestHash, &a.CreatedAt, &a.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -395,4 +400,22 @@ func (s *PGStore) AddEvent(ctx context.Context, appID, kind string, httpStatus i
 	ctx, cancel := s.ctx(ctx)
 	defer cancel()
 	return addEvent(ctx, s.Pool, appID, kind, httpStatus, payload)
+}
+
+func (s *PGStore) InvestorEnc(ctx context.Context, userID, id string) ([]byte, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	var b []byte
+	err := s.Pool.QueryRow(ctx, `select investor_enc from public.applications where user_id = $1 and id = $2`, userID, id).Scan(&b)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return b, err
+}
+
+func (s *PGStore) SetCancelRequested(ctx context.Context, id string, at *time.Time) error {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	_, err := s.Pool.Exec(ctx, `update public.applications set cancel_requested_at = $2, updated_at = now() where id = $1`, id, at)
+	return err
 }

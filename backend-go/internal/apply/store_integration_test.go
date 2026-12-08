@@ -144,6 +144,30 @@ func TestIntegrationStoreLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Cancel ke helpers.
+	if enc, err := st.InvestorEnc(ctx, alice.ID, a.ID); err != nil || len(enc) < 29 {
+		t.Fatal("investor enc", err)
+	}
+	if _, err := st.InvestorEnc(ctx, bob.ID, a.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatal("investor enc other user")
+	}
+	if err := st.SetCancelRequested(ctx, a.ID, &now); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.Get(ctx, alice.ID, a.ID); got.CancelRequestedAt == nil || !got.CancelRequestedAt.Equal(now) {
+		t.Fatal("cancel requested")
+	}
+	cancelled := "cancelled"
+	if err := st.SaveOutcome(ctx, a.ID, Outcome{Status: cancelled}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetCancelRequested(ctx, a.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.Get(ctx, alice.ID, a.ID); got.Status != "cancelled" || got.CancelRequestedAt != nil {
+		t.Fatal("cancelled")
+	}
+
 	// investor_enc saaf PAN nahi; events me bhi nahi.
 	var blob []byte
 	var events int

@@ -40,21 +40,22 @@ type BidView struct {
 
 // ApplicationView: GET/POST ka jawab. PAN/UPI sirf masked.
 type ApplicationView struct {
-	ID                string    `json:"id"`
-	ApplicationNumber string    `json:"application_number"`
-	IPOID             string    `json:"ipo_id"`
-	Symbol            string    `json:"symbol"`
-	Status            string    `json:"status" enum:"pending,submitted,failed,cancelled"`
-	DryRun            bool      `json:"dry_run" doc:"true = NSE ko nahi bheja (APPLY_DRY_RUN)"`
-	Category          string    `json:"category"`
-	CaCode            string    `json:"ca_code" doc:"RETAIL | INDIV | NIB"`
-	Amount            float64   `json:"amount" doc:"Sabse badi bid ka amount (UPI block)"`
-	PANMasked         string    `json:"pan_masked"`
-	UPIMasked         string    `json:"upi_masked"`
-	NSE               NSEView   `json:"nse"`
-	Bids              []BidView `json:"bids"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	ID                string     `json:"id"`
+	ApplicationNumber string     `json:"application_number"`
+	IPOID             string     `json:"ipo_id"`
+	Symbol            string     `json:"symbol"`
+	Status            string     `json:"status" enum:"pending,submitted,failed,cancelled"`
+	DryRun            bool       `json:"dry_run" doc:"true = NSE ko nahi bheja (APPLY_DRY_RUN)"`
+	Category          string     `json:"category"`
+	CaCode            string     `json:"ca_code" doc:"RETAIL | INDIV | NIB"`
+	Amount            float64    `json:"amount" doc:"Sabse badi bid ka amount (UPI block)"`
+	PANMasked         string     `json:"pan_masked"`
+	UPIMasked         string     `json:"upi_masked"`
+	NSE               NSEView    `json:"nse"`
+	CancelRequestedAt *time.Time `json:"cancel_requested_at" nullable:"true" doc:"cancel NSE ko bheja gaya, jawab pakka hone tak"`
+	Bids              []BidView  `json:"bids"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
 }
 
 var dpVerNames = map[string]string{"P": "pending", "S": "success", "F": "failed"}
@@ -64,7 +65,7 @@ func View(a *Application) ApplicationView {
 	v := ApplicationView{
 		ID: a.ID, ApplicationNumber: a.Number, IPOID: a.IPOID, Symbol: a.Symbol, Status: a.Status, DryRun: a.DryRun,
 		Category: "IND", CaCode: a.CaCode, Amount: paiseRupees(a.AmountPaise), PANMasked: maskPAN(a.PANLast4),
-		UPIMasked: a.UPIMasked, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, Bids: []BidView{},
+		UPIMasked: a.UPIMasked, CancelRequestedAt: a.CancelRequestedAt, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, Bids: []BidView{},
 		NSE: NSEView{Status: a.NSEStatus, ReasonCode: a.NSEReasonCode, Reason: a.NSEReason,
 			DPVerFailCode: a.DPVerFailCode, DPVerReason: a.DPVerReason, UPIPaymentStatus: a.UPIPaymentStatus,
 			CheckedAt: a.NSECheckedAt},
@@ -188,5 +189,36 @@ func Register(g huma.API, svc func() *Service) {
 			return nil, err
 		}
 		return &oneOutput{CacheControl: "private, no-store", Body: apierr.Envelope[ApplicationView]{Data: View(app)}}, nil
+	})
+}
+
+type cancelOutput struct {
+	Status       int
+	CacheControl string `header:"Cache-Control"`
+	Body         apierr.Envelope[ApplicationView]
+}
+
+// RegisterCancel: POST /applications/{id}/cancel (CANCEL_ENABLED; band = 403 cancel_disabled).
+func RegisterCancel(g huma.API, svc func() *Service) {
+	huma.Register(g, huma.Operation{
+		OperationID: "cancel-application", Method: http.MethodPost, Path: "/applications/{id}/cancel",
+		Summary: "Cancel an application (whole application, all bids)", Tags: []string{"applications"},
+		Errors: []int{http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity,
+			http.StatusServiceUnavailable},
+	}, func(ctx context.Context, in *getInput) (*cancelOutput, error) {
+		u, ok := auth.FromContext(ctx)
+		if !ok {
+			return nil, apierr.New(http.StatusUnauthorized, "unauthorized", "Sign in again.", nil)
+		}
+		r, err := svc().Cancel(ctx, u, in.ID)
+		if err != nil {
+			return nil, err
+		}
+		out := &cancelOutput{Status: http.StatusOK, CacheControl: "private, no-store",
+			Body: apierr.Envelope[ApplicationView]{Data: View(r.App)}}
+		if r.Pending {
+			out.Status = http.StatusAccepted
+		}
+		return out, nil
 	})
 }

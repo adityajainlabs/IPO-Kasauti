@@ -397,7 +397,7 @@ Jawab (`201` = NSE ne jawab de diya, `202` = abhi pakka nahi):
 | `submitted` | NSE ne application le li | "UPI app me mandate approve karein" dikhaayein |
 | `pending` | NSE ka pakka jawab nahi aaya | "Pakka ho raha hai" + thodi der baad `GET /applications/{id}`; **dobara apply mat karayein** |
 | `failed` | NSE ne nahi li / NSE tak nahi gayi | `nse.reason` dikhaayein; naye `Idempotency-Key` se dobara apply ho sakta hai |
-| `cancelled` | (cancel abhi band) | — |
+| `cancelled` | user ne cancel kiya, NSE ne maana | "Cancelled" dikhaayein; naya apply ho sakta hai |
 
 `bid_reference_number` string hai (16 ank, JS number me na toote). PAN/UPI jawab me kabhi poore nahi.
 
@@ -409,6 +409,21 @@ Aakhri 50, nayi pehle. Har item upar jaisa.
 
 `pending`/`submitted` par server NSE se taaza haal le aata hai (30 s me ek baar). Doosre user ki
 application = 404.
+
+### `POST /api/v1/applications/{id}/cancel` — poori application cancel
+
+Abhi server par band hai (`403 cancel_disabled`): NSE ke asli jawab dekh kar chalu hoga. Body
+nahi. Sirf `submitted` application, aur sirf us IPO ki bidding ke samay. Saari bids ek saath cancel
+hoti hain; UPI block NSE/bank chhodta hai (`upi_payment_status` 110).
+
+| HTTP | Matlab |
+|---|---|
+| 200 | `status: "cancelled"` (pehle se cancelled ho to bhi 200, dobara kuch nahi bhejta) |
+| 202 | NSE ka pakka jawab nahi; `cancel_requested_at` set. Thodi der baad `GET /applications/{id}` (ya yahi call): dobara bhejti nahi, sirf haal dekhti hai |
+| 403 | `cancel_disabled` |
+| 409 | `cannot_cancel` (submitted nahi / NSE par bid nahi) ya `cancel_rejected` (NSE ne mana kiya; `message` me wajah) |
+| 422 | `validation_error`, `details[0].code`: `bidding_closed`, `outside_bidding_hours` ... |
+| 503 | `cancel_not_sent`: NSE tak nahi pahuncha, dobara try kar sakte hain |
 
 ### Apply ke error
 

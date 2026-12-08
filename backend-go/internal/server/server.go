@@ -192,6 +192,7 @@ func registerV1(a *App) {
 	ipos.Register(a.V1, func() ipos.Repository { return a.IPOs })
 	auth.RegisterMe(a.Protected, func(u auth.User) bool { return a.CanApply != nil && a.CanApply(u) })
 	apply.Register(a.Protected, func() *apply.Service { return a.Apply })
+	apply.RegisterCancel(a.Protected, func() *apply.Service { return a.Apply })
 }
 
 // addRequestIDToErrors fills request_id on every error envelope Huma writes.
