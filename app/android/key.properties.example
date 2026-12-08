@@ -1,0 +1,4 @@
+# Copy to key.properties (gitignored) and point at files OUTSIDE the repo. docs/release.md dekhein.
+storeFile=C:/Users/<you>/ipo-secrets/ipolagao-release.jks
+passwordFile=C:/Users/<you>/ipo-secrets/keystore-password.txt
+keyAlias=upload
