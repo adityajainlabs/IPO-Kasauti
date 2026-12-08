@@ -421,9 +421,13 @@ in one transaction as the role in `SYNC_DATABASE_URL` (session pooler, `postgres
   only on insert. `updated_at` moves only when a data column really changed. Changed fields are
   marked `"nse"` in `field_sources`. Never written: listing_date, issue_price, allotment_date,
   lead_managers, rhp_url, needs_review, review_history.
-- **Status:** every run recomputes `status` for all rows from IST today (same rules as
-  `compute_status`), including IPOs no longer in ipomaster. No source sets `listing_date` yet,
-  so an IPO without one becomes `archived` 31 days after close.
+- **Status:** every run recomputes `status` for all rows from IST today, including IPOs no longer
+  in ipomaster (`statusExpr` in SQL, `StatusNow` in Go; a test checks they agree). Since Phase 5:
+  `listed` once set stays `listed`; otherwise `listed` when `coalesce(listing_date,
+  est_listing_date) <= today`. No source sets `listing_date` yet, so **`listed` is an estimate**
+  (close + 3 working days, §13). `archived` only when 31+ days after close there is still no
+  listing date at all (real or estimated), e.g. while `nse_holidays` is empty.
+
 - **`ipo_sources`:** `parsed` and `payload` are merged (old keys stay); `payload.eipo` is the raw
   ipomaster row. `match_method` is `created` on insert and never changed afterwards.
 - **Snapshots:** one `captured_at` per run. `ipo_subscription_latest` returns the newest row per

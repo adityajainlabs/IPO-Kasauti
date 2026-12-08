@@ -72,7 +72,8 @@ func NameKey(name string) string {
 
 // --- status --------------------------------------------------------------------
 
-// ListingWaitDays: band hone ke itne din baad bhi listing date na ho to 'archived'.
+// ListingWaitDays: band hone ke itne din baad bhi koi listing date (asli ya anumaanit) na ho to
+// 'archived'.
 const ListingWaitDays = 30
 
 // TodayIST: now ki IST tareekh (aadhi raat).
@@ -85,7 +86,21 @@ func days(from, to time.Time) int {
 	return int(TodayIST(to).Sub(TodayIST(from)).Hours() / 24)
 }
 
-// Status: parse.py ke compute_status jaisa. SQL me isi ka joda refreshStatusSQL hai.
+// StatusNow: sync ke status refresh ka niyam (SQL: statusExpr). current = abhi ka status;
+// listed ek baar laga to hamesha listed. Listing = asli, warna anumaanit (est) listing date:
+// anumaan hai, jab tak asli listing date ka source nahi.
+func StatusNow(current string, open, close, listing, estListing *time.Time, today time.Time) string {
+	if current == "listed" {
+		return "listed"
+	}
+	if listing == nil {
+		listing = estListing
+	}
+	return Status(open, close, listing, today)
+}
+
+// Status: parse.py ke compute_status jaisa (naye row ke liye; refresh StatusNow se).
+
 func Status(open, close, listing *time.Time, today time.Time) string {
 	switch {
 	case listing != nil && days(*listing, today) >= 0:

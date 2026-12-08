@@ -118,7 +118,13 @@ Price ke decimals waise hi aate hain jaise database me hain (`100.50`, `100.5` n
 `num` padhein aur `toDouble()` karein.
 
 `status` ki values: `upcoming` (abhi khula nahi), `open` (bid chal rahi), `closed` (bid band,
-allotment/listing baaki), `listed`, `archived` (band hue 30+ din, listing date nahi mili).
+allotment/listing baaki), `listed`, `archived` (band hue 30+ din, koi listing date nahi mili).
+
+**`listed` abhi anumaan hai:** asli listing date ka source abhi nahi hai, isliye `listed` tab
+lagta hai jab `expected_listing_date` (asli, warna anumaanit: close + 3 working day) aaj ya pehle
+ho. Ek baar `listed` hua to hamesha `listed` rehta hai. `archived` sirf un IPOs ka jo close ke
+30 din baad bhi bina kisi listing date (asli ya anumaanit) ke hon.
+
 `board`: `mainboard` ya `sme`.
 
 ## Caching

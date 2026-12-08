@@ -214,8 +214,18 @@ func TestIntegrationStatusRefresh(t *testing.T) {
 			t.Fatalf("%s: %s (%v)", c.at, st, s.StatusChanges)
 		}
 	}
-	// SQL ka niyam Go ke Status jaisa: 31 din baad bina listing archived
+	// listed hamesha listed: listing date hat jaaye tab bhi.
 	if _, err := tx.Exec(ctx, "update public.ipos set listing_date = null where id = $1::uuid", id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(ctx, tx, nse, Options{Now: day("2027-01-08").Add(10 * time.Hour), SkipSubscription: true}); err != nil {
+		t.Fatal(err)
+	}
+	if st := one[string](t, tx, "select status from public.ipos where id = $1::uuid", id); st != "listed" {
+		t.Fatalf("listed must stay listed: %s", st)
+	}
+	// Kabhi listed nahi hua aur koi listing date (asli ya anumaanit) nahi: 31 din baad archived.
+	if _, err := tx.Exec(ctx, "update public.ipos set status = 'closed', est_allotment_date = null, est_listing_date = null where id = $1::uuid", id); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct{ at, want string }{{"2027-01-07", "closed"}, {"2027-01-08", "archived"}} {
@@ -251,7 +261,40 @@ func TestIntegrationUnmappedRegistrars(t *testing.T) {
 	}
 }
 
+// Anumaanit listing date beetne par listed (sync ke status refresh me).
+func TestIntegrationEstimatedListingMakesListed(t *testing.T) {
+	ctx := context.Background()
+	tx := begin(t, connect(t))
+	if _, err := tx.Exec(ctx, "delete from public.nse_holidays"); err != nil {
+		t.Skip("nse_holidays nahi (migration 20261210000100)")
+	}
+	nse := newFake(t)
+	nse.holidays = []eipo.Holiday{{Date: "25-12-2026", Desc: "X", Segments: []eipo.Text{"IPO"}}}
+	if _, err := Run(ctx, tx, nse, Options{Now: runAt, SkipSubscription: true}); err != nil {
+		t.Fatal(err)
+	}
+	id := IPOID("nse", "GAMMATECH", day("2026-12-04"))
+	var est time.Time
+	if err := tx.QueryRow(ctx, "select est_listing_date from public.ipos where id = $1::uuid", id).Scan(&est); err != nil {
+		t.Fatal(err)
+	}
+	before := day(est.Format("2006-01-02")).AddDate(0, 0, -1)
+	for _, c := range []struct {
+		at   time.Time
+		want string
+	}{{before, "closed"}, {day(est.Format("2006-01-02")), "listed"}} {
+		s, err := Run(ctx, tx, newFake(t), Options{Now: c.at.Add(10 * time.Hour), SkipSubscription: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st := one[string](t, tx, "select status from public.ipos where id = $1::uuid", id); st != c.want {
+			t.Fatalf("%s: %s, want %s (%v)", DateString(c.at), st, c.want, s.StatusChanges)
+		}
+	}
+}
+
 func TestIntegrationDryRunWritesNoSnapshots(t *testing.T) {
+
 	ctx := context.Background()
 	tx := begin(t, connect(t))
 	s, err := Run(ctx, tx, newFake(t), Options{Now: runAt, DryRun: true})
@@ -369,5 +412,44 @@ func TestIntegrationNoHolidaysNoEstimates(t *testing.T) {
 	}
 	if n := one[int](t, tx, "select count(*)::int from public.ipos where est_listing_date is not null"); n != 0 {
 		t.Fatalf("bina chhuttiyon ke anumaan bhare: %d", n)
+	}
+}
+
+// SQL (statusExpr) aur Go (StatusNow) har case me ek jaise.
+func TestIntegrationStatusSQLMatchesGo(t *testing.T) {
+	ctx := context.Background()
+	conn := connect(t)
+	type c struct {
+		current                          string
+		open, close, listing, est, today *time.Time
+	}
+	d := func(s string) *time.Time { v := day(s); return &v }
+	cases := []c{}
+	for _, cur := range []string{"upcoming", "open", "closed", "listed", "archived"} {
+		for _, today := range []string{"2026-11-30", "2026-12-01", "2026-12-03", "2026-12-04", "2026-12-08", "2027-01-02", "2027-01-03"} {
+			for _, l := range []*time.Time{nil, d("2026-12-08"), d("2026-12-10")} {
+				for _, e := range []*time.Time{nil, d("2026-12-08")} {
+					cases = append(cases, c{cur, d("2026-12-01"), d("2026-12-03"), l, e, d(today)})
+				}
+			}
+		}
+		cases = append(cases, c{cur, d("2026-12-01"), nil, nil, nil, d("2027-06-01")})
+	}
+	sqlText := `select ` + statusExpr + ` from (select $2::text as status, $3::date as open_date, $4::date as close_date,
+		$5::date as listing_date, $6::date as est_listing_date) t`
+	str := func(p *time.Time) any {
+		if p == nil {
+			return nil
+		}
+		return DateString(*p)
+	}
+	for _, k := range cases {
+		var got string
+		if err := conn.QueryRow(ctx, sqlText, DateString(*k.today), k.current, str(k.open), str(k.close), str(k.listing), str(k.est)).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if want := StatusNow(k.current, k.open, k.close, k.listing, k.est, *k.today); got != want {
+			t.Fatalf("%s today %s listing %v est %v: SQL %s, Go %s", k.current, DateString(*k.today), str(k.listing), str(k.est), got, want)
+		}
 	}
 }

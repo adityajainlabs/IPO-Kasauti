@@ -280,3 +280,28 @@ func TestIsTestSymbol(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusNowEstimatedListingAndStickyListed(t *testing.T) {
+	open, close := day("2026-12-01"), day("2026-12-03")
+	est := day("2026-12-08")
+	for _, c := range []struct {
+		current, today string
+		listing, est   *time.Time
+		want           string
+	}{
+		{"closed", "2026-12-07", nil, &est, "closed"},
+		{"closed", "2026-12-08", nil, &est, "listed"},                    // anumaanit listing beeti
+		{"closed", "2026-12-08", ptr(day("2026-12-10")), &est, "closed"}, // asli tareekh jeetti hai
+		{"closed", "2026-12-10", ptr(day("2026-12-10")), &est, "listed"},
+		{"listed", "2026-12-04", nil, nil, "listed"}, // listed hamesha listed
+		{"listed", "2027-06-01", nil, nil, "listed"},
+		{"closed", "2027-01-02", nil, nil, "closed"},
+		{"closed", "2027-01-03", nil, nil, "archived"}, // 30 din baad bhi koi listing date nahi
+		{"archived", "2027-01-03", nil, &est, "listed"},
+		{"open", "2026-12-02", nil, &est, "open"},
+	} {
+		if got := StatusNow(c.current, &open, &close, c.listing, c.est, day(c.today)); got != c.want {
+			t.Fatalf("%+v: %s", c, got)
+		}
+	}
+}

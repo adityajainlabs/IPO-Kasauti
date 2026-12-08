@@ -131,9 +131,12 @@ on conflict (source, source_symbol, open_date) do update set
     payload      = coalesce(ipo_sources.payload, '{}'::jsonb) || excluded.payload,
     last_seen_at = excluded.last_seen_at`
 
-// statusExpr: Status() ka SQL joda ($1 = aaj, IST).
+// statusExpr: StatusNow() ka SQL joda ($1 = aaj, IST). listed hamesha listed; listing =
+// asli ya anumaanit (est_listing_date) listing date.
 const statusExpr = `case
-        when listing_date is not null and listing_date <= $1::date then 'listed'
+        when status = 'listed' then 'listed'
+        when coalesce(listing_date, est_listing_date) <= $1::date then 'listed'
+
         when $1::date < open_date then 'upcoming'
         when close_date is null or $1::date <= close_date then 'open'
         when $1::date - close_date > 30 then 'archived'
