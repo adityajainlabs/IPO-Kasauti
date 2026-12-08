@@ -85,7 +85,7 @@ select r.role,
        has_function_privilege(r.role, 'public.ipos_guard_review()', 'EXECUTE')            as guard_execute
   from (values ('public'), ('anon'), ('authenticated'), ('service_role')) as r(role);
 
--- V9 ipo_public contract and protection (26 columns) ------------------------------------------
+-- V9 ipo_public contract and protection (26 columns; 27 after 20261208000100) ------------------
 select string_agg(format('%s %s', attname, format_type(atttypid, atttypmod)), ', ' order by attnum) as columns,
        count(*) as column_count
   from pg_attribute where attrelid = 'public.ipo_public'::regclass and attnum > 0 and not attisdropped;

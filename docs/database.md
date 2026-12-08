@@ -9,6 +9,7 @@ the FastAPI backend (`backend/`) use it.
 | `20261204000000_create_ipo_api_role.sql` | Restricted login role `ipo_api` for the backend |
 | `20261204000100_harden_ipo_public.sql` | `ipo_public` hides flagged rows, gets `security_barrier`, loses `anon`/`authenticated` |
 | `20261208000000_create_ipo_subscriptions.sql` | Table `ipo_subscription_snapshots`, view `ipo_subscription_latest` (section 10) |
+| `20261208000100_add_min_bid_quantity.sql` | Column `ipos.min_bid_quantity`, appended to `ipo_public` as column 27 (section 10) |
 
 Rollbacks and read-only checks live in `supabase/scripts/` (`rollback_*.sql`,
 `verify_access.sql`). `supabase/scripts/replace_ipos.sql` is obsolete and must not be run.
@@ -29,8 +30,11 @@ PostgREST, with the public anon key). That migration revokes it.
 
 The backend must query `ipo_public`, never `ipos`. The view lists its columns explicitly, so a
 column added to `ipos` later stays private until someone adds it to the view (a test fails
-until every `ipos` column is classified as public or private). The 26-column list is a public
-API contract; `20261204000100` and its rollback check names, order and types.
+until every `ipos` column is classified as public or private). The column list is a public
+API contract: 26 columns up to `20261208000000`, 27 after `20261208000100` (`min_bid_quantity`
+appended at the end). Each migration that redefines the view, and each rollback, checks names,
+order and types. New columns only ever go at the end (`create or replace view` cannot drop,
+rename or reorder them).
 
 Private columns, absent from the view: `name_key`, `field_sources`, `needs_review`,
 `review_history`, `primary_source`, `created_at`.
@@ -347,7 +351,13 @@ rows, but its embedded copy of the first migration predates the hardening.
 
 **Detection:** the DRIFT block in `verify_access.sql` raises an error if the hardening was
 undone. Run it after any manual SQL session and with the daily M1/M2 check.
-**Recovery:** re-apply `20261204000100` (it is re-runnable), then V8/V9.
+**Recovery:** before `20261208000100`: re-apply `20261204000100` (it is re-runnable), then V8/V9.
+After `20261208000100`, both `20261202000000` and `20261204000100` fail at their
+`create or replace view` (`cannot drop columns from view`): the view keeps its 27 columns,
+filter and `security_barrier`. But `20261202000000` is not one transaction, so in the SQL editor
+or psql the statements after the error still run and re-grant `SELECT` on `ipo_public` to
+`anon`/`authenticated`. Recovery then: `revoke all on public.ipo_public from public, anon,
+authenticated;`, then DRIFT and V9. Never re-run `20261204000100` after `20261208000100`.
 
 ### If `20261202000000` is missing from the history
 
@@ -383,7 +393,7 @@ checks this). Run them in the Supabase SQL editor as `postgres`, section by sect
 
 | When | Queries | Must show |
 |---|---|---|
-| Before `20261204000000` | V1–V12, H1–H3, D1 | V2 empty; no `public.*` rows in V4–V6; V9 = 26 columns; V12 = commented values; H2 = 1 row |
+| Before `20261204000000` | V1–V12, H1–H3, D1 | V2 empty; no `public.*` rows in V4–V6; V9 = 26 columns (27 after `20261208000100`); V12 = commented values; H2 = 1 row |
 | After `20261204000000` | P1–P3, D1 | P1 as in section 6, members of `ipo_api` = only the creator (ADMIN, no INHERIT/SET); P2 = only `ipo_public`; P3 empty; D1 unchanged |
 | After `20261204000100` | V8, V9, DRIFT, D1 | `anon`/`authenticated` `view_select = f`; `{security_invoker=false,security_barrier=true}`; filter on; DRIFT silent; D1 unchanged |
 | Before rolling back `20261204000000` | R0 | only `a` rows for `ipo_public` and schema `public` |
@@ -403,7 +413,7 @@ in one transaction as the role in `SYNC_DATABASE_URL` (session pooler, `postgres
 - **ipo_id:** the existing `ipo_sources` row for (`nse`, symbol, open_date), else
   UUIDv5(`6f1d3b1e-...`, `nse|SYMBOL|YYYY-MM-DD`), the same as the Python resolver.
 - **`ipos`:** writes only company_name, symbol, isin, board, price_min, price_max, face_value,
-  lot_size, issue_size_shares, registrar, open_date, close_date (and name_key). A value eIPO does
+  lot_size, issue_size_shares, registrar, open_date, close_date, min_bid_quantity (and name_key). A value eIPO does
   not send keeps the old one (`coalesce`). `issue_type` = `unknown` and `primary_source` = `nse`
   only on insert. `updated_at` moves only when a data column really changed. Changed fields are
   marked `"nse"` in `field_sources`. Never written: listing_date, issue_price, allotment_date,
@@ -422,3 +432,20 @@ in one transaction as the role in `SYNC_DATABASE_URL` (session pooler, `postgres
 The migration records its own version in `supabase_migrations.schema_migrations` only if that
 table exists (it inserts `version` and `name`). Rollback:
 `supabase/scripts/rollback_20261208000000_create_ipo_subscriptions.sql` (deletes all snapshots).
+
+### `min_bid_quantity` (`20261208000100`)
+
+eIPO `minBidQuantity`: the smallest bid in shares. Mainboard IPOs usually have one lot, SME IPOs
+two (for example lot 1200, minimum bid 2400). The sync stores it only when it is a whole number
+from 1 to 2147483647; otherwise it is NULL and, as for every column, an existing value is kept.
+The API computes `min_investment = price_max * coalesce(min_bid_quantity, lot_size)`.
+
+Order matters: apply this migration **before** running the new API or the new sync. Both read or
+write `min_bid_quantity` and fail without it (the API answers 500 on the IPO endpoints; the sync
+aborts and rolls back). The Python scraper does not know the column and leaves it alone.
+The migration is not re-runnable (`add column` fails the second time) and records
+`20261208000100` in `supabase_migrations.schema_migrations` if that table exists.
+Rollback: `supabase/scripts/rollback_20261208000100_add_min_bid_quantity.sql`. It drops and
+recreates `ipo_subscription_latest` and `ipo_public` (26 columns, same options and grants),
+then drops the column (its data is lost; snapshots are kept). Checked on a local PostgreSQL 18:
+apply, rollback, apply again, and a second apply fails cleanly.
