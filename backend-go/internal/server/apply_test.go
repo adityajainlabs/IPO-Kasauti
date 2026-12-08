@@ -15,8 +15,8 @@ func TestApplyDryRunWiringAndDevLogin(t *testing.T) {
 	}
 	tok := strings.Repeat("d", 40)
 	a := newApp(t, map[string]string{
-		"APP_ENV": "development", "AUTH_DEV_TOKEN": tok, "AUTH_DEV_PHONE": "+919876543210",
-		"APPLY_ENABLED": "true", "APPLY_ALLOWED_PHONES": "+919876543210", "APPLY_MAX_AMOUNT": "200000",
+		"APP_ENV": "development", "AUTH_DEV_TOKEN": tok, "AUTH_DEV_EMAIL": "Dev@Example.com",
+		"APPLY_ENABLED": "true", "APPLY_ALLOWED_EMAILS": "dev@example.com", "APPLY_MAX_AMOUNT": "200000",
 		"APPLICATION_NUMBER_PREFIX": "KAS", "APPLY_IPOMASTER_FILE": f,
 		"APP_ENCRYPTION_KEY":     base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))),
 		"DATABASE_APP_URL":       "postgresql://ipo_app:not-a-real-password@127.0.0.1:1/postgres",

@@ -8,6 +8,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -112,7 +113,9 @@ func goodClaims(now time.Time) jwt.MapClaims {
 		"iss": testIssuer, "aud": testAudience, "sub": "uid-123",
 		"iat": now.Add(-time.Minute).Unix(), "exp": now.Add(59 * time.Minute).Unix(),
 		"role": "authenticated", "is_anonymous": false,
-		"phone": "919876543210", // Supabase: bina "+"
+		// Google Sign-In: email_verified top-level (Custom Access Token hook se).
+		"email": "Asha.Rao@Gmail.com ", "email_verified": true,
+		"app_metadata": map[string]any{"provider": "google", "providers": []any{"google"}},
 	}
 }
 
@@ -138,7 +141,7 @@ func TestVerifyValidSupabaseToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.ID != "uid-123" || u.Phone != "+919876543210" {
+	if u.ID != "uid-123" || u.Email != "asha.rao@gmail.com" {
 		t.Fatalf("user %+v", u)
 	}
 	// Doosri baar: cache se, JWKS dobara nahi.
@@ -208,27 +211,75 @@ func TestClockSkewLeeway(t *testing.T) {
 	}
 }
 
-func TestPhoneClaimNormalised(t *testing.T) {
+// Login ke niyam: sahi token par bhi 403 (ErrForbidden), 401 (ErrInvalidToken) nahi.
+func TestGoogleOnlyVerifiedEmail(t *testing.T) {
 	k1, _ := keys(t)
 	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
 	c := &clock{base}
 	v := newVerifier(t, f, c)
-	for in, want := range map[any]string{
-		"919876543210": "+919876543210", "+919876543210": "+919876543210",
-		"9876543210": "", "+91 98765 43210": "", 919876543210.0: "", "": "",
-	} {
+	with := func(mut func(jwt.MapClaims)) string {
 		cl := goodClaims(c.t)
-		cl["phone"] = in
-		u, err := v.Verify(context.Background(), sign(t, k1, "k1", cl))
-		if err != nil || u.Phone != want {
-			t.Fatalf("%v: %+v %v", in, u, err)
+		mut(cl)
+		return sign(t, k1, "k1", cl)
+	}
+	meta := func(provider string, providers ...any) map[string]any {
+		m := map[string]any{"providers": providers}
+		if provider != "" {
+			m["provider"] = provider
+		}
+		return m
+	}
+	ok := map[string]string{
+		"google":                  with(func(jwt.MapClaims) {}),
+		"email first, google too": with(func(c jwt.MapClaims) { c["app_metadata"] = meta("email", "email", "google") }),
+		"only providers list":     with(func(c jwt.MapClaims) { c["app_metadata"] = meta("", "google") }),
+		"provider case":           with(func(c jwt.MapClaims) { c["app_metadata"] = meta("Google") }),
+	}
+	for name, tok := range ok {
+		if u, err := v.Verify(context.Background(), tok); err != nil || u.Email != "asha.rao@gmail.com" {
+			t.Errorf("%s: %+v %v", name, u, err)
 		}
 	}
-	cl := goodClaims(c.t)
-	delete(cl, "phone")
-	cl["phone_number"] = "+919876543210" // Firebase wala naam: nahi padhte
-	if u, _ := v.Verify(context.Background(), sign(t, k1, "k1", cl)); u.Phone != "" {
-		t.Fatal("phone_number claim must be ignored")
+	forbidden := map[string]string{
+		"email provider":      with(func(c jwt.MapClaims) { c["app_metadata"] = meta("email", "email") }),
+		"phone provider":      with(func(c jwt.MapClaims) { c["app_metadata"] = meta("phone", "phone") }),
+		"no app_metadata":     with(func(c jwt.MapClaims) { delete(c, "app_metadata") }),
+		"app_metadata string": with(func(c jwt.MapClaims) { c["app_metadata"] = "google" }),
+		"google only in user_metadata": with(func(c jwt.MapClaims) {
+			c["app_metadata"] = meta("email", "email")
+			c["user_metadata"] = map[string]any{"provider": "google"}
+		}),
+		"email_verified false":  with(func(c jwt.MapClaims) { c["email_verified"] = false }),
+		"email_verified string": with(func(c jwt.MapClaims) { c["email_verified"] = "true" }),
+		"no email_verified":     with(func(c jwt.MapClaims) { delete(c, "email_verified") }),
+		"verified only in user_metadata": with(func(c jwt.MapClaims) {
+			delete(c, "email_verified")
+			c["user_metadata"] = map[string]any{"email_verified": true}
+		}),
+		"no email":   with(func(c jwt.MapClaims) { delete(c, "email") }),
+		"bad email":  with(func(c jwt.MapClaims) { c["email"] = "not-an-email" }),
+		"phone only": with(func(c jwt.MapClaims) { delete(c, "email"); c["phone"] = "919876543210" }),
+	}
+	for name, tok := range forbidden {
+		if _, err := v.Verify(context.Background(), tok); !errors.Is(err, ErrForbidden) {
+			t.Errorf("%s: %v, want ErrForbidden", name, err)
+		}
+	}
+	// Bura token pehle 401 hi rahe, chahe provider bhi galat ho.
+	bad := with(func(c jwt.MapClaims) { c["app_metadata"] = meta("email"); c["exp"] = c["iat"] })
+	if _, err := v.Verify(context.Background(), bad); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("expired: %v", err)
+	}
+}
+
+func TestProvidersConfigurable(t *testing.T) {
+	k1, _ := keys(t)
+	f := newFakeJWKS(t, map[string]*rsa.PublicKey{"k1": &k1.PublicKey})
+	c := &clock{base}
+	v, _ := NewVerifier(Config{JWKSURL: f.srv.URL, Issuer: testIssuer, Audience: testAudience,
+		Providers: []string{"apple"}, HTTPClient: f.srv.Client(), Now: c.now})
+	if _, err := v.Verify(context.Background(), sign(t, k1, "k1", goodClaims(c.t))); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("google with apple-only: %v", err)
 	}
 }
 
@@ -242,7 +293,7 @@ func TestES256TokenAccepted(t *testing.T) {
 	tok.Header["kid"] = "e1"
 	s, _ := tok.SignedString(ecKey)
 	u, err := v.Verify(context.Background(), s)
-	if err != nil || u.ID != "uid-123" || u.Phone != "+919876543210" {
+	if err != nil || u.ID != "uid-123" || u.Email != "asha.rao@gmail.com" {
 		t.Fatalf("%+v %v", u, err)
 	}
 	// RS256 header par EC kid: key ki kism nahi milti.
@@ -377,17 +428,14 @@ func TestParseJWKSSkipsWeakAndForeignKeys(t *testing.T) {
 	}
 }
 
-func TestParsePhoneAndMask(t *testing.T) {
+func TestMaskEmail(t *testing.T) {
 	for in, want := range map[string]string{
-		"+919876543210": "+919876543210", " +919876543210 ": "+919876543210", "919876543210": "+919876543210",
-		"9876543210": "", "+91 9876543210": "", "+0123456789": "", "+1234567": "",
+		"asha@gmail.com": "a***@gmail.com", "a@x.in": "a***@x.in", "ödön@x.de": "ö***@x.de",
+		"": "***", "nope": "***", "@x.in": "***",
 	} {
-		if got, _ := ParsePhone(in); got != want {
+		if got := MaskEmail(in); got != want {
 			t.Errorf("%q: %q want %q", in, got, want)
 		}
-	}
-	if m := MaskPhone("+919876543210"); m != "+91******3210" {
-		t.Fatal(m)
 	}
 }
 

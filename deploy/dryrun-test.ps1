@@ -14,8 +14,8 @@
   Sirf nakli data: PAN ABCPE1234F, UPI test@upi, CDSL BO 1208160000000001.
   (4th akshar P: IND category sirf individual PAN leti hai; ABCDE1234F 422 deta.)
 
-  Pehle se zaroori (backend-go/.env): APP_ENV=development, AUTH_DEV_TOKEN, AUTH_DEV_PHONE
-  (APPLY_ALLOWED_PHONES me bhi), APPLY_ENABLED=true, APPLY_DRY_RUN=true (ya khaali),
+  Pehle se zaroori (backend-go/.env): APP_ENV=development, AUTH_DEV_TOKEN, AUTH_DEV_EMAIL
+  (APPLY_ALLOWED_EMAILS me bhi), APPLY_ENABLED=true, APPLY_DRY_RUN=true (ya khaali),
   APPLY_IPOMASTER_FILE, APPLY_MAX_AMOUNT >= 14896. API chal rahi ho: cd backend-go; go run ./cmd/api
 
   Dhyan: dry run bhi ipomaster file ka bidding samay jaanchta hai (IST). Window ke bahar step 2
@@ -120,8 +120,8 @@ Write-Host "`n1. GET /api/v1/me"
 $me = Invoke-Api GET "/api/v1/me"
 Check ($me.Status -eq 200) "HTTP 200 (mila $($me.Status))"
 if ($me.Status -ne 200) { Show-Error $me; Write-Host "Dev login nahi chala: APP_ENV=development aur AUTH_DEV_TOKEN dekhein."; exit 1 }
-Check ($me.Json.data.can_apply -eq $true) "can_apply = true (AUTH_DEV_PHONE APPLY_ALLOWED_PHONES me ho)"
-Write-Host ("       user {0}, phone {1}" -f $me.Json.data.user_id, $me.Json.data.phone_masked)
+Check ($me.Json.data.can_apply -eq $true) "can_apply = true (AUTH_DEV_EMAIL APPLY_ALLOWED_EMAILS me ho)"
+Write-Host ("       user {0}, email {1}" -f $me.Json.data.user_id, $me.Json.data.email_masked)
 
 # --- IPO id ------------------------------------------------------------------------------------
 if (-not $IpoId) {

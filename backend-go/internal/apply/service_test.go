@@ -270,8 +270,8 @@ func (m fileLike) Get(_ context.Context, s string) (*eipo.IPOMaster, error) { re
 const ipoID = "11111111-1111-4111-8111-111111111111"
 
 var (
-	alice = auth.User{ID: "aaaaaaaa-0000-4000-8000-000000000001", Phone: "+919876543210"}
-	bob   = auth.User{ID: "bbbbbbbb-0000-4000-8000-000000000002", Phone: "+919812345678"}
+	alice = auth.User{ID: "aaaaaaaa-0000-4000-8000-000000000001", Email: "alice@gmail.com"}
+	bob   = auth.User{ID: "bbbbbbbb-0000-4000-8000-000000000002", Email: "bob@gmail.com"}
 )
 
 func newService(t *testing.T, nse *fakeNSE) (*Service, *fakeStore, *bytes.Buffer) {
@@ -281,7 +281,7 @@ func newService(t *testing.T, nse *fakeNSE) (*Service, *fakeStore, *bytes.Buffer
 	logs := &bytes.Buffer{}
 	now := openTime
 	return &Service{Store: st, NSE: nse, Masters: fileLike{"GUJVICTORY": master(t, gujJSON)}, Keys: k,
-		Prefix: "KAS", MaxAmountPaise: 500000 * 100, Allowed: func(p string) bool { return p == alice.Phone || p == bob.Phone },
+		Prefix: "KAS", MaxAmountPaise: 500000 * 100, Allowed: func(p string) bool { return p == alice.Email || p == bob.Email },
 		Log: slog.New(slog.NewTextHandler(logs, nil)), Now: func() time.Time { return now }}, st, logs
 }
 
@@ -466,7 +466,7 @@ func TestSubmitActivePerPANAndAccess(t *testing.T) {
 	if _, err := s.Get(ctx, bob, r.App.ID); apiCode(err) != "not_found" {
 		t.Fatal("other user's application visible")
 	}
-	if _, err := s.Submit(ctx, auth.User{ID: "x", Phone: "+910000000000"}, "key-00000001", body()); apiCode(err) != "apply_disabled" {
+	if _, err := s.Submit(ctx, auth.User{ID: "x", Email: "x@gmail.com"}, "key-00000001", body()); apiCode(err) != "apply_disabled" {
 		t.Fatal(err)
 	}
 	var off *Service

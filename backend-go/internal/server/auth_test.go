@@ -54,7 +54,9 @@ func authApp(t *testing.T) (testApp, func(claims jwt.MapClaims) string) {
 func claims() jwt.MapClaims {
 	now := time.Now()
 	return jwt.MapClaims{"iss": "https://ref.supabase.co/auth/v1", "aud": "authenticated", "sub": "uid-1",
-		"iat": now.Unix(), "exp": now.Add(time.Hour).Unix(), "role": "authenticated", "phone": "919876543210"}
+		"iat": now.Unix(), "exp": now.Add(time.Hour).Unix(), "role": "authenticated",
+		"email": "asha@gmail.com", "email_verified": true,
+		"app_metadata": map[string]any{"provider": "google", "providers": []any{"google"}}}
 }
 
 func TestMeWithValidToken(t *testing.T) {
@@ -63,11 +65,14 @@ func TestMeWithValidToken(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	jsonEqual(t, rec.Body.Bytes(), `{"data":{"user_id":"uid-1","phone_masked":"+91******3210","can_apply":false}}`)
+	jsonEqual(t, rec.Body.Bytes(), `{"data":{"user_id":"uid-1","email_masked":"a***@gmail.com","can_apply":false}}`)
 	if rec.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatal(rec.Header())
 	}
-	a.CanApply = func(u auth.User) bool { return u.Phone == "+919876543210" }
+	if strings.Contains(a.logs.String(), "asha@gmail.com") {
+		t.Fatal("full email in logs")
+	}
+	a.CanApply = func(u auth.User) bool { return u.Email == "asha@gmail.com" }
 	rec = a.do(t, http.MethodGet, "/api/v1/me", map[string]string{"Authorization": "Bearer " + sign(claims())})
 	if !strings.Contains(rec.Body.String(), `"can_apply":true`) {
 		t.Fatal(rec.Body.String())
@@ -139,22 +144,34 @@ func TestOpenAPIMarksMeAsBearer(t *testing.T) {
 	}
 }
 
-func TestSMSHookRoute(t *testing.T) {
+// Sahi token, par Google/verified email nahi: 403 sign_in_not_allowed (401 nahi).
+func TestMeForbiddenForNonGoogleOrUnverified(t *testing.T) {
+	a, sign := authApp(t)
+	for name, mut := range map[string]func(jwt.MapClaims){
+		"email provider": func(c jwt.MapClaims) {
+			c["app_metadata"] = map[string]any{"provider": "email", "providers": []any{"email"}}
+		},
+		"phone provider": func(c jwt.MapClaims) {
+			c["app_metadata"] = map[string]any{"provider": "phone", "providers": []any{"phone"}}
+		},
+		"email_verified false": func(c jwt.MapClaims) { c["email_verified"] = false },
+		"no email_verified":    func(c jwt.MapClaims) { delete(c, "email_verified") },
+	} {
+		c := claims()
+		mut(c)
+		rec := a.do(t, http.MethodGet, "/api/v1/me", map[string]string{"Authorization": "Bearer " + sign(c)})
+		if rec.Code != 403 || decodeError(t, rec).Error.Code != "sign_in_not_allowed" {
+			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+		if strings.Contains(rec.Body.String(), "asha") || strings.Contains(a.logs.String(), "asha@gmail.com") {
+			t.Fatalf("%s: email leaked", name)
+		}
+	}
+}
+
+func TestSMSHookRouteGone(t *testing.T) {
 	a := newApp(t, nil)
-	rec := a.do(t, http.MethodPost, "/hooks/supabase/send-sms", nil)
-	if rec.Code != 404 {
-		t.Fatalf("unconfigured: %d", rec.Code)
-	}
-	// Configured from env: unsigned request is 401 in the hook format, MSG91 never called.
-	a = newApp(t, map[string]string{
-		"SUPABASE_SMS_HOOK_SECRET": "v1,whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
-		"MSG91_AUTH_KEY":           "fake-key", "MSG91_TEMPLATE_ID": "tmpl",
-	})
-	rec = a.do(t, http.MethodPost, "/hooks/supabase/send-sms", nil)
-	if rec.Code != 401 || !strings.Contains(rec.Body.String(), `"http_code":401`) {
-		t.Fatalf("%d %s", rec.Code, rec.Body)
-	}
-	if strings.Contains(a.logs.String(), "fake-key") || strings.Contains(a.logs.String(), "whsec_") {
-		t.Fatal("secret in logs")
+	if rec := a.do(t, http.MethodPost, "/hooks/supabase/send-sms", nil); rec.Code != 404 {
+		t.Fatalf("%d", rec.Code)
 	}
 }

@@ -46,7 +46,7 @@ type Service struct {
 	Prefix         string
 	MaxAmountPaise int64
 	CancelEnabled  bool
-	Allowed        func(phone string) bool
+	Allowed        func(email string) bool
 	Log            *slog.Logger
 	Now            func() time.Time
 
@@ -70,7 +70,7 @@ func (s *Service) log() *slog.Logger {
 
 // CanApply: /me can_apply.
 func (s *Service) CanApply(u auth.User) bool {
-	return s != nil && s.Allowed != nil && s.Allowed(u.Phone)
+	return s != nil && s.Allowed != nil && s.Allowed(u.Email)
 }
 
 func errDisabled() *apierr.Error {

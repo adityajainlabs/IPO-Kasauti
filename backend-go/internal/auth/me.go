@@ -11,9 +11,9 @@ import (
 
 // Me is GET /api/v1/me.
 type Me struct {
-	UserID      string  `json:"user_id"`
-	PhoneMasked *string `json:"phone_masked" nullable:"true" doc:"+91******3210; null agar token me phone nahi"`
-	CanApply    bool    `json:"can_apply" doc:"Is user ke liye IPO apply chalu hai ya nahi"`
+	UserID      string `json:"user_id"`
+	EmailMasked string `json:"email_masked" doc:"a***@gmail.com (poora email kabhi nahi)"`
+	CanApply    bool   `json:"can_apply" doc:"Is user ke liye IPO apply chalu hai ya nahi"`
 }
 
 type meOutput struct {
@@ -34,11 +34,7 @@ func RegisterMe(g huma.API, canApply func(User) bool) {
 		if !ok {
 			return nil, unauthorized()
 		}
-		me := Me{UserID: u.ID, CanApply: canApply != nil && canApply(u)}
-		if u.Phone != "" {
-			m := MaskPhone(u.Phone)
-			me.PhoneMasked = &m
-		}
+		me := Me{UserID: u.ID, EmailMasked: MaskEmail(u.Email), CanApply: canApply != nil && canApply(u)}
 		return &meOutput{CacheControl: "private, no-store", Body: apierr.Envelope[Me]{Data: me}}, nil
 	})
 }

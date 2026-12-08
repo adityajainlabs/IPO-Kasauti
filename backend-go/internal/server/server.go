@@ -21,7 +21,6 @@ import (
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/db"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/ipos"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/logging"
-	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/smshook"
 )
 
 // Version of the API.
@@ -50,8 +49,6 @@ type App struct {
 	Auth *auth.Verifier
 	// CanApply backs /me can_apply. Nil = false.
 	CanApply func(auth.User) bool
-	// SMSHook serves the Supabase "Send SMS" hook. Nil = not configured (404).
-	SMSHook http.Handler
 	// Apply backs /api/v1/applications. Nil = APPLY_ENABLED=false (403 apply_disabled).
 	Apply *apply.Service
 	// Callbacks: NSE eIPO callbacks. Nil = EIPO_CALLBACK_PASSWORD nahi (404).
@@ -96,7 +93,8 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 	}
 
 	if s.AuthConfigured() {
-		v, err := auth.NewVerifier(auth.Config{JWKSURL: s.AuthJWKSURL, Issuer: s.AuthIssuer, Audience: s.AuthAudience})
+		v, err := auth.NewVerifier(auth.Config{JWKSURL: s.AuthJWKSURL, Issuer: s.AuthIssuer, Audience: s.AuthAudience,
+			Providers: s.AuthProviders})
 		if err != nil {
 			return nil, err
 		}
@@ -107,7 +105,7 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 
 	var dev *auth.DevLogin
 	if s.DevAuth != nil {
-		dev = &auth.DevLogin{Token: s.DevAuth.Token.Reveal(), User: auth.User{ID: config.DevUserID, Phone: s.DevAuth.Phone}}
+		dev = &auth.DevLogin{Token: s.DevAuth.Token.Reveal(), User: auth.User{ID: config.DevUserID, Email: s.DevAuth.Email}}
 		appLog.Warn("AUTH_DEV_TOKEN is set: development-only login is active")
 	}
 	if s.Apply.Enabled {
@@ -116,33 +114,11 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 		}
 	}
 
-	if s.SMSHookConfigured() {
-		var raw []string
-		for _, sec := range s.SMSHookSecrets {
-			raw = append(raw, sec.Reveal())
-		}
-		keys, err := config.HookSecretKeys(strings.Join(raw, "|"))
-		if err != nil {
-			return nil, err
-		}
-		limits := smshook.DefaultLimits
-		limits.PerHourTotal = s.SMSHookMaxPerHour
-		sender := &smshook.MSG91{AuthKey: s.MSG91AuthKey.Reveal(), TemplateID: s.MSG91TemplateID.Reveal()}
-		a.SMSHook = smshook.New(keys, sender, limits, logging.Named(root, "app.smshook"), nil)
-	}
-
 	installHumaErrors(a.errorLog)
 
 	router := chi.NewRouter()
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, apierr.NotFound("Not Found"), logging.RequestID(r.Context()))
-	})
-	router.Post(smshook.Path, func(w http.ResponseWriter, r *http.Request) {
-		if a.SMSHook == nil {
-			apierr.Write(w, apierr.NotFound("Not Found"), logging.RequestID(r.Context()))
-			return
-		}
-		a.SMSHook.ServeHTTP(w, r)
 	})
 	router.HandleFunc(apply.CallbackPrefix+"/*", func(w http.ResponseWriter, r *http.Request) {
 		if a.Callbacks == nil {

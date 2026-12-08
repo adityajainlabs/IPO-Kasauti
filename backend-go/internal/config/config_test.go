@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -229,40 +230,30 @@ func TestAuthSupabaseSettings(t *testing.T) {
 	mustFail(t, prod, "https")
 }
 
-func TestSMSHookSettings(t *testing.T) {
-	hook := map[string]string{
-		"SUPABASE_SMS_HOOK_SECRET": "v1,whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
-		"MSG91_AUTH_KEY":           "fake-key", "MSG91_TEMPLATE_ID": "tmpl",
-	}
-	s := mustLoad(t, hook)
-	if !s.SMSHookConfigured() || len(s.SMSHookSecrets) != 1 || s.SMSHookMaxPerHour != 300 {
-		t.Fatalf("%+v", s)
-	}
-	if strings.Contains(fmt.Sprintf("%v %+v", s, s), "fake-key") || strings.Contains(fmt.Sprintf("%+v", s), "whsec_") {
-		t.Fatal("secret printed")
-	}
-	if mustLoad(t, nil).SMSHookConfigured() {
-		t.Fatal("hook must be off by default")
-	}
-	with := func(k, v string) map[string]string {
-		m := map[string]string{}
-		for a, b := range hook {
-			m[a] = b
+func TestRemovedPhoneAndSMSVariablesRefused(t *testing.T) {
+	for _, n := range RemovedNames {
+		if slices.Contains(Names, n) {
+			t.Fatalf("%s still read", n)
 		}
-		m[k] = v
-		return m
+		mustFail(t, map[string]string{n: "x"}, n+" is no longer used")
 	}
-	mustFail(t, with("MSG91_TEMPLATE_ID", ""), "set together")
-	mustFail(t, with("SUPABASE_SMS_HOOK_SECRET", "whsec_abc"), "v1,whsec_")
-	mustFail(t, with("SUPABASE_SMS_HOOK_SECRET", "v1,whsec_c2hvcnQ="), "24 to 64")
-	mustFail(t, with("MSG91_AUTH_KEY", "<MSG91_AUTH_KEY>"), "placeholder")
-	mustFail(t, with("SMS_HOOK_MAX_PER_HOUR", "0"), "SMS_HOOK_MAX_PER_HOUR")
-	rot := mustLoad(t, with("SUPABASE_SMS_HOOK_SECRET",
-		"v1,whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw|v1,whsec_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"))
-	if len(rot.SMSHookSecrets) != 2 {
-		t.Fatal("rotation")
+}
+
+func TestAuthProviders(t *testing.T) {
+	base := map[string]string{
+		"AUTH_JWKS_URL": "https://abcdefghijklmnopqrst.supabase.co/auth/v1/.well-known/jwks.json",
+		"AUTH_ISSUER":   "https://abcdefghijklmnopqrst.supabase.co/auth/v1",
+		"AUTH_AUDIENCE": "authenticated",
 	}
-	if k, err := HookSecretKeys(rot.SMSHookSecrets[0].Reveal()); err != nil || len(k) != 1 || len(k[0]) != 24 {
-		t.Fatal(err)
+	if s := mustLoad(t, base); !slices.Equal(s.AuthProviders, []string{"google"}) {
+		t.Fatalf("default %v", s.AuthProviders)
 	}
+	base["ALLOWED_AUTH_PROVIDERS"] = " Google , apple "
+	if s := mustLoad(t, base); !slices.Equal(s.AuthProviders, []string{"google", "apple"}) {
+		t.Fatalf("%v", s.AuthProviders)
+	}
+	base["ALLOWED_AUTH_PROVIDERS"] = " , "
+	mustFail(t, base, "at least one")
+	base["ALLOWED_AUTH_PROVIDERS"] = "google;email"
+	mustFail(t, base, "ALLOWED_AUTH_PROVIDERS")
 }

@@ -35,7 +35,7 @@ func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 	store := &apply.PGStore{Pool: pool, Timeout: appDB.QueryTimeout()}
 	svc := &apply.Service{
 		Store: store, Keys: keys, DryRun: s.Apply.DryRun,
-		Prefix: s.Apply.NumberPrefix, MaxAmountPaise: s.Apply.MaxAmountPaise, CancelEnabled: s.Apply.CancelEnabled, Allowed: s.Apply.PhoneAllowed,
+		Prefix: s.Apply.NumberPrefix, MaxAmountPaise: s.Apply.MaxAmountPaise, CancelEnabled: s.Apply.CancelEnabled, Allowed: s.Apply.EmailAllowed,
 		Log: logging.Named(root, "app.apply"),
 	}
 	if s.Apply.DryRun {

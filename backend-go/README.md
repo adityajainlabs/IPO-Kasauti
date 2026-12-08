@@ -20,8 +20,7 @@ internal/
   apierr/                  {"data": ...} / {"error": {...}} envelopes and error constructors
   db/                      pgx pool, SELECT 1 + ipo_public readiness checks, error classification
   ipos/                    GET /api/v1/ipos, /ipos/{id}, /ipos/{id}/subscription (views only)
-  auth/                    Supabase access token (RS256/ES256, JWKS cache) middleware; GET /api/v1/me
-  smshook/                 POST /hooks/supabase/send-sms: Supabase Send SMS hook -> MSG91 OTP
+  auth/                    Supabase access token (Google Sign-In only; RS256/ES256, JWKS cache) middleware; GET /api/v1/me
   apply/                   /api/v1/applications: validation, AES-GCM investor data, ipo_app store, NSE add
   server/
     server.go              App (New): router, Huma config, error mapping, /api/v1 group
@@ -82,27 +81,30 @@ apply it before running either, otherwise the IPO endpoints answer 500. Every qu
 failures and timeouts are 503 `database_unavailable`; other database errors (missing grant, SQL
 bug) are a generic 500 and only the SQLSTATE / error type is logged.
 
-## Login (Supabase Auth + MSG91)
+## Login (Google Sign-In only, via Supabase Auth)
 
 Protected routes (`/api/v1/me`, `/api/v1/applications`) need
 `Authorization: Bearer <Supabase access token>`. Set `AUTH_JWKS_URL`, `AUTH_ISSUER`,
 `AUTH_AUDIENCE` (Supabase values in `.env.example`); unset = those routes answer 503
 `auth_not_configured`. Only RS256/ES256 keys from the JWKS (HS256 refused); `iss`, `aud`, `exp`,
 `iat`, a non-empty `sub`, `role=authenticated` and non-anonymous users are checked with 60 s
-leeway. JWKS keys are cached for the response's `max-age` (1 min to 24 h); an unknown `kid`
-triggers at most one refresh per minute. Tokens are never logged.
+leeway; a bad token is 401. A valid token is still 403 `sign_in_not_allowed` unless
+`app_metadata.provider`/`providers` holds an `ALLOWED_AUTH_PROVIDERS` entry (default `google`),
+the top-level `email_verified` claim is `true` (set by the Custom Access Token hook from migration
+`20261211000000`; enable it in the Supabase dashboard), and `email` is a valid address (lowercased
+and trimmed). JWKS keys are cached for the response's `max-age` (1 min to 24 h); an unknown `kid`
+triggers at most one refresh per minute. Tokens and full email addresses are never logged; `/me`
+returns `email_masked` (`a***@gmail.com`). Phone OTP, email OTP and the MSG91 SMS hook are gone;
+the old variables (`APPLY_ALLOWED_PHONES`, `AUTH_DEV_PHONE`, `SUPABASE_SMS_HOOK_SECRET`, `MSG91_*`,
+`SMS_HOOK_MAX_PER_HOUR`) make the server refuse to start. Details: `../docs/apply.md`; Flutter
+sign-in: `../docs/api.md`.
 
-OTP SMS: Supabase calls `POST /hooks/supabase/send-sms` (Standard Webhooks signature,
-`SUPABASE_SMS_HOOK_SECRET`); the API sends the OTP through MSG91 (`MSG91_AUTH_KEY`,
-`MSG91_TEMPLATE_ID`), only to +91 numbers, at most 3 per phone per 10 min and 10 per day.
-Details: `../docs/apply.md`; client docs: `../docs/api.md`.
-
-Development only: `AUTH_DEV_TOKEN` (32+ characters) logs in a fixed dev user (`AUTH_DEV_PHONE`)
+Development only: `AUTH_DEV_TOKEN` (32+ characters) logs in a fixed dev user (`AUTH_DEV_EMAIL`)
 without Supabase. Any other `APP_ENV` refuses to start with it set.
 
 ## IPO apply (`/api/v1/applications`)
 
-Off unless `APPLY_ENABLED=true`, and then only for `APPLY_ALLOWED_PHONES`. `APPLY_DRY_RUN`
+Off unless `APPLY_ENABLED=true`, and then only for `APPLY_ALLOWED_EMAILS`. `APPLY_DRY_RUN`
 defaults to **true**: everything runs (validation against a saved ipomaster file
 `APPLY_IPOMASTER_FILE`, encryption, database rows marked `dry_run`) but nothing is sent to NSE.
 Only `APPLY_DRY_RUN=false` reads `NSE_*`/`EIPO_ENV` and builds the eIPO client (login on first

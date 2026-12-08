@@ -15,7 +15,7 @@ func applyEnv(t *testing.T) map[string]string {
 		t.Fatal(err)
 	}
 	return map[string]string{
-		"APPLY_ENABLED": "true", "APPLY_ALLOWED_PHONES": "+919876543210, 919812345678",
+		"APPLY_ENABLED": "true", "APPLY_ALLOWED_EMAILS": " Asha@Gmail.com , ravi@example.in",
 		"APPLY_MAX_AMOUNT": "200000", "APPLICATION_NUMBER_PREFIX": "KAS",
 		"APP_ENCRYPTION_KEY":   base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))),
 		"DATABASE_APP_URL":     "postgresql://ipo_app:" + secret + "@localhost:5432/postgres",
@@ -25,7 +25,7 @@ func applyEnv(t *testing.T) map[string]string {
 
 func TestApplyOffByDefault(t *testing.T) {
 	s := mustLoad(t, map[string]string{"NSE_PASSWORD": "x"}) // NSE_* apply band par padhe hi nahi jaate
-	if s.Apply.Enabled || !s.Apply.DryRun || s.Apply.EIPO != nil || s.DevAuth != nil || s.Apply.PhoneAllowed("+919876543210") {
+	if s.Apply.Enabled || !s.Apply.DryRun || s.Apply.EIPO != nil || s.DevAuth != nil || s.Apply.EmailAllowed("asha@gmail.com") {
 		t.Fatalf("%+v", s.Apply)
 	}
 }
@@ -36,7 +36,7 @@ func TestApplyDryRunDefault(t *testing.T) {
 	if !a.Enabled || !a.DryRun || a.EIPO != nil || a.MaxAmountPaise != 200000*100 || a.NumberPrefix != "KAS" {
 		t.Fatalf("%+v", a)
 	}
-	if !a.PhoneAllowed("+919876543210") || !a.PhoneAllowed("+919812345678") || a.PhoneAllowed("+919999999999") || a.PhoneAllowed("") {
+	if !a.EmailAllowed("asha@gmail.com") || !a.EmailAllowed("ravi@example.in") || a.EmailAllowed("other@gmail.com") || a.EmailAllowed("") {
 		t.Fatal("allowlist")
 	}
 	if a.AppDBURL.String() == a.AppDBURL.Reveal() || a.EncryptionKey.String() != "**********" {
@@ -51,7 +51,7 @@ func TestApplyRequirements(t *testing.T) {
 		"prefix":   {"APPLICATION_NUMBER_PREFIX", "kas1", "APPLICATION_NUMBER_PREFIX"},
 		"key":      {"APP_ENCRYPTION_KEY", "c2hvcnQ=", "APP_ENCRYPTION_KEY"},
 		"db":       {"DATABASE_APP_URL", "", "DATABASE_APP_URL"},
-		"phones":   {"APPLY_ALLOWED_PHONES", "9876543210", "APPLY_ALLOWED_PHONES"},
+		"emails":   {"APPLY_ALLOWED_EMAILS", "asha@gmail.com, not-an-email", "APPLY_ALLOWED_EMAILS"},
 		"file":     {"APPLY_IPOMASTER_FILE", "", "APPLY_IPOMASTER_FILE"},
 		"missing":  {"APPLY_IPOMASTER_FILE", "/nahi/hai.json", "APPLY_IPOMASTER_FILE"},
 		"dry bool": {"APPLY_DRY_RUN", "maybe", "APPLY_DRY_RUN"},
@@ -85,22 +85,35 @@ func TestApplyDeployedRules(t *testing.T) {
 	mustFail(t, env, "privileged")
 	env["DATABASE_APP_URL"] = "postgresql://ipo_app:" + secret + "@db.example.com:5432/postgres?sslmode=require"
 	mustLoad(t, env)
-	env["APPLY_ALLOWED_PHONES"], env["APPLY_DRY_RUN"] = "*", "false"
+	env["APPLY_ALLOWED_EMAILS"], env["APPLY_DRY_RUN"] = "*", "false"
 	env["NSE_MEMBER"], env["NSE_LOGIN_ID"], env["NSE_PASSWORD"], env["EIPO_ENV"] = "90009", "user", secret, "production"
-	mustFail(t, env, "APPLY_ALLOWED_PHONES=*")
+	mustFail(t, env, "APPLY_ALLOWED_EMAILS=*")
 }
 
 func TestDevTokenOnlyInDevelopment(t *testing.T) {
 	tok := strings.Repeat("t", 40)
-	s := mustLoad(t, map[string]string{"AUTH_DEV_TOKEN": tok, "AUTH_DEV_PHONE": "+919876543210"})
-	if s.DevAuth == nil || s.DevAuth.Token.Reveal() != tok || s.DevAuth.Phone != "+919876543210" {
+	s := mustLoad(t, map[string]string{"AUTH_DEV_TOKEN": tok, "AUTH_DEV_EMAIL": " Dev@Example.com "})
+	if s.DevAuth == nil || s.DevAuth.Token.Reveal() != tok || s.DevAuth.Email != "dev@example.com" {
 		t.Fatal("dev auth")
 	}
 	for _, env := range []string{"test", "staging", "production"} {
 		mustFail(t, map[string]string{"APP_ENV": env, "AUTH_DEV_TOKEN": tok}, "APP_ENV=development")
 	}
 	mustFail(t, map[string]string{"AUTH_DEV_TOKEN": "short"}, "32")
-	mustFail(t, map[string]string{"AUTH_DEV_TOKEN": tok, "AUTH_DEV_PHONE": "98765"}, "E.164")
+	mustFail(t, map[string]string{"AUTH_DEV_TOKEN": tok, "AUTH_DEV_EMAIL": "dev"}, "AUTH_DEV_EMAIL")
+}
+
+func TestNormaliseEmail(t *testing.T) {
+	for in, want := range map[string]string{" A.B@Gmail.COM ": "a.b@gmail.com", "x@y.in": "x@y.in"} {
+		if got, ok := NormaliseEmail(in); !ok || got != want {
+			t.Fatalf("%q: %q %v", in, got, ok)
+		}
+	}
+	for _, bad := range []string{"", "a", "a@b", "a b@c.com", "@c.com", "a@@c.com", "a@c.com@d.com"} {
+		if _, ok := NormaliseEmail(bad); ok {
+			t.Fatalf("%q accepted", bad)
+		}
+	}
 }
 
 func TestCallbackPassword(t *testing.T) {

@@ -1,27 +1,40 @@
 # IPO apply: server ki taraf ka flow
 
 Ye document server team ke liye hai (Flutter ke liye `api.md`). Phase 4 ke hisse jaise-jaise
-banenge, yahan judte jaayenge. Abhi: login aur OTP SMS.
+banenge, yahan judte jaayenge.
 
-## 1. Login: Supabase Auth (phone OTP) + MSG91
+## 1. Login: sirf Google Sign-In (Supabase Auth)
 
 ```
-App --signInWithOtp(+91...)--> Supabase Auth --"Send SMS" hook--> hamari API /hooks/supabase/send-sms --> MSG91 --> SMS
-App --verifyOTP--> Supabase Auth --> session (access token)
+App --google_sign_in--> Google --idToken, accessToken--> App
+App --signInWithIdToken(google, idToken, accessToken)--> Supabase Auth --> session (access token)
+   (Supabase token banate waqt "Custom Access Token" hook: email_verified claim)
 App --Authorization: Bearer <access token>--> hamari API /api/v1/me, /api/v1/applications...
 ```
 
-- OTP Supabase banata aur jaanchta hai. Hamara server sirf SMS bhejta hai, OTP kahin save nahi
-  karta.
-- API sirf Supabase ke **asymmetric** JWT signing keys (RS256 / ES256) maanti hai, JWKS
-  (`https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`) se. Supabase dashboard me
-  "JWT Signing Keys" chalu karni hongi; purane HS256 (shared secret) tokens 401 paate hain.
-- Token ki jaanch: `iss` = `https://<ref>.supabase.co/auth/v1`, `aud` = `authenticated`, `exp`,
-  `iat`, `sub` (khaali nahi), `role` = `authenticated`, `is_anonymous` true nahi. 60 second skew.
-- JWKS keys response ke `Cache-Control: max-age` tak cache (1 min se 24 ghante); anjaan `kid` par
-  minute me zyada se zyada ek refresh.
-- `phone` claim Supabase aksar bina `+` ke deta hai (`919876543210`); server use E.164
-  (`+919876543210`) me badalta hai. `APPLY_ALLOWED_PHONES` bhi isi tarah milaaya jaayega.
+Phone OTP, email OTP, MSG91 aur Send SMS hook ka saara code hata diya gaya hai. Hamara server
+login ka koi hissa nahi chalata; sirf Supabase ka access token jaanchta hai.
+
+**Token ki jaanch** (`internal/auth`). Inme se koi bhi galat ho to **401** `unauthorized`:
+- Sirf Supabase ke **asymmetric** JWT signing keys (RS256 / ES256), JWKS
+  (`https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`) se. Dashboard me "JWT Signing
+  Keys" chalu karni hongi; purane HS256 tokens 401 paate hain.
+- `iss` = `https://<ref>.supabase.co/auth/v1`, `aud` = `authenticated`, `exp`, `iat`, `sub`
+  (khaali nahi), `role` = `authenticated`, `is_anonymous` true nahi. 60 second skew.
+- JWKS keys response ke `Cache-Control: max-age` tak cache (1 min se 24 ghante); anjaan `kid`
+  par minute me zyada se zyada ek refresh.
+
+**Login ke niyam.** Token sahi ho par inme se koi na maane to **403** `sign_in_not_allowed`:
+- `app_metadata.provider` ya `app_metadata.providers[]` me `ALLOWED_AUTH_PROVIDERS` (default
+  `google`) me se koi ho. `app_metadata` sirf Supabase server badal sakta hai.
+- Top-level claim `email_verified` ki value JSON `true` ho. Ye claim migration
+  `20261211000000` ka hook `auth.users.email_confirmed_at` se daalta hai.
+  `user_metadata.email_verified` nahi padha jaata, kyunki user use `updateUser` se khud badal
+  sakta hai.
+- `email` claim sahi email ho. Server use lowercase + trim karta hai. `APPLY_ALLOWED_EMAILS` aur
+  `AUTH_DEV_EMAIL` bhi isi tarah milaaye jaate hain.
+
+Poora email kabhi log nahi hota. `/me` sirf `a***@gmail.com` lautata hai.
 
 ### Settings
 
@@ -30,69 +43,37 @@ App --Authorization: Bearer <access token>--> hamari API /api/v1/me, /api/v1/app
 | `AUTH_JWKS_URL` | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` |
 | `AUTH_ISSUER` | `https://<ref>.supabase.co/auth/v1` |
 | `AUTH_AUDIENCE` | `authenticated` |
-| `SUPABASE_SMS_HOOK_SECRET` | Supabase hook ka secret, `v1,whsec_<base64>` (rotation: `a\|b`) |
-| `MSG91_AUTH_KEY` | MSG91 auth key |
-| `MSG91_TEMPLATE_ID` | MSG91 OTP template id (DLT approved, text me `##OTP##`) |
-| `SMS_HOOK_MAX_PER_HOUR` | saare numbers ke kul OTP SMS / ghanta (default 300) |
+| `ALLOWED_AUTH_PROVIDERS` | comma list, default `google` |
+| `APPLY_ALLOWED_EMAILS` | apply ki ijazat wale emails, comma se (`*` = sab; staging/prod me live NSE ke saath mana) |
+| `AUTH_DEV_TOKEN` / `AUTH_DEV_EMAIL` | sirf `APP_ENV=development`: nakli login (JWKS ke bina) |
 
-Auth ke teeno, aur hook ke teeno, saath set hon ya koi nahi. Auth band = `/api/v1/me` 503
-`auth_not_configured`; hook band = `/hooks/supabase/send-sms` 404.
+Auth ke teeno (`AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE`) saath set hon ya koi nahi. Auth
+band ho to `/api/v1/me` 503 `auth_not_configured` deta hai.
+
+Ye purane variables ab nahi padhe jaate: `APPLY_ALLOWED_PHONES`, `AUTH_DEV_PHONE`,
+`SUPABASE_SMS_HOOK_SECRET`, `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`, `SMS_HOOK_MAX_PER_HOUR`. Inme se
+koi bhi set ho to server **start nahi hota**, taaki purani `.env` chupchaap galat na chale.
 
 ### Supabase dashboard
 
-1. Authentication > Sign In / Providers > Phone chalu. SMS provider koi bhi chuno (hook usse
-   pehle chalta hai).
-2. Authentication > Hooks > **Send SMS hook** > HTTPS, URL
-   `https://<api-host>/hooks/supabase/send-sms`. "Generate secret" se bana secret
-   `SUPABASE_SMS_HOOK_SECRET` me.
-3. Authentication > Rate Limits: SMS ki seema aur **captcha** chalu rakhein (IP ki seema wahi lagti
-   hai, neeche dekhein).
+1. **Migration** `supabase/migrations/20261211000000_access_token_email_verified.sql` ko SQL
+   Editor me chalao.
+2. Authentication > Hooks > **Customize Access Token (JWT) Claims** > Postgres, schema `public`,
+   function `access_token_email_verified` > Enable. Hook on hone tak API har token par 403 deti hai.
+3. Authentication > Sign In / Providers:
+   - **Google** chalu karo. Client IDs me Google Cloud ka Web client id daalo, aur Android/iOS
+     client ids bhi (comma se). Client secret bhi Web client ka.
+   - Native `signInWithIdToken` ke liye "Skip nonce check" tabhi chalu karo jab app nonce na
+     bheje.
+   - **Phone** aur **Email** providers band karo. Agar wo chalu bhi rahe, unke token par API 403
+     degi.
+4. Purana Send SMS hook (Authentication > Hooks) band karo, aur MSG91 key rotate/delete karo.
+5. Jaanch: `supabase/scripts/verify_access.sql` ka V16.
 
-## 2. `POST /hooks/supabase/send-sms`
-
-Supabase Auth ka "Send SMS" HTTP hook. JWT nahi; Standard Webhooks signature se pehchaan.
-
-**Request** (Supabase se): body `{"user": {..., "phone": "..."}, "sms": {"otp": "123456"}}`,
-headers `webhook-id`, `webhook-timestamp`, `webhook-signature`.
-
-**Signature:** `base64(HMAC-SHA256(key, "<webhook-id>.<webhook-timestamp>.<raw body>"))`, key =
-secret ke `whsec_` ke baad wale base64 ka decode. Header `v1,<sig>` (kai ho to space se alag; ek
-bhi mile to theek). Constant-time compare. Timestamp ±5 minute se bahar, ya signature galat/na ho
-= **401**, MSG91 ko kuch nahi jaata.
-
-**Kram:**
-
-1. Signature (401).
-2. Body: `sms.otp` 4–10 ank, `user.phone` sirf +91 aur 6–9 se shuru 10 ank (`+91...` ya `91...`);
-   warna **400** "Only Indian (+91) mobile numbers are supported."
-3. Wahi `webhook-id` 10 min me pehle kamyaab ho chuka: 200, SMS dobara nahi.
-4. Seema (har koshish gini jaati hai, MSG91 fail ho tab bhi):
-   - ek phone: **10 min me 3**, **24 ghante me 10**;
-   - saare phone mila kar: `SMS_HOOK_MAX_PER_HOUR` / ghanta.
-   Seema par **429**.
-5. MSG91 Send OTP v5: `POST https://control.msg91.com/api/v5/otp?template_id=..&mobile=91XXXXXXXXXX&otp=..`,
-   header `authkey`, 4s timeout. MSG91 galti HTTP 200 par bhi bhejta hai, isliye body ka
-   `"type":"success"` zaroori. Fail = **500**.
-6. Kamyaab = **200** `{}`.
-
-**Error body** (Supabase ka format, `Content-Type: application/json`):
-
-```json
-{"error": {"http_code": 429, "message": "Too many OTP requests for this number. Please try again after 10 minutes."}}
-```
-
-`retry-after` header kabhi nahi bhejte, taaki Supabase khud dobara na bheje (SMS do baar na jaaye).
-
-**IP ki seema:** hook ko Supabase ka server bulata hai aur payload me user ka IP nahi hota, isliye
-hook har-IP seema nahi laga sakta. IP ki seema aur bot se bachav Supabase ki apni SMS rate limit
-aur captcha se; hook me kul ghante ki chhat (`SMS_HOOK_MAX_PER_HOUR`) kharche ko bandh kar rakhti
-hai.
-
-**Logs:** sirf `phone_last4`, nateeja aur MSG91 galti ki kism (HTTP status, `type`). OTP, poora
-number, auth key, secret, aur MSG91 ka URL (usme OTP hota hai) kabhi nahi.
-
-**Seemayein memory me hain:** ek API process ke liye sahi. Kai instances chalein to har instance
-ki alag ginti hogi (tab DB ya Redis me le jaana hoga).
+Rollback: **pehle** step 2 wala hook band karo, phir
+`set ipo_kasauti.hook_disabled = 'yes';` ke baad
+`supabase/scripts/rollback_20261211000000_access_token_email_verified.sql` chalao. Hook on rehte
+function hataya to Supabase naye token nahi de paayega.
 
 ## 3. Applications (`/api/v1/applications`)
 
@@ -102,12 +83,12 @@ ki alag ginti hogi (tab DB ya Redis me le jaana hoga).
 |---|---|---|
 | `APPLY_ENABLED` | `false` | band = har applications endpoint 403 `apply_disabled`, `/me` me `can_apply: false` |
 | `APPLY_DRY_RUN` | `true` | NSE ko **koi** call nahi. ipomaster `APPLY_IPOMASTER_FILE` se, `transactions/add` ka jawab nakli ("DRY RUN"), rows `dry_run = true`. `false` par hi `NSE_*` padhe jaate hain |
-| `APPLY_ALLOWED_PHONES` | khaali | sirf in E.164 numbers ko apply; `*` = sab (staging/production me asli orders ke saath mana) |
+| `APPLY_ALLOWED_EMAILS` | khaali | sirf in Google emails ko apply (lowercase + trim karke milaate hain); `*` = sab (staging/production me asli orders ke saath mana) |
 | `APPLY_MAX_AMOUNT` | — | rupee, 1 se 500000; sabse badi bid par |
 | `APPLICATION_NUMBER_PREFIX` | — | `[A-Z]{1,4}`; number = prefix + sequence, kul 16 (`KAS0000000000042`) |
 | `APP_ENCRYPTION_KEY` | — | base64 32 byte. HKDF se do keys: AES-256-GCM (investor data) aur HMAC (PAN, request). Kabhi badalna mat |
 | `DATABASE_APP_URL` | — | role `ipo_app` |
-| `AUTH_DEV_TOKEN`, `AUTH_DEV_PHONE` | — | sirf `APP_ENV=development`: Supabase ke bina ek dev user |
+| `AUTH_DEV_TOKEN`, `AUTH_DEV_EMAIL` | — | sirf `APP_ENV=development`: Supabase ke bina ek dev user |
 
 Live mode (`APPLY_DRY_RUN=false`): eIPO client API ke saath banta hai par login pehli zaroorat par;
 ghante me max 6 login; har login se pehle `.eipo_login_failures` (24 ghante me 2 failed = band).

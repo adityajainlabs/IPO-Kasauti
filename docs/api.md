@@ -35,28 +35,40 @@ Galti (4xx/5xx):
 - Har response me header `X-Request-ID` aata hai, error body ke `request_id` jaisa hi. Bug report
   me yahi bhejein. App chahe to apna `X-Request-ID` (`A-Z a-z 0-9 . _ -`, 64 tak) bhej sakta hai.
 
-## Login (Supabase Auth, phone OTP)
+## Login (sirf Google Sign-In, Supabase Auth)
 
-Login Supabase Auth ke phone OTP se hota hai; OTP ka SMS hamara server MSG91 se bhejta hai (app
-ko isse kuch lena-dena nahi). App seedhe Supabase Auth se login karta hai, aur hamari API ko sirf
-Supabase ka **access token** bhejta hai. OTP ya password kabhi hamari API par nahi aata.
+Login **sirf Google** se hota hai, Supabase Auth ke Google provider ke through. Phone OTP aur email
+OTP/password band hain. App seedhe Google aur Supabase se login karta hai; hamari API ko sirf
+Supabase ka **access token** milta hai. Google ka token ya koi password kabhi hamari API par nahi
+aata.
 
-Flutter (`supabase_flutter`):
+Flutter (`google_sign_in` + `supabase_flutter`):
 
 ```dart
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 final supabase = Supabase.instance.client;
 
-// 1. OTP bhejo. Number E.164 me, sirf +91.
-await supabase.auth.signInWithOtp(phone: '+919876543210');
+Future<void> signInWithGoogle() async {
+  // serverClientId = Google Cloud ka "Web application" OAuth client id (wahi jo Supabase
+  // dashboard ke Google provider me daala hai). iOS par clientId = iOS client id.
+  final google = GoogleSignIn(serverClientId: webClientId, clientId: iosClientId);
+  final account = await google.signIn();
+  if (account == null) return; // user ne cancel kiya
+  final auth = await account.authentication;
+  final idToken = auth.idToken;
+  final accessToken = auth.accessToken;
+  if (idToken == null) throw 'Google ne idToken nahi diya';
 
-// 2. User ka daala OTP jaancho -> session.
-final res = await supabase.auth.verifyOTP(
-  type: OtpType.sms,
-  phone: '+919876543210',
-  token: otpFromUser,
-);
+  await supabase.auth.signInWithIdToken(
+    provider: OAuthProvider.google,
+    idToken: idToken,
+    accessToken: accessToken,
+  );
+}
 
-// 3. Har protected request me access token.
+// Har protected request me Supabase ka access token (Google ka nahi).
 final token = supabase.auth.currentSession!.accessToken;
 final r = await http.get(
   Uri.parse('$baseUrl/api/v1/me'),
@@ -68,21 +80,22 @@ final r = await http.get(
 Authorization: Bearer <session.accessToken>
 ```
 
-- Har request se pehle `currentSession!.accessToken` padhein (token khud store na karein).
-  `supabase_flutter` expire hone se pehle session khud refresh karta hai. `401` aaye to
-  `await supabase.auth.refreshSession()` karke **ek baar** dobara bhejein; phir bhi `401` ho to
-  user ko dobara login karaayein.
-- OTP sirf **+91** numbers par jaata hai. Dusre desh ka number: `signInWithOtp` error deta hai.
-- OTP ki seema: ek number par **10 minute me 3** aur **din me 10** OTP. Seema par `signInWithOtp`
-  error (`AuthException`, status 429) deta hai: user ko "thodi der baad try karein" dikhaayein,
-  baar-baar button na dabwaayein.
-- Token me phone (`phone` claim) hota hai; anonymous sign-in wale token nahi chalte.
-- Server aur phone ki ghadi me 60 second tak ka antar chal jaata hai.
+- Har request se pehle `supabase.auth.currentSession!.accessToken` padhein (token khud store na
+  karein). `supabase_flutter` session apne device par rakhta hai aur access token expire hone se
+  pehle **khud refresh** karta hai, isliye user app band-chalu karne par bhi login rehta hai.
+  `401` aaye to `await supabase.auth.refreshSession()` karke **ek baar** dobara bhejein; phir bhi
+  `401` ho to user ko dobara Google login karaayein.
+- `403 sign_in_not_allowed`: token sahi hai, par login Google se nahi hua, ya email verified
+  nahi hai. Dobara try karne se kuch nahi badlega: `supabase.auth.signOut()` karke Google se login
+  karaayein.
+- Logout: `await supabase.auth.signOut();` aur `await GoogleSignIn().signOut();`.
+- Server aur mobile ki ghadi me 60 second tak ka antar chal jaata hai.
 - Token kabhi URL/query me na bhejein, sirf header me.
 
 | HTTP | `code` | Kab |
 |---|---|---|
 | 401 | `unauthorized` | header nahi, ya token galat/expire/dusre Supabase project ka. Response me `WWW-Authenticate: Bearer` |
+| 403 | `sign_in_not_allowed` | token sahi, par Google login nahi, ya email verified nahi |
 | 503 | `auth_not_configured` | server par login set nahi (server team ko batayein) |
 
 ### `GET /api/v1/me` — login hua user
@@ -92,16 +105,18 @@ curl -s -H "Authorization: Bearer $ACCESS_TOKEN" "http://127.0.0.1:8000/api/v1/m
 ```
 
 ```json
-{"data": {"user_id": "8ccaa7af-909f-44e7-84cb-67cdccb56be6", "phone_masked": "+91******3210", "can_apply": false}}
+{"data": {"user_id": "8ccaa7af-909f-44e7-84cb-67cdccb56be6", "email_masked": "a***@gmail.com", "can_apply": false}}
 ```
 
 | Field | Matlab |
 |---|---|
 | `user_id` | Supabase user id (UUID) |
-| `phone_masked` | token ka phone, beech ke ank chhupe; phone na ho to `null` |
+| `email_masked` | Google account ka email, pehle akshar ke baad chhupa. Poora email API kabhi nahi lautati (app ke paas `supabase.auth.currentUser!.email` hai) |
 | `can_apply` | is user ke liye IPO apply chalu hai ya nahi. `false` ho to apply button na dikhaayein |
 
 `Cache-Control: private, no-store` (cache na karein).
+
+**Badlaav:** pehle `phone_masked` aata tha; ab nahi aata. Uski jagah `email_masked` hai.
 
 ## Values ke niyam
 

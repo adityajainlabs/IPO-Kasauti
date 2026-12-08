@@ -301,3 +301,15 @@ select (select max(fetched_at) at time zone 'Asia/Kolkata' from public.nse_holid
        (select count(*) from public.nse_holidays where 'IPO' = any(segments)) as ipo_holidays,
        (select count(*) from public.ipos where close_date >= current_date - 20 and est_listing_date is null) as without_estimate
  where to_regclass('public.nse_holidays') is not null;
+
+-- V16 Custom Access Token hook (20261211000000) -------------------------------------------------
+-- Ummeed: supabase_auth_admin true, baaki sab false. Dashboard me hook on hai ya nahi, ye SQL se
+-- nahi dikhta: Authentication > Hooks me dekho. confirmed_users = jinko email_verified true milega.
+select r.role,
+       has_function_privilege(r.role, 'public.access_token_email_verified(jsonb)', 'EXECUTE') as can_execute
+  from (values ('supabase_auth_admin'), ('public'), ('anon'), ('authenticated'), ('ipo_api'), ('ipo_app')) as r(role)
+ where to_regprocedure('public.access_token_email_verified(jsonb)') is not null
+   and (r.role = 'public' or exists (select 1 from pg_roles where rolname = r.role));
+select count(*) filter (where email_confirmed_at is not null) as confirmed_users, count(*) as users
+  from auth.users
+ where to_regprocedure('public.access_token_email_verified(jsonb)') is not null;

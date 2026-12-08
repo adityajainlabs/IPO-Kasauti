@@ -604,3 +604,32 @@ itself.
   table). Run it before `rollback_20261210000000` (which refuses otherwise). `verify_access.sql`
   V15 checks it.
 - Checked on a local PostgreSQL 18: apply, rollback, apply again; a second apply fails cleanly.
+
+## 14. Access token hook for Google Sign-In (`20261211000000`)
+
+Login is Google Sign-In only (`docs/apply.md` §1). The API requires a top-level `email_verified`
+claim of `true`. Supabase access tokens do not carry one. `user_metadata.email_verified` exists,
+but users can change it themselves with `updateUser`, so the API ignores it.
+
+- `public.access_token_email_verified(event jsonb) returns jsonb`: a Supabase **Custom Access
+  Token** hook. It sets `claims.email_verified = (auth.users.email_confirmed_at is not null)` for
+  `event.user_id`. An unknown user gets `false`. Every other claim is kept.
+- The function is `security invoker` with `search_path = ''`. It runs as `supabase_auth_admin`,
+  the owner of `auth.users`. Only `supabase_auth_admin` may execute it; PUBLIC, anon,
+  authenticated, ipo_api and ipo_app may not, and the migration checks this.
+- After applying, enable it in Dashboard > Authentication > Hooks > Customize Access Token (JWT)
+  Claims > Postgres > `public.access_token_email_verified`. Until it is on, every token gets 403
+  `sign_in_not_allowed`. New claims appear only in tokens issued after that, on the next refresh
+  (within an hour), or right away after a fresh login.
+- No table changes. No table ever had a phone column (`applications` keys on `user_id` = token
+  `sub`), so nothing replaces one.
+- Not re-runnable (fails if the function exists).
+- Rollback: `supabase/scripts/rollback_20261211000000_access_token_email_verified.sql`. **First**
+  disable the hook in the dashboard, then run `set ipo_kasauti.hook_disabled = 'yes';` in the same
+  session. Without that switch the script refuses: a missing hook function breaks every login.
+- `verify_access.sql` V16 checks the grants.
+- Checked on a local PostgreSQL 18 with a mock `auth.users` and the `supabase_auth_admin` role:
+  - confirmed user → `true`; unconfirmed or unknown → `false`;
+  - other roles get permission denied;
+  - a second apply fails cleanly;
+  - rollback refuses without the switch, then works; apply again works.

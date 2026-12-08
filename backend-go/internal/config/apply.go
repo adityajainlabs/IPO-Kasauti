@@ -19,8 +19,8 @@ type ApplySettings struct {
 	// DryRun (default true): NSE ko ek bhi call nahi. transactions/add ka jawab nakli, ipomaster
 	// MasterFile se. False par hi NSE (EIPO) chahiye.
 	DryRun bool
-	// AllowedPhones: E.164. AllowAll = "*". Khaali = koi nahi.
-	AllowedPhones map[string]bool
+	// AllowedEmails: lowercase + trim. AllowAll = "*". Khaali = koi nahi.
+	AllowedEmails map[string]bool
 	AllowAll      bool
 	// MaxAmountPaise: ek application (sabse badi bid) ki upper seema, paise me.
 	MaxAmountPaise int64
@@ -40,13 +40,22 @@ type ApplySettings struct {
 // DevAuth: sirf APP_ENV=development. Is token se DevUserID login hota hai.
 type DevAuth struct {
 	Token Secret
-	Phone string // E.164, khaali ho sakta hai
+	Email string // lowercase, khaali ho sakta hai
 }
 
-var (
-	prefixRe = regexp.MustCompile(`^[A-Z]{1,4}$`)
-	e164Re   = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
-)
+var prefixRe = regexp.MustCompile(`^[A-Z]{1,4}$`)
+
+// emailRe: saadhaaran jaanch (ek @, dono taraf kuch, domain me dot, koi space nahi).
+var emailRe = regexp.MustCompile(`^[^@\s]{1,64}@[^@\s]+\.[^@\s]+$`)
+
+// NormaliseEmail: lowercase + trim; galat ho to ok false. Token claim aur allowlist dono isi se.
+func NormaliseEmail(s string) (string, bool) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if len(s) > 254 || !emailRe.MatchString(s) {
+		return "", false
+	}
+	return s, true
+}
 
 // maxApplyRupees: individual UPI bid ki NSE/SEBI seema (5 lakh) se zyada kabhi nahi.
 const maxApplyRupees = 500000
@@ -59,11 +68,14 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 		if len(tok) < 32 || strings.ContainsAny(tok, " <>") {
 			return errors.New("AUTH_DEV_TOKEN must be at least 32 characters, no spaces or placeholders")
 		}
-		phone := get("AUTH_DEV_PHONE")
-		if phone != "" && !e164Re.MatchString(phone) {
-			return errors.New("AUTH_DEV_PHONE must be E.164 like +919876543210")
+		email := get("AUTH_DEV_EMAIL")
+		if email != "" {
+			var ok bool
+			if email, ok = NormaliseEmail(email); !ok {
+				return errors.New("AUTH_DEV_EMAIL must be an email address like dev@example.com")
+			}
 		}
-		s.DevAuth = &DevAuth{Token: Secret{tok}, Phone: phone}
+		s.DevAuth = &DevAuth{Token: Secret{tok}, Email: email}
 	}
 
 	a := ApplySettings{DryRun: true}
@@ -85,23 +97,24 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 		return nil
 	}
 
-	a.AllowedPhones = map[string]bool{}
-	for _, p := range strings.Split(get("APPLY_ALLOWED_PHONES"), ",") {
+	a.AllowedEmails = map[string]bool{}
+	for _, p := range strings.Split(get("APPLY_ALLOWED_EMAILS"), ",") {
 		p = strings.TrimSpace(p)
-		switch {
-		case p == "":
-		case p == "*":
-			a.AllowAll = true
-		case e164Re.MatchString(p):
-			a.AllowedPhones[p] = true
-		case regexp.MustCompile(`^[1-9][0-9]{10,14}$`).MatchString(p): // 919876543210 (Supabase jaisa)
-			a.AllowedPhones["+"+p] = true
-		default:
-			return errors.New("APPLY_ALLOWED_PHONES: comma list of E.164 numbers like +919876543210 (or *)")
+		if p == "" {
+			continue
 		}
+		if p == "*" {
+			a.AllowAll = true
+			continue
+		}
+		e, ok := NormaliseEmail(p)
+		if !ok {
+			return errors.New("APPLY_ALLOWED_EMAILS: comma list of email addresses like a@gmail.com (or *)")
+		}
+		a.AllowedEmails[e] = true
 	}
 	if a.AllowAll && s.IsDeployed() && !a.DryRun {
-		return errors.New("APPLY_ALLOWED_PHONES=* with real NSE orders is not allowed in staging/production yet")
+		return errors.New("APPLY_ALLOWED_EMAILS=* with real NSE orders is not allowed in staging/production yet")
 	}
 
 	max := get("APPLY_MAX_AMOUNT")
@@ -181,10 +194,10 @@ func boolVar(v string, def bool, name string) (bool, error) {
 	return b, nil
 }
 
-// PhoneAllowed: apply ki ijazat (Enabled + allowlist).
-func (a *ApplySettings) PhoneAllowed(phone string) bool {
-	if !a.Enabled || phone == "" {
+// EmailAllowed: apply ki ijazat (Enabled + allowlist). email pehle se normalised (auth se).
+func (a *ApplySettings) EmailAllowed(email string) bool {
+	if !a.Enabled || email == "" {
 		return false
 	}
-	return a.AllowAll || a.AllowedPhones[phone]
+	return a.AllowAll || a.AllowedEmails[email]
 }

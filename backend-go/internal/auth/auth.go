@@ -1,7 +1,7 @@
-// Package auth verifies Supabase Auth access tokens (phone OTP login) sent as
+// Package auth verifies Supabase Auth access tokens (Google Sign-In only) sent as
 // "Authorization: Bearer" and puts the user in the request context. Only asymmetric JWT signing
-// keys (RS256, ES256) from the project JWKS; HS256 (legacy shared secret) is refused. Tokens are
-// never logged.
+// keys (RS256, ES256) from the project JWKS; HS256 (legacy shared secret) is refused. Tokens and
+// full email addresses are never logged.
 package auth
 
 import (
@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/logging"
 )
 
@@ -33,23 +33,29 @@ var Algorithms = []string{"RS256", "ES256"}
 // User is the verified caller.
 type User struct {
 	ID    string // token ka sub (Supabase user id)
-	Phone string // "phone" claim, E.164 me (+919876543210); "" agar nahi ya galat
+	Email string // "email" claim, lowercase + trim; hamesha verified (warna Verify 403)
 }
 
+// DefaultProviders: ALLOWED_AUTH_PROVIDERS ka default.
+var DefaultProviders = []string{"google"}
+
 // Config for a Verifier. HTTPClient nil = default; Now nil = time.Now (tests).
+// Providers: app_metadata.provider/providers me inme se ek zaroori; nil = DefaultProviders.
 type Config struct {
 	JWKSURL    string
 	Issuer     string
 	Audience   string
+	Providers  []string
 	HTTPClient *http.Client
 	Now        func() time.Time
 }
 
 // Verifier checks tokens. Safe for concurrent use. Keys are fetched lazily on first use.
 type Verifier struct {
-	keys   *keySet
-	parser *jwt.Parser
-	now    func() time.Time
+	keys      *keySet
+	parser    *jwt.Parser
+	now       func() time.Time
+	providers map[string]bool
 }
 
 // NewVerifier builds a verifier. It does no network call.
@@ -61,8 +67,17 @@ func NewVerifier(cfg Config) (*Verifier, error) {
 	if now == nil {
 		now = time.Now
 	}
+	ps := cfg.Providers
+	if len(ps) == 0 {
+		ps = DefaultProviders
+	}
+	providers := map[string]bool{}
+	for _, p := range ps {
+		providers[strings.ToLower(strings.TrimSpace(p))] = true
+	}
 	return &Verifier{
-		keys: newKeySet(cfg.JWKSURL, cfg.HTTPClient, now),
+		providers: providers,
+		keys:      newKeySet(cfg.JWKSURL, cfg.HTTPClient, now),
 		parser: jwt.NewParser(
 			jwt.WithValidMethods(Algorithms), // HS256/none mana
 			jwt.WithIssuer(cfg.Issuer),
@@ -76,12 +91,19 @@ func NewVerifier(cfg Config) (*Verifier, error) {
 	}, nil
 }
 
-// ErrInvalidToken: koi bhi token galti. Wajah client ko nahi batate.
+// ErrInvalidToken: koi bhi token galti (401). Wajah client ko nahi batate.
 var ErrInvalidToken = errors.New("invalid token")
+
+// ErrForbidden: token sahi hai, par is login ki ijazat nahi (403): provider allowed nahi,
+// email nahi / galat, ya email_verified true nahi.
+var ErrForbidden = errors.New("sign-in not allowed")
 
 // Verify parses and checks a raw Supabase access token: RS256/ES256 with a JWKS key (kid), iss,
 // aud, exp, iat (zaroori, bhavishya me nahi), sub (khaali nahi), role authenticated, anonymous
-// user nahi.
+// user nahi (ye sab ErrInvalidToken). Phir login ke niyam (ErrForbidden): app_metadata.provider
+// ya providers[] me allowed provider; top-level email_verified === true (Custom Access Token hook,
+// migration 20261211000000; user_metadata par bharosa nahi, user use badal sakta hai); email
+// claim sahi.
 func (v *Verifier) Verify(ctx context.Context, raw string) (User, error) {
 	claims := jwt.MapClaims{}
 	tok, err := v.parser.ParseWithClaims(raw, claims, func(t *jwt.Token) (any, error) {
@@ -100,43 +122,51 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (User, error) {
 	if role, ok := claims["role"].(string); ok && role != "authenticated" {
 		return User{}, ErrInvalidToken
 	}
-	if anon, _ := claims["is_anonymous"].(bool); anon { // bina phone ka "anonymous sign-in"
+	if anon, _ := claims["is_anonymous"].(bool); anon { // "anonymous sign-in" (bina login)
 		return User{}, ErrInvalidToken
 	}
 	sub, _ := claims.GetSubject()
 	if strings.TrimSpace(sub) == "" || len(sub) > 128 {
 		return User{}, ErrInvalidToken
 	}
-	phone, _ := claims["phone"].(string) // Supabase aksar bina "+" ke: 919876543210
-	phone, _ = ParsePhone(phone)
-	return User{ID: sub, Phone: phone}, nil
+	if !v.providerAllowed(claims["app_metadata"]) {
+		return User{}, ErrForbidden
+	}
+	if verified, _ := claims["email_verified"].(bool); !verified {
+		return User{}, ErrForbidden
+	}
+	rawEmail, _ := claims["email"].(string)
+	email, ok := config.NormaliseEmail(rawEmail)
+	if !ok {
+		return User{}, ErrForbidden
+	}
+	return User{ID: sub, Email: email}, nil
 }
 
-var e164 = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
-
-// ParsePhone: E.164 me badalta hai. "+919876543210" aur "919876543210" (Supabase) dono
-// "+919876543210". Country code zaroori: 10 ank wala "9876543210" galat. Token claim aur
-// APPLY_ALLOWED_PHONES dono isi se, taaki dono ek jaise milein.
-func ParsePhone(s string) (string, bool) {
-	s = strings.TrimSpace(s)
-	if !strings.HasPrefix(s, "+") {
-		if len(s) == 10 {
-			return "", false
+// providerAllowed: app_metadata.provider (pehla provider) ya app_metadata.providers[] (saare
+// linked) me koi allowed provider. app_metadata sirf server badal sakta hai.
+func (v *Verifier) providerAllowed(meta any) bool {
+	m, _ := meta.(map[string]any)
+	if p, ok := m["provider"].(string); ok && v.providers[strings.ToLower(p)] {
+		return true
+	}
+	list, _ := m["providers"].([]any)
+	for _, x := range list {
+		if p, ok := x.(string); ok && v.providers[strings.ToLower(p)] {
+			return true
 		}
-		s = "+" + s
 	}
-	if !e164.MatchString(s) {
-		return "", false
-	}
-	return s, true
+	return false
 }
 
-// MaskPhone: "+919876543210" -> "+91******3210".
-func MaskPhone(p string) string {
-	if len(p) < 8 {
-		return "****"
+// MaskEmail: "asha@gmail.com" -> "a***@gmail.com". Galat ho to "***".
+func MaskEmail(e string) string {
+	local, domain, ok := strings.Cut(e, "@")
+	if !ok || local == "" || domain == "" {
+		return "***"
 	}
-	return p[:3] + strings.Repeat("*", len(p)-7) + p[len(p)-4:]
+	r := []rune(local)
+	return string(r[0]) + "***@" + domain
 }
 
 type ctxKey struct{}
@@ -174,11 +204,11 @@ func Protect(api huma.API, g *huma.Group, verifier func() *Verifier, dev *DevLog
 	}
 	oa.Components.SecuritySchemes[SecurityScheme] = &huma.SecurityScheme{
 		Type: "http", Scheme: "bearer", BearerFormat: "JWT",
-		Description: "Supabase Auth access token (session.accessToken).",
+		Description: "Supabase Auth access token (session.accessToken) from Google Sign-In.",
 	}
 	g.UseModifier(func(o *huma.Operation, next func(*huma.Operation)) {
 		o.Security = []map[string][]string{{SecurityScheme: {}}}
-		o.Errors = append(o.Errors, http.StatusUnauthorized)
+		o.Errors = append(o.Errors, http.StatusUnauthorized, http.StatusForbidden)
 		next(o)
 	})
 	g.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
@@ -200,12 +230,22 @@ func Protect(api huma.API, g *huma.Group, verifier func() *Verifier, dev *DevLog
 			return
 		}
 		u, err := v.Verify(ctx.Context(), raw)
+		if errors.Is(err, ErrForbidden) {
+			writeErr(ctx, forbidden())
+			return
+		}
 		if err != nil {
 			writeErr(ctx, unauthorized())
 			return
 		}
 		next(huma.WithContext(ctx, WithUser(ctx.Context(), u)))
 	})
+}
+
+// forbidden: sahi token, par login ki ijazat nahi. Message me email/provider nahi.
+func forbidden() *apierr.Error {
+	return apierr.New(http.StatusForbidden, "sign_in_not_allowed",
+		"Only Google Sign-In with a verified email is allowed.", nil)
 }
 
 func unauthorized() *apierr.Error {

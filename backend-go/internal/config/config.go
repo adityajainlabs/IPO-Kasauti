@@ -6,11 +6,11 @@
 package config
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -37,6 +37,7 @@ var PrivilegedDBRoles = map[string]bool{
 
 var (
 	acceptedSchemes = map[string]bool{"postgres": true, "postgresql": true, "postgresql+psycopg": true}
+	providerRe      = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 	secureSSLModes  = map[string]bool{"require": true, "verify-ca": true, "verify-full": true}
 	logLevels       = map[string]bool{"DEBUG": true, "INFO": true, "WARNING": true, "ERROR": true}
 )
@@ -47,10 +48,16 @@ var Names = []string{
 	"DB_POOL_SIZE", "DB_MAX_OVERFLOW", "DB_POOL_TIMEOUT_SECONDS", "DB_CONNECT_TIMEOUT_SECONDS",
 	"DB_QUERY_TIMEOUT_SECONDS",
 	"HOST", "PORT",
-	"APPLY_ENABLED", "APPLY_DRY_RUN", "APPLY_ALLOWED_PHONES", "APPLY_MAX_AMOUNT", "APPLICATION_NUMBER_PREFIX",
-	"APP_ENCRYPTION_KEY", "DATABASE_APP_URL", "CANCEL_ENABLED", "APPLY_IPOMASTER_FILE", "AUTH_DEV_TOKEN", "AUTH_DEV_PHONE",
+	"APPLY_ENABLED", "APPLY_DRY_RUN", "APPLY_ALLOWED_EMAILS", "APPLY_MAX_AMOUNT", "APPLICATION_NUMBER_PREFIX",
+	"APP_ENCRYPTION_KEY", "DATABASE_APP_URL", "CANCEL_ENABLED", "APPLY_IPOMASTER_FILE", "AUTH_DEV_TOKEN", "AUTH_DEV_EMAIL",
 	"EIPO_CALLBACK_PASSWORD",
-	"AUTH_JWKS_URL", "AUTH_ISSUER", "AUTH_AUDIENCE",
+	"AUTH_JWKS_URL", "AUTH_ISSUER", "AUTH_AUDIENCE", "ALLOWED_AUTH_PROVIDERS",
+}
+
+// RemovedNames: purane (phone OTP / SMS) variables. Inme se koi set ho to server start nahi hota,
+// taaki purani .env chupchaap galat na chale.
+var RemovedNames = []string{
+	"APPLY_ALLOWED_PHONES", "AUTH_DEV_PHONE",
 	"SUPABASE_SMS_HOOK_SECRET", "MSG91_AUTH_KEY", "MSG91_TEMPLATE_ID", "SMS_HOOK_MAX_PER_HOUR",
 }
 
@@ -90,22 +97,14 @@ type Settings struct {
 	AuthJWKSURL  string
 	AuthIssuer   string
 	AuthAudience string
-
-	// Supabase "Send SMS" hook -> MSG91. Teeno saath set, ya koi nahi (tab hook route 404).
-	// SMSHookSecrets: "v1,whsec_<base64>", rotation ke liye "|" se kai.
-	SMSHookSecrets  []Secret
-	MSG91AuthKey    *Secret
-	MSG91TemplateID *Secret
-	// SMSHookMaxPerHour: saare numbers mila kar ek ghante me kitne OTP SMS (kharcha/spam ki chhat).
-	SMSHookMaxPerHour int
+	// AuthProviders: token ke app_metadata.provider/providers me inme se ek zaroori
+	// (ALLOWED_AUTH_PROVIDERS, default "google"), warna 403.
+	AuthProviders []string
 
 	// Apply: IPO apply (Phase 4). DevAuth: sirf development ka nakli login.
 	Apply   ApplySettings
 	DevAuth *DevAuth
 }
-
-// SMSHookConfigured: hook ke teeno values set hain.
-func (s *Settings) SMSHookConfigured() bool { return s.MSG91AuthKey != nil }
 
 // AuthConfigured: JWT verification ke teeno values set hain.
 func (s *Settings) AuthConfigured() bool { return s.AuthJWKSURL != "" }
@@ -230,10 +229,12 @@ func FromLookup(lookup Lookup) (*Settings, error) {
 		return nil, err
 	}
 
-	if err := s.loadAuth(get); err != nil {
-		return nil, err
+	for _, n := range RemovedNames {
+		if get(n) != "" {
+			return nil, errors.New(n + " is no longer used (login is Google Sign-In only): remove it; see .env.example")
+		}
 	}
-	if err := s.loadSMSHook(get); err != nil {
+	if err := s.loadAuth(get); err != nil {
 		return nil, err
 	}
 	if err := s.loadApply(get, lookup); err != nil {
@@ -244,50 +245,6 @@ func FromLookup(lookup Lookup) (*Settings, error) {
 		return nil, err
 	}
 	return s, nil
-}
-
-// HookSecretKeys: "v1,whsec_<base64>" (Standard Webhooks) se HMAC key bytes. Galti me value nahi.
-func HookSecretKeys(raw string) ([][]byte, error) {
-	var keys [][]byte
-	for _, part := range strings.Split(raw, "|") {
-		part = strings.TrimSpace(part)
-		b64, ok := strings.CutPrefix(part, "v1,whsec_")
-		if !ok {
-			return nil, errors.New("SUPABASE_SMS_HOOK_SECRET must look like v1,whsec_<base64>")
-		}
-		key, err := base64.StdEncoding.DecodeString(b64)
-		if err != nil {
-			key, err = base64.RawStdEncoding.DecodeString(b64)
-		}
-		if err != nil || len(key) < 24 || len(key) > 64 {
-			return nil, errors.New("SUPABASE_SMS_HOOK_SECRET must hold a base64 key of 24 to 64 bytes")
-		}
-		keys = append(keys, key)
-	}
-	return keys, nil
-}
-
-func (s *Settings) loadSMSHook(get func(string) string) error {
-	secret, key, tmpl := get("SUPABASE_SMS_HOOK_SECRET"), get("MSG91_AUTH_KEY"), get("MSG91_TEMPLATE_ID")
-	if secret == "" && key == "" && tmpl == "" {
-		return nil
-	}
-	if secret == "" || key == "" || tmpl == "" {
-		return errors.New("SUPABASE_SMS_HOOK_SECRET, MSG91_AUTH_KEY and MSG91_TEMPLATE_ID must be set together")
-	}
-	if strings.ContainsAny(secret+key+tmpl, "<> ") {
-		return errors.New("SMS hook settings still hold a placeholder")
-	}
-	if _, err := HookSecretKeys(secret); err != nil {
-		return err
-	}
-	for _, part := range strings.Split(secret, "|") {
-		s.SMSHookSecrets = append(s.SMSHookSecrets, Secret{strings.TrimSpace(part)})
-	}
-	s.MSG91AuthKey, s.MSG91TemplateID = &Secret{key}, &Secret{tmpl}
-	var err error
-	s.SMSHookMaxPerHour, err = intIn(get("SMS_HOOK_MAX_PER_HOUR"), 300, 1, 100000, "SMS_HOOK_MAX_PER_HOUR")
-	return err
 }
 
 func (s *Settings) loadAuth(get func(string) string) error {
@@ -314,6 +271,23 @@ func (s *Settings) loadAuth(get func(string) string) error {
 		return errors.New("AUTH_ISSUER and AUTH_AUDIENCE must be at most 256 characters")
 	}
 	s.AuthJWKSURL, s.AuthIssuer, s.AuthAudience = u.String(), iss, aud
+	s.AuthProviders = []string{"google"}
+	if v := get("ALLOWED_AUTH_PROVIDERS"); v != "" {
+		s.AuthProviders = nil
+		for _, p := range strings.Split(v, ",") {
+			p = strings.ToLower(strings.TrimSpace(p))
+			if p == "" {
+				continue
+			}
+			if !providerRe.MatchString(p) {
+				return errors.New("ALLOWED_AUTH_PROVIDERS: comma list of Supabase provider names like google")
+			}
+			s.AuthProviders = append(s.AuthProviders, p)
+		}
+		if len(s.AuthProviders) == 0 {
+			return errors.New("ALLOWED_AUTH_PROVIDERS must name at least one provider")
+		}
+	}
 	return nil
 }
 

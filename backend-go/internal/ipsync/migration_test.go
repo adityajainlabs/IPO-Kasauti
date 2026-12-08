@@ -251,3 +251,36 @@ func TestHolidaysRollbackText(t *testing.T) {
 		t.Fatal("rollback cascade / registrars drop na kare")
 	}
 }
+
+func TestAccessTokenHookMigrationText(t *testing.T) {
+	sql := sqlText(t, "../../../supabase/migrations/20261211000000_access_token_email_verified.sql")
+	for _, want := range []string{
+		"create function public.access_token_email_verified(event jsonb) returns jsonb language plpgsql stable security invoker set search_path = ''",
+		"select u.email_confirmed_at is not null into confirmed from auth.users u where u.id = (event ->> 'user_id')::uuid;",
+		"jsonb_set(claims, '{email_verified}', to_jsonb(coalesce(confirmed, false)))",
+		"return jsonb_set(event, '{claims}', claims);",
+		"revoke all on function public.access_token_email_verified(jsonb) from public, anon, authenticated;",
+		"grant execute on function public.access_token_email_verified(jsonb) to supabase_auth_admin;",
+		"raise exception '% can execute public.access_token_email_verified', r;",
+		"values ('20261211000000', 'access_token_email_verified') on conflict do nothing",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Fatalf("migration me nahi: %s", want)
+		}
+	}
+	for _, bad := range []string{"security definer", "create or replace", "user_metadata", "to authenticated", "to anon", "drop "} {
+		if strings.Contains(sql, bad) {
+			t.Fatalf("migration me nahi hona chahiye: %s", bad)
+		}
+	}
+	rb := sqlText(t, "../../../supabase/scripts/rollback_20261211000000_access_token_email_verified.sql")
+	for _, want := range []string{
+		"current_setting('ipo_kasauti.hook_disabled', true)",
+		"drop function public.access_token_email_verified(jsonb);",
+		"delete from supabase_migrations.schema_migrations where version = '20261211000000';",
+	} {
+		if !strings.Contains(rb, want) {
+			t.Fatalf("rollback me nahi: %s", want)
+		}
+	}
+}
