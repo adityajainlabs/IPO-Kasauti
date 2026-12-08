@@ -26,13 +26,14 @@ func TestApplyDryRunWiringAndDevLogin(t *testing.T) {
 		t.Fatal("dry run must not build an eIPO client")
 	}
 	rec := a.do(t, "GET", "/api/v1/me", map[string]string{"Authorization": "Bearer " + tok})
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"can_apply":true`) {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"can_apply":true`) ||
+		!strings.Contains(rec.Body.String(), `"email_masked":"d***@example.com"`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	if rec := a.get(t, "/api/v1/me"); rec.Code != 503 {
 		t.Fatal("no token, no AUTH_*:", rec.Code)
 	}
-	for _, s := range []string{tok, "not-a-real-password", "+919876543210"} {
+	for _, s := range []string{tok, "not-a-real-password", "dev@example.com"} {
 		if strings.Contains(a.logs.String(), s) {
 			t.Fatalf("log leaks %q", s)
 		}
@@ -53,7 +54,9 @@ func TestApplyDisabledIs403(t *testing.T) {
 	if rec.Code != 403 || decodeError(t, rec).Error.Code != "apply_disabled" {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	if rec := a.do(t, "GET", "/api/v1/me", map[string]string{"Authorization": "Bearer " + tok}); !strings.Contains(rec.Body.String(), `"can_apply":false`) {
+	// AUTH_DEV_EMAIL nahi: email_masked "***" (khaali nahi), can_apply false.
+	if rec := a.do(t, "GET", "/api/v1/me", map[string]string{"Authorization": "Bearer " + tok}); !strings.Contains(rec.Body.String(), `"can_apply":false`) ||
+		!strings.Contains(rec.Body.String(), `"email_masked":"***"`) {
 		t.Fatal(rec.Body.String())
 	}
 	if rec := a.do(t, "POST", "/eipo/callback/v1/appdpstatus", nil); rec.Code != 404 {

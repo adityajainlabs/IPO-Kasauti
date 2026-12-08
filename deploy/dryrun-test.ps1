@@ -121,7 +121,18 @@ $me = Invoke-Api GET "/api/v1/me"
 Check ($me.Status -eq 200) "HTTP 200 (mila $($me.Status))"
 if ($me.Status -ne 200) { Show-Error $me; Write-Host "Dev login nahi chala: APP_ENV=development aur AUTH_DEV_TOKEN dekhein."; exit 1 }
 Check ($me.Json.data.can_apply -eq $true) "can_apply = true (AUTH_DEV_EMAIL APPLY_ALLOWED_EMAILS me ho)"
-Write-Host ("       user {0}, email {1}" -f $me.Json.data.user_id, $me.Json.data.email_masked)
+# email_masked: naya /me (Google login) hamesha bhejta hai. Field hi na ho = purani API build
+# chal rahi hai (wo phone_masked bhejti thi): API band karke dobara "go run ./cmd/api".
+$meProps = @($me.Json.data.PSObject.Properties.Name)
+$emailMasked = if ($meProps -contains 'email_masked') { [string]$me.Json.data.email_masked } else { $null }
+if ($null -eq $emailMasked) {
+    $hint = if ($meProps -contains 'phone_masked') { "purani API (phone_masked) chal rahi hai: band karke dobara 'go run ./cmd/api'" } else { "API dobara chalaayein" }
+    Check $false "/me me email_masked hai ($hint)"
+    $emailMasked = "(nahi aaya)"
+} else {
+    Check ($emailMasked -match '^.\*\*\*@[^@]+$') "email_masked chhupa hua, jaise d***@example.com (mila '$emailMasked'; '***' = AUTH_DEV_EMAIL khaali)"
+}
+Write-Host ("       user {0}, email {1}" -f $me.Json.data.user_id, $emailMasked)
 
 # --- IPO id ------------------------------------------------------------------------------------
 if (-not $IpoId) {
