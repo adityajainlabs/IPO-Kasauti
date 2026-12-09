@@ -1,0 +1,7 @@
+{"symbol":"GUJVICTORY","applicationNumber":"IPO261208100145","category":"IND","clientName":"","depository":"CDSL",
+ "dpId":"","clientBenId":"1208160000000001","nonASBA":false,"pan":"ABCPE1234F","referenceNumber":"",
+ "allotmentMode":"demat","upiFlag":"Y","upi":"investor.one@okhdfcbank","subBrokerCode":"","timestamp":"08-12-2026 10:01:45",
+ "dpVerStatusFlag":"P","dpVerFailCode":"","dpVerReason":"","upiPaymentStatusFlag":null,"upiAmtBlocked":0,
+ "status":"success","reasonCode":0,"reason":"",
+ "bids":[{"activityType":"new","bidReferenceNumber":2026120800021955,"quantity":98,"atCutOff":true,
+          "price":999999.99,"amount":14896,"status":"success","reasonCode":0,"reason":""}]}

@@ -91,9 +91,14 @@ func TestAddSendsExactBodyAndParsesResponse(t *testing.T) {
 	}
 	want := map[string]any{
 		"symbol": "GUJVICTORY", "applicationNumber": "KAS000000000123", "category": "IND",
-		"clientName": testName, "depository": "NSDL", "dpId": testDP, "clientBenId": json.Number("1234567"),
-		"pan": testPAN, "upi": testUPI, "upiFlag": "Y", "allotmentMode": "demat",
-		"bankCode": nil, "locationCode": nil, "referenceNumber": nil, "timestamp": nil,
+		"clientName": testName, "depository": "NSDL", "dpId": testDP, "clientBenId": testBen,
+		"pan": testPAN, "upi": testUPI, "upiFlag": "Y", "allotmentMode": "demat", "nonASBA": false,
+	}
+	// Khaali field bheje hi nahi jaate (null bhi nahi).
+	for _, k := range []string{"bankCode", "locationCode", "referenceNumber", "timestamp"} {
+		if _, ok := body[k]; ok {
+			t.Errorf("%s bheja gaya", k)
+		}
 	}
 	for k, v := range want {
 		if fmt.Sprint(body[k]) != fmt.Sprint(v) {
@@ -103,10 +108,10 @@ func TestAddSendsExactBodyAndParsesResponse(t *testing.T) {
 	bids := body["bids"].([]any)
 	b1, b2 := bids[0].(map[string]any), bids[1].(map[string]any)
 	if b1["price"] != json.Number("150") || b1["amount"] != json.Number("14700") || b1["atCutOff"] != false ||
-		b1["bidReferenceNumber"] != nil || b1["activityType"] != "new" || b1["quantity"] != json.Number("98") {
+		b1["bidReferenceNumber"] != nil || len(b1) != 6 || b1["activityType"] != "new" || b1["quantity"] != json.Number("98") {
 		t.Fatalf("bid1 %v", b1)
 	}
-	if b2["price"] != nil || b2["atCutOff"] != true || b2["amount"] != json.Number("29792") {
+	if _, hasPrice := b2["price"]; hasPrice || b2["atCutOff"] != true || b2["amount"] != json.Number("29792") {
 		t.Fatalf("bid2 %v", b2)
 	}
 
@@ -255,11 +260,11 @@ func TestAddInvalidRequestNeverSent(t *testing.T) {
 	if nse.count("/v1/transactions/add") != 0 || nse.count("/v1/login") != 0 {
 		t.Fatal("galat request NSE tak gayi")
 	}
-	// CDSL sahi: dpId null.
+	// CDSL sahi: dpId nahi jaata.
 	r := addRequest()
 	r.Depository, r.DPID, r.ClientBenID = "CDSL", Sensitive{}, NewSensitive("1208160000000001")
-	if err := r.check(); err != nil || r.body()["dpId"] != nil || r.body()["clientBenId"] != json.Number("1208160000000001") {
-		t.Fatalf("cdsl: %v %v", err, r.body()["dpId"])
+	if err := r.check(); err != nil || r.body().DPID != "" || r.body().ClientBenID != "1208160000000001" {
+		t.Fatalf("cdsl: %v", err)
 	}
 }
 

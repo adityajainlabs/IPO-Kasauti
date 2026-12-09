@@ -34,7 +34,7 @@ type BidRequest struct {
 }
 
 // AddRequest: transactions/add. Investor fields Sensitive hain: print/log me "****".
-// Hamesha UPI bid: upiFlag Y, allotmentMode demat, bankCode/locationCode null.
+// Hamesha UPI bid: upiFlag Y, allotmentMode demat, nonASBA false; bankCode/locationCode nahi bhejte.
 type AddRequest struct {
 	Symbol            string
 	ApplicationNumber string
@@ -135,44 +135,67 @@ func allDigits(s string) bool {
 	return s != ""
 }
 
-// body: NSE ka JSON. Sirf yahin asli investor values nikalti hain.
-func (r *AddRequest) body() map[string]any {
-	nullable := func(s string) any {
-		if s == "" {
-			return nil
-		}
-		return s
+// addBody / addBid: NSE ka JSON, usi kram aur shape me jo production par chali request ka tha
+// (testdata/add_request.json). Khaali field bheje hi nahi jaate (null bhi nahi); clientBenId
+// string hai (aage ke 0 bache rahein). Sirf yahin asli investor values nikalti hain.
+type addBody struct {
+	Symbol            string   `json:"symbol"`
+	ApplicationNumber string   `json:"applicationNumber"`
+	Category          string   `json:"category"`
+	ClientName        string   `json:"clientName,omitempty"`
+	Depository        string   `json:"depository"`
+	DPID              string   `json:"dpId,omitempty"` // sirf NSDL
+	ClientBenID       string   `json:"clientBenId"`
+	NonASBA           bool     `json:"nonASBA"`
+	PAN               string   `json:"pan"`
+	AllotmentMode     string   `json:"allotmentMode"`
+	UPIFlag           string   `json:"upiFlag"`
+	UPI               string   `json:"upi"`
+	Timestamp         string   `json:"timestamp,omitempty"` // sirf modify/cancel
+	Bids              []addBid `json:"bids"`
+}
+
+type addBid struct {
+	ActivityType       string      `json:"activityType"`
+	BidReferenceNumber int64       `json:"bidReferenceNumber,omitempty"` // sirf modify/cancel
+	Quantity           int64       `json:"quantity"`
+	AtCutOff           bool        `json:"atCutOff"`
+	Price              json.Number `json:"price,omitempty"` // cut-off par nahi
+	Amount             json.Number `json:"amount"`
+	Remark             string      `json:"remark,omitempty"`
+}
+
+// plainDecimal: "14896.00" -> 14896, "105.50" -> 105.5 (NSE ko chali request me amount aisa hi tha).
+func plainDecimal(s string) json.Number {
+	if strings.Contains(s, ".") {
+		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
 	}
-	bids := make([]map[string]any, 0, len(r.Bids))
+	return json.Number(s)
+}
+
+func (r *AddRequest) body() addBody {
+	bids := make([]addBid, 0, len(r.Bids))
 	for _, b := range r.Bids {
-		var ref, price any
+		ab := addBid{ActivityType: b.ActivityType, Quantity: b.Quantity, AtCutOff: b.AtCutOff,
+			Amount: plainDecimal(b.Amount), Remark: b.Remark}
 		if b.BidReferenceNumber > 0 {
-			ref = b.BidReferenceNumber
+			ab.BidReferenceNumber = b.BidReferenceNumber
 		}
 		if b.Price != "" {
-			price = json.Number(b.Price)
+			ab.Price = plainDecimal(b.Price)
 		}
-		bids = append(bids, map[string]any{
-			"activityType": b.ActivityType, "bidReferenceNumber": ref, "quantity": b.Quantity,
-			"atCutOff": b.AtCutOff, "price": price, "amount": json.Number(b.Amount), "remark": nullable(b.Remark),
-		})
+		bids = append(bids, ab)
 	}
-	var dpID any
+	out := addBody{
+		Symbol: r.Symbol, ApplicationNumber: r.ApplicationNumber, Category: r.Category,
+		ClientName: r.ClientName.Reveal(), Depository: r.Depository, ClientBenID: r.ClientBenID.Reveal(),
+		PAN: r.PAN.Reveal(), AllotmentMode: "demat", UPIFlag: "Y", UPI: r.UPI.Reveal(),
+		Timestamp: r.Timestamp, Bids: bids,
+	}
 	if r.Depository == "NSDL" {
-		dpID = r.DPID.Reveal()
+		out.DPID = r.DPID.Reveal()
 	}
-	// clientBenId NSE me Number hai; JSON number me aage ke 0 nahi chal sakte.
-	ben := strings.TrimLeft(r.ClientBenID.Reveal(), "0")
-	if ben == "" {
-		ben = "0"
-	}
-	return map[string]any{
-		"symbol": r.Symbol, "applicationNumber": r.ApplicationNumber, "category": r.Category,
-		"clientName": nullable(r.ClientName.Reveal()), "depository": r.Depository, "dpId": dpID,
-		"clientBenId": json.Number(ben), "pan": r.PAN.Reveal(), "referenceNumber": nil,
-		"allotmentMode": "demat", "upiFlag": "Y", "upi": r.UPI.Reveal(),
-		"bankCode": nil, "locationCode": nil, "timestamp": nullable(r.Timestamp), "bids": bids,
-	}
+	return out
 }
 
 // Bid: jawab ki ek bid.

@@ -97,3 +97,18 @@ par **`eipo.ErrNoRecords`** lautata hai (khaali list nahi). Ye "application NSE 
 akela pakka saboot hai; apply ka reconcile sirf isi par `failed` karta hai (`apply.md` §3).
 `"success"` aur khaali `transactions` = khaali list, error nahi. Baaki calls (catwise, holidays,
 allotment) me "No Records Found" ab bhi khaali list hai.
+
+## `transactions/add` ki request ka shape
+
+Wahi shape jo production par chali request ka tha (`backend-go/internal/eipo/testdata/add_request.json`,
+jawab `add_response.json`; investor values nakli). Test isse byte-dar-byte milata hai.
+
+- Kram: symbol, applicationNumber, category, clientName, depository, dpId, clientBenId, nonASBA, pan,
+  allotmentMode, upiFlag, upi, timestamp, bids.
+- Khaali field bheja hi nahi jaata (`null` bhi nahi): clientName, dpId (CDSL), timestamp aur
+  bid ka bidReferenceNumber (new), price (cut-off), remark. referenceNumber, bankCode, locationCode
+  kabhi nahi.
+- `clientBenId` string (aage ke 0 bache rahein). `nonASBA: false` hamesha. `amount`/`price` bina
+  faltu zero ke (`14896`, `105.5`).
+- Jawab me number string ban kar bhi aa sakte hain; `bidReferenceNumber` (16 ank) poora integer padha
+  jaata hai. Cut-off bid par NSE `price: 999999.99` lautata hai.
