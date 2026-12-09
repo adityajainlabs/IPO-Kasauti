@@ -115,12 +115,12 @@ func TestMaskBodyKeepsDiagnosisDropsInvestor(t *testing.T) {
 func TestFetchErrorCarriesSafeDiagnostics(t *testing.T) {
 	c, _, _ := newClient(t, routes{"/v1/login": loginOK("tok-secret-1"),
 		"/v1/transactions/fetch": func(w http.ResponseWriter, _ *http.Request, _ int) {
-			writeJSON(w, map[string]any{"status": "failed", "reasonCode": 209, "reason": "Record not exist. " + testPAN + " user U0001"})
+			writeJSON(w, map[string]any{"status": "failed", "reasonCode": 1504, "reason": "System error. " + testPAN + " user U0001"})
 		}})
 	_, err := c.FetchTransactions(context.Background(), "GUJVICTORY", "KAS000000000123")
 	e, fields := diagOf(t, err)
-	if e.NSEStatus != "failed" || e.NSECode != "209" || !strings.HasPrefix(e.NSEReason, "Record not exist.") ||
-		e.HTTPStatus != 200 || !strings.Contains(e.Body, `"reasonCode":209`) {
+	if e.NSEStatus != "failed" || e.NSECode != "1504" || !strings.HasPrefix(e.NSEReason, "System error.") ||
+		e.HTTPStatus != 200 || !strings.Contains(e.Body, `"reasonCode":1504`) {
 		t.Fatalf("%+v", e)
 	}
 	assertNoPII(t, fields)

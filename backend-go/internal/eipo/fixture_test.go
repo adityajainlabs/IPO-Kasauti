@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -62,14 +63,19 @@ func TestAddBodyMatchesWorkingRequest(t *testing.T) {
 	}
 
 	// NSDL: dpId jaata hai, clientBenId string (aage ka 0 bacha). Limit bid: price number.
+	// addRequest() me ClientName aur Remark bhare hain.
 	n := addRequest()
 	b, _ := json.Marshal(n.body())
-	for _, want := range []string{`"dpId":"` + testDP + `"`, `"clientBenId":"` + testBen + `"`, `"clientName":"` + testName + `"`,
-		`{"activityType":"new","quantity":98,"atCutOff":false,"price":150,"amount":14700,"remark":"b1"}`,
-		`{"activityType":"new","quantity":196,"atCutOff":true,"amount":29792,"remark":"b2"}`} {
+	for _, want := range []string{`"dpId":"` + testDP + `"`, `"clientBenId":"` + testBen + `"`,
+		`{"activityType":"new","quantity":98,"atCutOff":false,"price":150,"amount":14700}`,
+		`{"activityType":"new","quantity":196,"atCutOff":true,"amount":29792}`} {
 		if !strings.Contains(string(b), want) {
 			t.Fatalf("%s nahi:\n%s", want, b)
 		}
+	}
+	// clientName aur remark bhare hon tab bhi nahi jaate (chali hui request me nahi the).
+	if strings.Contains(string(b), "clientName") || strings.Contains(string(b), "remark") || strings.Contains(string(b), testName) {
+		t.Fatalf("clientName/remark gaya: %s", b)
 	}
 	// Modify/cancel: bidReferenceNumber (16 ank, poora) aur timestamp jaate hain.
 	n.Timestamp = "08-12-2026 10:01:45"
@@ -159,5 +165,30 @@ func TestParsesWorkingResponseNumbersOrStrings(t *testing.T) {
 			t.Fatalf("%s fetch: %v %d", name, err, len(rows))
 		}
 		checkFixtureTx(t, &rows[0])
+	}
+}
+
+// NSE "record nahi mila" kai shabdon me kehta hai; sab ErrNoRecords. Koi aur failed reason = galti.
+func TestFetchNoRecordWordings(t *testing.T) {
+	for reason, noRec := range map[string]bool{
+		"No Records Found": true, "No data found.": true, "Record not exist.": true, " no DATA found ": true,
+		"System error": false, "Invalid application number": false, "": false,
+	} {
+		c, _, _ := newClient(t, routes{"/v1/login": loginOK("t1"),
+			"/v1/transactions/fetch": func(w http.ResponseWriter, _ *http.Request, _ int) {
+				writeJSON(w, map[string]any{"status": "failed", "reason": reason})
+			}})
+		rows, err := c.FetchTransactions(context.Background(), "GUJVICTORY", "IPO261208100145")
+		if len(rows) != 0 || err == nil || errors.Is(err, ErrNoRecords) != noRec {
+			t.Errorf("%q: err=%v", reason, err)
+		}
+	}
+	// status success ho to reason ka shabd maayne nahi rakhta.
+	c, _, _ := newClient(t, routes{"/v1/login": loginOK("t1"),
+		"/v1/transactions/fetch": func(w http.ResponseWriter, _ *http.Request, _ int) {
+			_, _ = w.Write([]byte(`{"status":"success","reason":"No data found.","transactions":[` + string(fixture(t, "add_response.json")) + `]}`))
+		}})
+	if rows, err := c.FetchTransactions(context.Background(), "GUJVICTORY", "IPO261208100145"); err != nil || len(rows) != 1 {
+		t.Fatalf("%v %d", err, len(rows))
 	}
 }

@@ -137,12 +137,12 @@ func allDigits(s string) bool {
 
 // addBody / addBid: NSE ka JSON, usi kram aur shape me jo production par chali request ka tha
 // (testdata/add_request.json). Khaali field bheje hi nahi jaate (null bhi nahi); clientBenId
-// string hai (aage ke 0 bache rahein). Sirf yahin asli investor values nikalti hain.
+// string hai (aage ke 0 bache rahein). clientName aur remark us request me nahi the, isliye nahi
+// bhejte (BidRequest.Remark sirf dry run ke nakli jawab ke liye). Sirf yahin asli investor values nikalti hain.
 type addBody struct {
 	Symbol            string   `json:"symbol"`
 	ApplicationNumber string   `json:"applicationNumber"`
 	Category          string   `json:"category"`
-	ClientName        string   `json:"clientName,omitempty"`
 	Depository        string   `json:"depository"`
 	DPID              string   `json:"dpId,omitempty"` // sirf NSDL
 	ClientBenID       string   `json:"clientBenId"`
@@ -162,7 +162,6 @@ type addBid struct {
 	AtCutOff           bool        `json:"atCutOff"`
 	Price              json.Number `json:"price,omitempty"` // cut-off par nahi
 	Amount             json.Number `json:"amount"`
-	Remark             string      `json:"remark,omitempty"`
 }
 
 // plainDecimal: "14896.00" -> 14896, "105.50" -> 105.5 (NSE ko chali request me amount aisa hi tha).
@@ -177,7 +176,7 @@ func (r *AddRequest) body() addBody {
 	bids := make([]addBid, 0, len(r.Bids))
 	for _, b := range r.Bids {
 		ab := addBid{ActivityType: b.ActivityType, Quantity: b.Quantity, AtCutOff: b.AtCutOff,
-			Amount: plainDecimal(b.Amount), Remark: b.Remark}
+			Amount: plainDecimal(b.Amount)}
 		if b.BidReferenceNumber > 0 {
 			ab.BidReferenceNumber = b.BidReferenceNumber
 		}
@@ -188,7 +187,7 @@ func (r *AddRequest) body() addBody {
 	}
 	out := addBody{
 		Symbol: r.Symbol, ApplicationNumber: r.ApplicationNumber, Category: r.Category,
-		ClientName: r.ClientName.Reveal(), Depository: r.Depository, ClientBenID: r.ClientBenID.Reveal(),
+		Depository: r.Depository, ClientBenID: r.ClientBenID.Reveal(),
 		PAN: r.PAN.Reveal(), AllotmentMode: "demat", UPIFlag: "Y", UPI: r.UPI.Reveal(),
 		Timestamp: r.Timestamp, Bids: bids,
 	}
@@ -330,6 +329,18 @@ type transactionsResponse struct {
 	Transactions json.RawMessage `json:"transactions"`
 }
 
+// noRecordReason: NSE "record nahi mila" kai tarah kehta hai: "No Records Found", "No data found."
+// (production par dekha, 2026-12-09), "Record not exist." (doc, code 209).
+func noRecordReason(reason string) bool {
+	s := strings.ToLower(strings.TrimSpace(reason))
+	for _, p := range []string{"no record", "no data found", "record not exist"} {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
+}
+
 // FetchTransactions: POST transactions/fetch {symbol, applicationNumber}. NSE "No Records Found"
 // kahe = ErrNoRecords (khaali list nahi), taaki "nahi mili" aur "pata nahi" alag rahein.
 func (c *Client) FetchTransactions(ctx context.Context, symbol, applicationNumber string) ([]Transaction, error) {
@@ -347,7 +358,7 @@ func (c *Client) fetchTransactions(ctx context.Context, symbol, applicationNumbe
 	if err != nil {
 		return nil, err
 	}
-	if !strings.EqualFold(string(r.Status), "success") && strings.HasPrefix(strings.ToLower(strings.TrimSpace(string(r.Reason))), "no record") {
+	if !strings.EqualFold(string(r.Status), "success") && noRecordReason(string(r.Reason)) {
 		return nil, ErrNoRecords
 	}
 	out, err := rows[Transaction]("fetch", r.Status, r.Reason, r.Transactions)

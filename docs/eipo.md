@@ -103,12 +103,16 @@ allotment) me "No Records Found" ab bhi khaali list hai.
 Wahi shape jo production par chali request ka tha (`backend-go/internal/eipo/testdata/add_request.json`,
 jawab `add_response.json`; investor values nakli). Test isse byte-dar-byte milata hai.
 
-- Kram: symbol, applicationNumber, category, clientName, depository, dpId, clientBenId, nonASBA, pan,
+- Kram: symbol, applicationNumber, category, depository, dpId, clientBenId, nonASBA, pan,
   allotmentMode, upiFlag, upi, timestamp, bids.
-- Khaali field bheja hi nahi jaata (`null` bhi nahi): clientName, dpId (CDSL), timestamp aur
-  bid ka bidReferenceNumber (new), price (cut-off), remark. referenceNumber, bankCode, locationCode
-  kabhi nahi.
+- Khaali field bheja hi nahi jaata (`null` bhi nahi): dpId (CDSL), timestamp aur bid ka
+  bidReferenceNumber (new), price (cut-off). clientName, remark, referenceNumber, bankCode,
+  locationCode kabhi nahi (chali hui request me nahi the). Jawab ki bids hamari bids se kram se
+  milti hain, baad me bidReferenceNumber se.
 - `clientBenId` string (aage ke 0 bache rahein). `nonASBA: false` hamesha. `amount`/`price` bina
   faltu zero ke (`14896`, `105.5`).
 - Jawab me number string ban kar bhi aa sakte hain; `bidReferenceNumber` (16 ank) poora integer padha
   jaata hai. Cut-off bid par NSE `price: 999999.99` lautata hai.
+- `transactions/fetch`: `status` failed aur reason "No Records Found", "No data found." (production par
+  dekha) ya "Record not exist." (doc, code 209) = record nahi mila (`ErrNoRecords`); pending application
+  tab `failed` hoti hai.

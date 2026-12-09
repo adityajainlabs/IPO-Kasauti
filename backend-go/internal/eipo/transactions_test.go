@@ -91,11 +91,11 @@ func TestAddSendsExactBodyAndParsesResponse(t *testing.T) {
 	}
 	want := map[string]any{
 		"symbol": "GUJVICTORY", "applicationNumber": "KAS000000000123", "category": "IND",
-		"clientName": testName, "depository": "NSDL", "dpId": testDP, "clientBenId": testBen,
+		"depository": "NSDL", "dpId": testDP, "clientBenId": testBen,
 		"pan": testPAN, "upi": testUPI, "upiFlag": "Y", "allotmentMode": "demat", "nonASBA": false,
 	}
 	// Khaali field bheje hi nahi jaate (null bhi nahi).
-	for _, k := range []string{"bankCode", "locationCode", "referenceNumber", "timestamp"} {
+	for _, k := range []string{"bankCode", "locationCode", "referenceNumber", "timestamp", "clientName"} {
 		if _, ok := body[k]; ok {
 			t.Errorf("%s bheja gaya", k)
 		}
@@ -108,7 +108,7 @@ func TestAddSendsExactBodyAndParsesResponse(t *testing.T) {
 	bids := body["bids"].([]any)
 	b1, b2 := bids[0].(map[string]any), bids[1].(map[string]any)
 	if b1["price"] != json.Number("150") || b1["amount"] != json.Number("14700") || b1["atCutOff"] != false ||
-		b1["bidReferenceNumber"] != nil || len(b1) != 6 || b1["activityType"] != "new" || b1["quantity"] != json.Number("98") {
+		b1["bidReferenceNumber"] != nil || len(b1) != 5 || b1["activityType"] != "new" || b1["quantity"] != json.Number("98") {
 		t.Fatalf("bid1 %v", b1)
 	}
 	if _, hasPrice := b2["price"]; hasPrice || b2["atCutOff"] != true || b2["amount"] != json.Number("29792") {
