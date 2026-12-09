@@ -257,6 +257,11 @@ func (c *Client) addTransaction(ctx context.Context, r *AddRequest) (*Transactio
 	case status >= 300:
 		return nil, (&Error{Op: op, Msg: fmt.Sprintf("HTTP %d", status), Kind: ErrRejected}).withBody(status, data)
 	}
+	if emptyOK(status, data) {
+		// Session gira: token hatao (agli call naya login kare). add dobara nahi bhejte: nateeja pakka nahi.
+		c.dropToken(tok)
+		return nil, &Error{Op: op, Msg: "khaali jawab (session); dobara nahi bheja", Kind: ErrUnknownOutcome}
+	}
 	t, err := decode[Transaction](op, data)
 	if err != nil || t.Status == "" {
 		return nil, (&Error{Op: op, Msg: "jawab samajh nahi aaya", Kind: ErrUnknownOutcome}).withBody(status, data)

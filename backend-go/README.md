@@ -108,7 +108,7 @@ startup logs a WARNING "apply sabke liye khula hai"). `APPLY_DRY_RUN`
 defaults to **true**: everything runs (validation against a saved ipomaster file
 `APPLY_IPOMASTER_FILE`, encryption, database rows marked `dry_run`) but nothing is sent to NSE.
 Only `APPLY_DRY_RUN=false` reads `NSE_*`/`EIPO_ENV` and builds the eIPO client (login on first
-use, at most 6 logins an hour, nseguard failure counter). `transactions/add` is sent once per
+use, at most 30 logins an hour, nseguard failure counter). `transactions/add` is sent once per
 application and never retried. Tables are written as role `ipo_app` (`DATABASE_APP_URL`). Flow
 and rules: `../docs/apply.md`.
 

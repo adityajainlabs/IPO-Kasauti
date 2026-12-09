@@ -95,7 +95,7 @@ function hataya to Supabase naye token nahi de paayega.
 | `QUEUE_TICK_MAX` | `10m` | sender ke ek tick ki kul seema (1m-60m; `90` = seconds); bachi agli tick me |
 
 Live mode (`APPLY_DRY_RUN=false`): eIPO client API ke saath banta hai par login pehli zaroorat par;
-ghante me max 6 login; har login se pehle `.eipo_login_failures` (24 ghante me 2 failed = band).
+ghante me max 30 login; har login se pehle `.eipo_login_failures` (24 ghante me 2 failed = band).
 
 ### `POST /api/v1/applications` ka kram
 

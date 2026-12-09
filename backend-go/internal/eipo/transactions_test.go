@@ -451,3 +451,24 @@ func TestFetchNoRecordsOnlyOnExplicitAnswer(t *testing.T) {
 		})
 	}
 }
+
+// add par khaali 200: dobara nahi bhejte (nateeja pakka nahi), par agli call naye login se.
+func TestAddEmptyOKIsUnknownAndDropsSession(t *testing.T) {
+	c, nse, _ := newClient(t, routes{
+		"/v1/login":            loginOK("t1", "t2"),
+		"/v1/transactions/add": func(w http.ResponseWriter, _ *http.Request, _ int) { w.WriteHeader(200) },
+		"/v1/transactions/fetch": func(w http.ResponseWriter, r *http.Request, _ int) {
+			if r.Header.Get("Access-Token") != "t2" {
+				t.Errorf("fetch token %q", r.Header.Get("Access-Token"))
+			}
+			writeJSON(w, map[string]any{"status": "failed", "reason": "No Records Found"})
+		},
+	})
+	_, err := c.AddTransaction(context.Background(), addRequest())
+	if !errors.Is(err, ErrUnknownOutcome) || nse.count("/v1/transactions/add") != 1 {
+		t.Fatalf("err=%v add=%d", err, nse.count("/v1/transactions/add"))
+	}
+	if _, err := c.FetchTransactions(context.Background(), "GUJVICTORY", "KAS000000000123"); !errors.Is(err, ErrNoRecords) || nse.count("/v1/login") != 2 {
+		t.Fatalf("err=%v logins=%d", err, nse.count("/v1/login"))
+	}
+}

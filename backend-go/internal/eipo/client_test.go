@@ -706,3 +706,29 @@ func TestEnsureSessionReusesToken(t *testing.T) {
 		t.Fatalf("logins = %d, chalu session par naya login nahi chahiye", n)
 	}
 }
+
+// Khaali 200 = session gira: ek naya login, phir wahi call. Dobara khaali ho to ruk jao.
+func TestEmptyOKReloginsOnce(t *testing.T) {
+	empty := func(w http.ResponseWriter, _ *http.Request, _ int) { w.WriteHeader(200) }
+	c, nse, _ := newClient(t, map[string]func(http.ResponseWriter, *http.Request, int){
+		"/v1/login": loginOK("t1", "t2"),
+		"/v1/ipomaster": func(w http.ResponseWriter, r *http.Request, n int) {
+			if n == 1 {
+				empty(w, r, n)
+				return
+			}
+			masterOK()(w, r, n)
+		},
+	})
+	if _, err := c.IPOMaster(context.Background()); err != nil || nse.count("/v1/login") != 2 {
+		t.Fatalf("err=%v logins=%d", err, nse.count("/v1/login"))
+	}
+
+	c, nse, _ = newClient(t, map[string]func(http.ResponseWriter, *http.Request, int){
+		"/v1/login": loginOK("t1", "t2"), "/v1/ipomaster": empty,
+	})
+	_, err := c.IPOMaster(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "khaali jawab") || nse.count("/v1/ipomaster") != 2 {
+		t.Fatalf("err=%v master=%d", err, nse.count("/v1/ipomaster"))
+	}
+}

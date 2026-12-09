@@ -398,6 +398,11 @@ func (c *Client) ensureToken(ctx context.Context, op string) (string, error) {
 
 // dropToken: sirf tab hatao jab abhi bhi wahi token ho, taaki ek saath aaye kai 401 ek hi
 // re-login karein.
+// emptyOK: HTTP 200 par khaali body = NSE ne session gira diya (koi JSON nahi aata).
+func emptyOK(status int, data []byte) bool {
+	return status == http.StatusOK && len(bytes.TrimSpace(data)) == 0
+}
+
 func (c *Client) dropToken(tok string) {
 	c.mu.Lock()
 	if c.token == tok {
@@ -432,10 +437,14 @@ func (c *Client) webCall(ctx context.Context, op, method, path string, body any)
 		if err != nil {
 			return nil, err
 		}
-		if status == http.StatusUnauthorized {
+		// NSE gira hua session 401 se bhi batata hai aur khaali 200 se bhi.
+		if empty := emptyOK(status, data); status == http.StatusUnauthorized || empty {
 			c.dropToken(tok)
 			if attempt == 0 {
 				continue
+			}
+			if empty {
+				return nil, &Error{Op: op, Msg: "khaali jawab (naye login ke baad bhi)"}
 			}
 			return nil, (&Error{Op: op, Msg: "HTTP 401 (naye login ke baad bhi)"}).withBody(status, data)
 		}

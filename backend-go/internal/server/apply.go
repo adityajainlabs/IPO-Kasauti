@@ -64,7 +64,9 @@ func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 	} else {
 		c, err := eipo.New(s.Apply.EIPO,
 			eipo.WithMinInterval(0), // API: per-op limiter kaafi
-			eipo.WithLoginLimit(6, time.Hour),
+			// 30/ghanta: NSE ek login ID par ek hi session rakhta hai; koi aur login kare to hum wapas aa sakein.
+			// Galat password se bachav nseguard karta hai (failed logins), ye seema nahi.
+			eipo.WithLoginLimit(30, time.Hour),
 			nseguard.Gate(nseguard.FailuresFile, time.Now),
 			nseguard.Observer(nseguard.FailuresFile, time.Now, os.Stderr),
 			eipo.WithLogger(logging.Named(root, "app.eipo")))

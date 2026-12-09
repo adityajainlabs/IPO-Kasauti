@@ -85,7 +85,7 @@ banao (PAN ya client data ho to nahi).
 p.73) -> `data[]{date "dd-MM-yyyy", desc, segmentEligibility[]}`. Segment `IPO` = Equity, SME,
 FPO; baaki (`DEBT`, `RIGHTS`, `NCB` ...) hamare working-day hisaab me nahi gine jaate.
 
-- `eipo.Client.Holidays(ctx, from, to)`; "No Records Found" = khaali list; 401 par ek re-login.
+- `eipo.Client.Holidays(ctx, from, to)`; "No Records Found" = khaali list; 401 ya khaali 200 (gira hua session) par ek re-login.
 - `cmd/sync` din me **ek baar** (IST) bulata hai: range aaj−30 se aaj+365. Fail ho to warning,
   sync chalta rehta hai, `nse_holidays` ki purani rows se kaam. Details: `database.md` §13.
 - Ab tak asli NSE par kabhi nahi bulaya gaya: pehla call agle `go run ./cmd/sync` me hoga.
