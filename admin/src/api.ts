@@ -77,6 +77,8 @@ export type Ipo = {
 export type App = {
   id: string
   user_id: string
+  user_email: string | null
+  user_name: string | null
   ipo_id: string
   company_name: string
   symbol: string
@@ -127,6 +129,19 @@ export type AppEvent = { id: number; kind: string; http_status: number | null; p
 export type AppDetail = App & { bids: Bid[]; events: AppEvent[] }
 
 export type AppList = { items: App[]; total: number; counts: Record<string, number> }
+
+export type User = {
+  id: string
+  email: string | null
+  name: string | null
+  created_at: string | null
+  last_sign_in_at: string | null
+  applications: number
+  submitted: number
+  last_applied_at: string | null
+}
+
+export type UserList = { items: User[]; total: number }
 
 export type Audit = {
   id: number

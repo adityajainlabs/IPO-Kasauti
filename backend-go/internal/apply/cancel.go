@@ -34,7 +34,36 @@ func (s *Service) Cancel(ctx context.Context, u auth.User, id string) (*CancelRe
 	if s == nil || !s.CanApply(u) {
 		return nil, errDisabled()
 	}
-	app, err := s.Store.Get(ctx, u.ID, strings.ToLower(id))
+	return s.cancel(ctx, u.ID, id)
+}
+
+// CancelFor: admin, user ki taraf se (user ka allowlist nahi dekhta). Niyam wahi jo Cancel ke.
+func (s *Service) CancelFor(ctx context.Context, userID, id string) (pending bool, err error) {
+	if s == nil {
+		return false, errDisabled()
+	}
+	r, err := s.cancel(ctx, userID, id)
+	if err != nil {
+		return false, err
+	}
+	return r.Pending, nil
+}
+
+// RefreshFor: admin, kisi ki bhi application ko abhi NSE se taaza karo (30s me ek fetch). User ka
+// GET sirf DB padhta hai; ye reconciler ki baari ka intezaar nahi karta.
+func (s *Service) RefreshFor(ctx context.Context, userID, id string) error {
+	app, err := s.Get(ctx, auth.User{ID: userID}, id)
+	if err != nil {
+		return err
+	}
+	if !s.DryRun && s.NSE != nil {
+		s.reconcile(ctx, app)
+	}
+	return nil
+}
+
+func (s *Service) cancel(ctx context.Context, userID, id string) (*CancelResult, error) {
+	app, err := s.Store.Get(ctx, userID, strings.ToLower(id))
 	if errors.Is(err, ErrNotFound) {
 		return nil, apierr.NotFound("Application not found.")
 	}
@@ -51,7 +80,7 @@ func (s *Service) Cancel(ctx context.Context, u auth.User, id string) (*CancelRe
 		if !ok { // isi beech sender le gaya
 			return nil, errCancel(http.StatusConflict, "cannot_cancel", "This application is being sent to NSE right now. Try again in a minute.")
 		}
-		fresh, err := s.Store.Get(ctx, u.ID, app.ID)
+		fresh, err := s.Store.Get(ctx, userID, app.ID)
 		if err != nil {
 			return nil, s.dbErr(ctx, "get", err)
 		}
@@ -70,7 +99,7 @@ func (s *Service) Cancel(ctx context.Context, u auth.User, id string) (*CancelRe
 	case app.CancelRequestedAt != nil:
 		// Pehle bheja ja chuka, jawab pakka nahi: dobara NAHI, sirf fetch.
 		if s.reconcile(ctx, app) {
-			if fresh, err := s.Store.Get(ctx, u.ID, app.ID); err == nil {
+			if fresh, err := s.Store.Get(ctx, userID, app.ID); err == nil {
 				app = fresh
 			}
 		}
@@ -107,7 +136,7 @@ func (s *Service) Cancel(ctx context.Context, u auth.User, id string) (*CancelRe
 		return nil, errValidation([]FieldError{{Field: "id", Code: code}})
 	}
 
-	enc, err := s.Store.InvestorEnc(ctx, u.ID, app.ID)
+	enc, err := s.Store.InvestorEnc(ctx, userID, app.ID)
 	if err != nil {
 		return nil, s.dbErr(ctx, "investor", err)
 	}
@@ -166,7 +195,7 @@ func (s *Service) Cancel(ctx context.Context, u auth.User, id string) (*CancelRe
 		s.event(bg, app.ID, "nse.cancel.unknown", nseHTTP(err), nseDiag(err))
 		s.log().WarnContext(bg, "eipo cancel outcome unknown", append([]any{"application_id", app.ID}, nseErr(err)...)...)
 	}
-	fresh, err := s.Store.Get(bg, u.ID, app.ID)
+	fresh, err := s.Store.Get(bg, userID, app.ID)
 	if err != nil {
 		return &CancelResult{App: app, Pending: true}, nil
 	}

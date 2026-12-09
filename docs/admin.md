@@ -179,17 +179,37 @@ badhkar, aata hai. Wahi number NSE ko `applicationNumber` me aur har bid ke `rem
 ## 7. Admin dashboard (React, `admin/`)
 
 Browser ka dashboard: `admin/` (Vite + React + TypeScript). Login Google se (Supabase), phir `/me` ka
-`is_admin` dekhta hai. Teen page: Applications (sab users ki), IPOs & series, Audit log.
+`is_admin` dekhta hai. Chaar page: Applications (sab users ki), Users, IPOs & series, Audit log.
 
-### `GET /api/v1/admin/applications?ipo_id=&status=&q=&limit=50&offset=0`
+### `GET /api/v1/admin/applications?ipo_id=&user_id=&status=&q=&limit=50&offset=0`
 
 Sab applications, naye pehle. `q` = application number ka hissa, symbol, ya PAN ke aakhri 4 (A-Z 0-9, 16 tak).
 Jawab: `{items, total, counts}`; `counts` har status ki ginti hai (status filter ke bina, tabs ke liye).
-PAN/UPI sirf masked: admin ko bhi poora PAN/UPI/naam nahi milta (`investor_enc` nahi khulta).
+PAN/UPI sirf masked: admin ko bhi poora PAN/UPI nahi milta (`investor_enc` nahi khulta). Har row me
+`user_email` aur `user_name` (Google login se, `admin_users` view); `user_id` se ek user ki applications.
 
 ### `GET /api/v1/admin/applications/{id}`
 
 Ek application, uski `bids` (NSE bid reference, remark) aur `events` (aakhri 100, naye pehle).
+
+### `POST /api/v1/admin/applications/{id}/refresh`
+
+Is application ko NSE se dobara poochho (`transactions/fetch`, wahi 30 s throttle jo user ke GET me):
+DP check, UPI flags aur status taaza. Jawab = taaza detail. Apply band ho to 503 `apply_disabled`.
+
+### `POST /api/v1/admin/applications/{id}/cancel`
+
+User ki taraf se cancel. Niyam wahi jo user ke cancel ke (`docs/apply.md`): `queued` turant (NSE nahi);
+NSE par gayi application ke liye server par `CANCEL_ENABLED=true` chahiye (warna 403 `cancel_disabled`),
+bidding window ke andar, ek hi baar bheja jaata hai. Pehle `admin_audit_log` me `application.cancel`
+row (admin email, IPO, application number); row na likhe to cancel bhi nahi.
+
+### `GET /api/v1/admin/users?q=&limit=50&offset=0`
+
+Login kiye hue users: `id, email, name, created_at, last_sign_in_at`, asli applications ki ginti
+(`applications`, `submitted`) aur `last_applied_at`. Jisne haal me apply kiya woh pehle. `q` = email ya
+naam ka hissa. Chahiye: `supabase/migrations/20261215000000_admin_users_view.sql` (**pehle migration,
+phir naya server**: applications list bhi isi view ko padhti hai).
 
 ### Chalana aur deploy
 
@@ -204,7 +224,7 @@ npm run build                # dist/ (static files)
 Deploy (Cloudflare Pages ya koi bhi static host): root `admin`, build `npm run build`, output `dist`,
 aur teeno `VITE_*` build variables. Saath me:
 
-- API server par `CORS_ALLOW_ORIGINS=https://admin.ipolagao.com` (CORS ab `GET, PUT` aur `Authorization`
+- API server par `CORS_ALLOW_ORIGINS=https://admin.ipolagao.com` (CORS ab `GET, PUT, POST` aur `Authorization`
   header deta hai; cookies nahi).
 - Supabase → Authentication → URL Configuration → Redirect URLs me `https://admin.ipolagao.com`.
 - Admin ka email `ADMIN_EMAILS` me.

@@ -13,12 +13,13 @@ import (
 
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apply"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
 )
 
 // AppFilter: admin ki applications list. Khaali field = koi rok nahi.
 type AppFilter struct {
-	IPOID, Status, Query string
-	Limit, Offset        int
+	IPOID, UserID, Status, Query string
+	Limit, Offset                int
 }
 
 // App: ek application, admin ke liye. PAN/UPI sirf masked (investor_enc kabhi nahi khulta).
@@ -26,6 +27,8 @@ type AppFilter struct {
 type App struct {
 	ID                string     `db:"id" json:"id"`
 	UserID            string     `db:"user_id" json:"user_id"`
+	UserEmail         *string    `db:"user_email" json:"user_email" doc:"Google login ka email (admin_users view)"`
+	UserName          *string    `db:"user_name" json:"user_name"`
 	IPOID             string     `db:"ipo_id" json:"ipo_id"`
 	CompanyName       string     `db:"company_name" json:"company_name"`
 	Symbol            string     `db:"symbol" json:"symbol"`
@@ -91,9 +94,63 @@ type AppDetail struct {
 type AppStore interface {
 	ListApplications(ctx context.Context, f AppFilter) (apps []App, total int64, counts map[string]int64, err error)
 	GetApplication(ctx context.Context, id string) (*AppDetail, error)
+	// ListUsers: admin_users (auth.users ka chhota view) + har user ki applications ki ginti.
+	ListUsers(ctx context.Context, q string, limit, offset int) (users []User, total int64, err error)
+	// LogAction: admin_audit_log me ek row (admin ka kiya kaam, jaise application.cancel).
+	LogAction(ctx context.Context, by, action, ipoID, value string) error
 }
 
-const appSelect = `select a.id::text as id, a.user_id::text as user_id, a.ipo_id::text as ipo_id,
+// AppActions: NSE wale kaam (apply.Service). Nil = apply band.
+type AppActions interface {
+	RefreshFor(ctx context.Context, userID, id string) error
+	CancelFor(ctx context.Context, userID, id string) (pending bool, err error)
+}
+
+// User: ek login kiya hua user. Applications = asli (dry run nahi).
+type User struct {
+	ID            string     `db:"id" json:"id"`
+	Email         *string    `db:"email" json:"email"`
+	Name          *string    `db:"name" json:"name"`
+	CreatedAt     *time.Time `db:"created_at" json:"created_at"`
+	LastSignInAt  *time.Time `db:"last_sign_in_at" json:"last_sign_in_at"`
+	Applications  int64      `db:"applications" json:"applications" doc:"Asli (dry run nahi) applications"`
+	Submitted     int64      `db:"submitted" json:"submitted"`
+	LastAppliedAt *time.Time `db:"last_applied_at" json:"last_applied_at"`
+	Total         int64      `db:"total" json:"-"`
+}
+
+func (s *PGStore) ListUsers(ctx context.Context, q string, limit, offset int) ([]User, int64, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	// shortcut: offset paging + ilike, kuch hazaar users tak theek.
+	rows, err := s.Pool.Query(ctx, `select u.id::text as id, u.email, u.name, u.created_at, u.last_sign_in_at,
+		coalesce(a.n, 0) as applications, coalesce(a.sub, 0) as submitted, a.last as last_applied_at, count(*) over() as total
+		from public.admin_users u
+		left join (select user_id, count(*) filter (where not dry_run) as n,
+		                  count(*) filter (where not dry_run and status = 'submitted') as sub, max(created_at) as last
+		             from public.applications group by user_id) a on a.user_id = u.id
+		where ($1::text = '' or u.email ilike '%' || $1::text || '%' or u.name ilike '%' || $1::text || '%')
+		order by a.last desc nulls last, u.created_at desc, u.id limit $2 offset $3`, q, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	users, err := pgx.CollectRows(rows, pgx.RowToStructByName[User])
+	if err != nil || len(users) == 0 {
+		return nil, 0, err
+	}
+	return users, users[0].Total, nil
+}
+
+func (s *PGStore) LogAction(ctx context.Context, by, action, ipoID, value string) error {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	_, err := s.Pool.Exec(ctx, `insert into public.admin_audit_log (admin_email, action, ipo_id, new_value)
+		values ($1, $2, $3::uuid, $4)`, by, action, ipoID, value)
+	return err
+}
+
+const appSelect = `select a.id::text as id, a.user_id::text as user_id, u.email as user_email, u.name as user_name,
+	a.ipo_id::text as ipo_id,
 	coalesce(p.company_name, '') as company_name, a.symbol, a.application_number, a.status, a.dry_run, a.ca_code,
 	a.amount::float8 as amount, (select max(b.quantity) from public.application_bids b where b.application_id = a.id) as quantity,
 	'XXXXXX' || a.pan_last4 as pan_masked, a.upi_masked, a.fail_code, to_char(a.queued_for, 'YYYY-MM-DD') as queued_for,
@@ -101,9 +158,13 @@ const appSelect = `select a.id::text as id, a.user_id::text as user_id, a.ipo_id
 	a.upi_payment_status, a.upi_pay_reason, a.upi_amt_blocked::float8 as upi_amt_blocked, a.allotted_quantity,
 	a.allotment_price::float8 as allotment_price, a.allotment_checked_at, a.cancel_requested_at, a.created_at, a.updated_at`
 
-// $1 ipo, $2 search (application number ka hissa, symbol, ya PAN ke aakhri 4).
-const appWhere = ` from public.applications a left join public.ipo_public p on p.id = a.ipo_id
+const appFrom = ` from public.applications a left join public.ipo_public p on p.id = a.ipo_id
+	left join public.admin_users u on u.id = a.user_id`
+
+// $1 ipo, $2 search (application number ka hissa, symbol, ya PAN ke aakhri 4), $3 user.
+const appWhere = appFrom + `
 	where ($1::text = '' or a.ipo_id = nullif($1::text, '')::uuid)
+	  and ($3::text = '' or a.user_id = nullif($3::text, '')::uuid)
 	  and ($2::text = '' or a.application_number like '%' || $2::text || '%' or a.symbol = $2::text or a.pan_last4 = $2::text)`
 
 func (s *PGStore) ListApplications(ctx context.Context, f AppFilter) ([]App, int64, map[string]int64, error) {
@@ -111,7 +172,7 @@ func (s *PGStore) ListApplications(ctx context.Context, f AppFilter) ([]App, int
 	defer cancel()
 	q := strings.ToUpper(f.Query)
 	// Ginti status filter ke bina: tabs par har status ka number dikhe.
-	rows, err := s.Pool.Query(ctx, `select a.status, count(*)`+appWhere+` group by a.status`, f.IPOID, q)
+	rows, err := s.Pool.Query(ctx, `select a.status, count(*)`+appWhere+` group by a.status`, f.IPOID, q, f.UserID)
 	if err != nil {
 		return nil, 0, nil, err
 	}
@@ -123,8 +184,8 @@ func (s *PGStore) ListApplications(ctx context.Context, f AppFilter) ([]App, int
 	}
 	// shortcut: offset paging, kuch hazaar applications tak theek; lakhs par keyset (created_at, id) karo.
 	rows, err = s.Pool.Query(ctx, appSelect+`, count(*) over() as total`+appWhere+`
-		and ($3::text = '' or a.status = $3::text)
-		order by a.created_at desc, a.id limit $4 offset $5`, f.IPOID, q, f.Status, f.Limit, f.Offset)
+		and ($4::text = '' or a.status = $4::text)
+		order by a.created_at desc, a.id limit $5 offset $6`, f.IPOID, q, f.UserID, f.Status, f.Limit, f.Offset)
 	if err != nil {
 		return nil, 0, nil, err
 	}
@@ -144,8 +205,7 @@ func (s *PGStore) ListApplications(ctx context.Context, f AppFilter) ([]App, int
 func (s *PGStore) GetApplication(ctx context.Context, id string) (*AppDetail, error) {
 	ctx, cancel := s.ctx(ctx)
 	defer cancel()
-	rows, err := s.Pool.Query(ctx, appSelect+`, 0::bigint as total
-		from public.applications a left join public.ipo_public p on p.id = a.ipo_id where a.id = $1::uuid`, id)
+	rows, err := s.Pool.Query(ctx, appSelect+`, 0::bigint as total`+appFrom+` where a.id = $1::uuid`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -180,11 +240,13 @@ func (s *PGStore) GetApplication(ctx context.Context, id string) (*AppDetail, er
 var (
 	appStatuses = map[string]bool{"": true, "queued": true, "submitting": true, "pending": true, "submitted": true,
 		"failed": true, "cancelled": true}
-	appQueryRe = regexp.MustCompile(`^[A-Za-z0-9&_-]{0,16}$`)
+	appQueryRe  = regexp.MustCompile(`^[A-Za-z0-9&_-]{0,16}$`)
+	userQueryRe = regexp.MustCompile(`^[A-Za-z0-9@.+ -]{0,64}$`) // % aur _ nahi: ilike me seedha jaata hai
 )
 
 type listAppsInput struct {
 	IPOID  string `query:"ipo_id" doc:"Sirf is IPO ki (ipo_public id)"`
+	UserID string `query:"user_id" doc:"Sirf is user ki (Supabase user id)"`
 	Status string `query:"status" doc:"queued | submitting | pending | submitted | failed | cancelled"`
 	Q      string `query:"q" doc:"Application number ka hissa, symbol, ya PAN ke aakhri 4"`
 	Limit  int    `query:"limit" minimum:"1" maximum:"200" default:"50"`
@@ -233,11 +295,14 @@ func registerApplications(g huma.API, service func() (*Service, error)) {
 		if err != nil {
 			return nil, err
 		}
-		f := AppFilter{IPOID: strings.ToLower(strings.TrimSpace(in.IPOID)), Status: in.Status, Query: strings.TrimSpace(in.Q),
+		f := AppFilter{IPOID: strings.ToLower(strings.TrimSpace(in.IPOID)), UserID: strings.ToLower(strings.TrimSpace(in.UserID)), Status: in.Status, Query: strings.TrimSpace(in.Q),
 			Limit: in.Limit, Offset: in.Offset}
 		var bad []apply.FieldError
 		if f.IPOID != "" && !uuidRe.MatchString(f.IPOID) {
 			bad = append(bad, apply.FieldError{Field: "ipo_id", Code: "invalid_ipo_id"})
+		}
+		if f.UserID != "" && !uuidRe.MatchString(f.UserID) {
+			bad = append(bad, apply.FieldError{Field: "user_id", Code: "invalid_user_id"})
 		}
 		if !appStatuses[f.Status] {
 			bad = append(bad, apply.FieldError{Field: "status", Code: "invalid_status"})
@@ -283,4 +348,95 @@ func registerApplications(g huma.API, service func() (*Service, error)) {
 		}
 		return &getAppOutput{CacheControl: noStore, Body: apierr.Envelope[AppDetail]{Data: *d}}, nil
 	})
+
+	// action: refresh / cancel. Dono ke baad taaza detail lautta hai.
+	action := func(name, summary string, run func(ctx context.Context, s *Service, st AppStore, d *AppDetail) error) {
+		huma.Register(g, huma.Operation{
+			OperationID: "admin-" + name + "-application", Method: http.MethodPost, Path: "/applications/{id}/" + name,
+			Summary: summary, Errors: []int{http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
+		}, func(ctx context.Context, in *getAppInput) (*getAppOutput, error) {
+			s, st, err := apps()
+			if err != nil {
+				return nil, err
+			}
+			if s.Actions == nil {
+				return nil, apierr.New(http.StatusServiceUnavailable, "apply_disabled", "IPO apply is not enabled on this server.", nil)
+			}
+			id := strings.ToLower(strings.TrimSpace(in.ID))
+			if !uuidRe.MatchString(id) {
+				return nil, apierr.NotFound("Application not found.")
+			}
+			d, err := st.GetApplication(ctx, id)
+			if errors.Is(err, ErrNotFound) {
+				return nil, apierr.NotFound("Application not found.")
+			}
+			if err != nil {
+				return nil, s.dbErr(ctx, "get application", err)
+			}
+			if err := run(ctx, s, st, d); err != nil {
+				return nil, err
+			}
+			if fresh, err := st.GetApplication(context.WithoutCancel(ctx), id); err == nil {
+				d = fresh
+			}
+			return &getAppOutput{CacheControl: noStore, Body: apierr.Envelope[AppDetail]{Data: *d}}, nil
+		})
+	}
+	action("refresh", "Re-check one application with NSE (at most once in 30 seconds)",
+		func(ctx context.Context, s *Service, _ AppStore, d *AppDetail) error {
+			return s.Actions.RefreshFor(ctx, d.UserID, d.ID)
+		})
+	action("cancel", "Cancel an application on the user's behalf (queued: at once; at NSE: needs CANCEL_ENABLED)",
+		func(ctx context.Context, s *Service, st AppStore, d *AppDetail) error {
+			u, _ := auth.FromContext(ctx)
+			// Pehle audit row; na likhe to cancel bhi nahi.
+			if err := st.LogAction(ctx, u.Email, "application.cancel", d.IPOID, d.ApplicationNumber); err != nil {
+				return s.dbErr(ctx, "audit cancel", err)
+			}
+			_, err := s.Actions.CancelFor(ctx, d.UserID, d.ID)
+			return err
+		})
+
+	huma.Register(g, huma.Operation{
+		OperationID: "admin-list-users", Method: http.MethodGet, Path: "/users",
+		Summary: "Signed-up users with their application counts", Errors: []int{http.StatusUnprocessableEntity},
+	}, func(ctx context.Context, in *listUsersInput) (*listUsersOutput, error) {
+		s, st, err := apps()
+		if err != nil {
+			return nil, err
+		}
+		q := strings.TrimSpace(in.Q)
+		if !userQueryRe.MatchString(q) {
+			return nil, apierr.New(http.StatusUnprocessableEntity, "validation_error", "The request is invalid.",
+				[]apply.FieldError{{Field: "q", Code: "invalid_query"}})
+		}
+		limit := in.Limit
+		if limit == 0 {
+			limit = 50
+		}
+		users, total, err := st.ListUsers(ctx, q, limit, in.Offset)
+		if err != nil {
+			return nil, s.dbErr(ctx, "list users", err)
+		}
+		if users == nil {
+			users = []User{}
+		}
+		return &listUsersOutput{CacheControl: noStore, Body: apierr.Envelope[UserList]{Data: UserList{Items: users, Total: total}}}, nil
+	})
+}
+
+type listUsersInput struct {
+	Q      string `query:"q" doc:"Email ya naam ka hissa"`
+	Limit  int    `query:"limit" minimum:"1" maximum:"200" default:"50"`
+	Offset int    `query:"offset" minimum:"0" default:"0"`
+}
+
+type UserList struct {
+	Items []User `json:"items"`
+	Total int64  `json:"total"`
+}
+
+type listUsersOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         apierr.Envelope[UserList]
 }

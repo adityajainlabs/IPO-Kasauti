@@ -228,7 +228,7 @@ func TestCORSAllowsOnlyConfiguredOrigins(t *testing.T) {
 	if allowed.Code != 200 || allowed.Header().Get("Access-Control-Allow-Origin") != "https://app.example.com" {
 		t.Fatalf("allowed preflight: %d %v", allowed.Code, allowed.Header())
 	}
-	if allowed.Header().Get("Access-Control-Allow-Methods") != "GET, PUT" || allowed.Header().Get("Access-Control-Max-Age") != "600" {
+	if allowed.Header().Get("Access-Control-Allow-Methods") != "GET, PUT, POST" || allowed.Header().Get("Access-Control-Max-Age") != "600" {
 		t.Fatalf("preflight headers %v", allowed.Header())
 	}
 

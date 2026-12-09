@@ -6,13 +6,17 @@ const STATUSES = ['', 'queued', 'submitting', 'pending', 'submitted', 'failed', 
 const PAGE = 50
 const DP: Record<string, string> = { P: 'Pending', S: 'Verified', F: 'Failed' }
 
-const listPath = (f: { ipo: string; status: string; q: string }, limit: number, offset: number) =>
-  '/admin/applications?' + new URLSearchParams({ ipo_id: f.ipo, status: f.status, q: f.q, limit: String(limit), offset: String(offset) })
+const listPath = (f: { ipo: string; user: string; status: string; q: string }, limit: number, offset: number) =>
+  '/admin/applications?' +
+  new URLSearchParams({ ipo_id: f.ipo, user_id: f.user, status: f.status, q: f.q, limit: String(limit), offset: String(offset) })
+
+/** Naam, warna email, warna user id ka shuru. */
+const who = (a: App) => a.user_name ?? a.user_email ?? a.user_id.slice(0, 8)
 
 /** NSE/queue ne jo wajah di; na ho to khaali. */
 const reason = (a: App) => a.nse_reason ?? a.fail_code?.replaceAll('_', ' ') ?? ''
 
-export function Applications({ ipos, ipo, setIpo }: { ipos: Ipo[]; ipo: string; setIpo: (id: string) => void }) {
+export function Applications({ ipos, ipo, user, setFilter }: { ipos: Ipo[]; ipo: string; user: string; setFilter: (ipo: string, user: string) => void }) {
   const [status, setStatus] = useState('')
   const [typed, setTyped] = useState('')
   const [q, setQ] = useState('')
@@ -20,8 +24,8 @@ export function Applications({ ipos, ipo, setIpo }: { ipos: Ipo[]; ipo: string; 
   const [open, setOpen] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
 
-  useEffect(() => setPage(0), [ipo, status, q])
-  const list = useLoad(() => api<AppList>(listPath({ ipo, status, q }, PAGE, page * PAGE)), [ipo, status, q, page])
+  useEffect(() => setPage(0), [ipo, user, status, q])
+  const list = useLoad(() => api<AppList>(listPath({ ipo, user, status, q }, PAGE, page * PAGE)), [ipo, user, status, q, page])
   const d = list.data
   const all = d ? Object.values(d.counts).reduce((a, b) => a + b, 0) : 0
   const pages = d ? Math.max(1, Math.ceil(d.total / PAGE)) : 1
@@ -32,13 +36,13 @@ export function Applications({ ipos, ipo, setIpo }: { ipos: Ipo[]; ipo: string; 
       const rows: App[] = []
       // 200 ki kishton me; 20,000 par ruk jao (browser ke liye kaafi).
       for (let off = 0; off < 20000; off += 200) {
-        const r = await api<AppList>(listPath({ ipo, status, q }, 200, off))
+        const r = await api<AppList>(listPath({ ipo, user, status, q }, 200, off))
         rows.push(...r.items)
         if (rows.length >= r.total || r.items.length === 0) break
       }
       const cols: [string, (a: App) => unknown][] = [
         ['Application number', (a) => a.application_number], ['Symbol', (a) => a.symbol], ['Company', (a) => a.company_name],
-        ['Status', (a) => a.status], ['Dry run', (a) => (a.dry_run ? 'yes' : 'no')], ['Quantity', (a) => a.quantity],
+        ['User name', (a) => a.user_name], ['User email', (a) => a.user_email], ['Status', (a) => a.status], ['Dry run', (a) => (a.dry_run ? 'yes' : 'no')], ['Quantity', (a) => a.quantity],
         ['Amount', (a) => a.amount], ['PAN', (a) => a.pan_masked], ['UPI', (a) => a.upi_masked],
         ['NSE status', (a) => a.nse_status], ['Reason', reason], ['DP verification', (a) => DP[a.dp_ver_status ?? ''] ?? ''],
         ['UPI amount blocked', (a) => a.upi_amt_blocked], ['Allotted quantity', (a) => a.allotted_quantity],
@@ -69,7 +73,7 @@ export function Applications({ ipos, ipo, setIpo }: { ipos: Ipo[]; ipo: string; 
       }
     >
       <div className="filters">
-        <select value={ipo} onChange={(e) => setIpo(e.target.value)} aria-label="IPO">
+        <select value={ipo} onChange={(e) => setFilter(e.target.value, user)} aria-label="IPO">
           <option value="">All IPOs</option>
           {ipos.map((i) => (
             <option key={i.id} value={i.id}>{i.company_name}{i.symbol ? ` (${i.symbol})` : ''}</option>
@@ -87,6 +91,13 @@ export function Applications({ ipos, ipo, setIpo }: { ipos: Ipo[]; ipo: string; 
         </form>
       </div>
 
+      {user && (
+        <p className="sub lead">
+          Showing one user: <strong>{d?.items[0] ? `${who(d.items[0])}${d.items[0].user_name && d.items[0].user_email ? ` (${d.items[0].user_email})` : ''}` : user}</strong>{' '}
+          <button className="link" onClick={() => setFilter(ipo, '')}>Show all users</button>
+        </p>
+      )}
+
       <div className="tabs" role="tablist">
         {STATUSES.map((s) => (
           <button key={s} role="tab" aria-selected={status === s} className={status === s ? 'on' : ''} onClick={() => setStatus(s)}>
@@ -100,7 +111,7 @@ export function Applications({ ipos, ipo, setIpo }: { ipos: Ipo[]; ipo: string; 
         <table>
           <thead>
             <tr>
-              <th>Application no.</th><th>IPO</th><th>Status</th><th className="r">Qty</th><th className="r">Amount</th>
+              <th>Application no.</th><th>User</th><th>IPO</th><th>Status</th><th className="r">Qty</th><th className="r">Amount</th>
               <th>PAN</th><th>UPI</th><th>DP check</th><th className="r">Allotted</th><th>Applied</th>
             </tr>
           </thead>
@@ -108,6 +119,7 @@ export function Applications({ ipos, ipo, setIpo }: { ipos: Ipo[]; ipo: string; 
             {d?.items.map((a) => (
               <tr key={a.id} onClick={() => setOpen(a.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setOpen(a.id)}>
                 <td className="mono">{a.application_number}</td>
+                <td>{who(a)}{a.user_name && a.user_email && <div className="sub">{a.user_email}</div>}</td>
                 <td>{a.symbol}<div className="sub">{a.company_name}</div></td>
                 <td>
                   <Badge value={a.status} /> {a.dry_run && <Badge value="dry" label="dry run" />}
@@ -117,15 +129,15 @@ export function Applications({ ipos, ipo, setIpo }: { ipos: Ipo[]; ipo: string; 
                 <td className="r">{rupees(a.amount)}</td>
                 <td className="mono">{a.pan_masked}</td>
                 <td>{a.upi_masked}</td>
-                <td>{a.dp_ver_status ? <Badge value={a.dp_ver_status} label={DP[a.dp_ver_status]} /> : '—'}</td>
+                <td>{a.dp_ver_status && !a.dry_run ? <Badge value={a.dp_ver_status} label={DP[a.dp_ver_status]} /> : '—'}</td>
                 <td className="r">{num(a.allotted_quantity)}</td>
                 <td className="nowrap">{when(a.created_at)}</td>
               </tr>
             ))}
             {d && d.items.length === 0 && (
-              <tr className="empty"><td colSpan={10}>No applications match these filters.</td></tr>
+              <tr className="empty"><td colSpan={11}>No applications match these filters.</td></tr>
             )}
-            {!d && list.loading && <tr className="empty"><td colSpan={10}>Loading…</td></tr>}
+            {!d && list.loading && <tr className="empty"><td colSpan={11}>Loading…</td></tr>}
           </tbody>
         </table>
       </div>
@@ -136,14 +148,32 @@ export function Applications({ ipos, ipo, setIpo }: { ipos: Ipo[]; ipo: string; 
           <button disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Next</button>
         </div>
       )}
-      {open && <Detail id={open} onClose={() => setOpen(null)} />}
+      {open && <Detail id={open} onClose={() => setOpen(null)} onChanged={list.reload} />}
     </Page>
   )
 }
 
-function Detail({ id, onClose }: { id: string; onClose: () => void }) {
+function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const one = useLoad(() => api<AppDetail>(`/admin/applications/${id}`), [id])
   const a = one.data
+  const [busy, setBusy] = useState('')
+  const [failed, setFailed] = useState('')
+
+  /** refresh = NSE se dobara poochho; cancel = user ki taraf se cancel. */
+  async function act(name: 'refresh' | 'cancel') {
+    if (name === 'cancel' && !confirm(`Cancel application ${a?.application_number}? If it is already at NSE, the bids are withdrawn there. This cannot be undone.`)) return
+    setBusy(name)
+    setFailed('')
+    try {
+      await api<AppDetail>(`/admin/applications/${id}/${name}`, { method: 'POST' })
+    } catch (e) {
+      setFailed((e as Error).message)
+    } finally {
+      setBusy('')
+      one.reload()
+      onChanged()
+    }
+  }
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     addEventListener('keydown', esc)
@@ -152,6 +182,8 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
 
   const rows: [string, React.ReactNode][] = a
     ? [
+        ['User', a.user_name ?? '—'],
+        ['User email', a.user_email ?? '—'],
         ['IPO', `${a.company_name} (${a.symbol})`],
         ['Category', a.ca_code],
         ['Amount', rupees(a.amount)],
@@ -183,10 +215,16 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
             {a && <><Badge value={a.status} /> {a.dry_run && <Badge value="dry" label="dry run" />}</>}
           </div>
           <div className="row">
-            <button onClick={one.reload} disabled={one.loading}>Refresh</button>
+            {a && !a.dry_run && (a.status === 'pending' || a.status === 'submitted') && (
+              <button onClick={() => act('refresh')} disabled={!!busy}>{busy === 'refresh' ? 'Checking…' : 'Re-check with NSE'}</button>
+            )}
+            {a && (a.status === 'queued' || a.status === 'submitted') && (
+              <button className="danger" onClick={() => act('cancel')} disabled={!!busy}>{busy === 'cancel' ? 'Cancelling…' : 'Cancel application'}</button>
+            )}
             <button onClick={onClose}>Close</button>
           </div>
         </header>
+        {failed && <ErrorBox message={failed} />}
         {one.error && <ErrorBox message={one.error} onRetry={one.reload} />}
         {!a && one.loading && <p className="sub">Loading…</p>}
         {a && (

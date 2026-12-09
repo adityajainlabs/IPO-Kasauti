@@ -12,7 +12,7 @@ import (
 // disallowed preflight answered with 400.
 
 var (
-	corsAllowMethods = []string{"GET", "PUT"}
+	corsAllowMethods = []string{"GET", "PUT", "POST"}
 	corsAllowHeaders = []string{"Accept", "Accept-Language", "Authorization", "Content-Type", RequestIDHeader}
 )
 

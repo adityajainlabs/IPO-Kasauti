@@ -333,7 +333,7 @@ func (f *fakeAdminStore) GetApplication(_ context.Context, id string) (*admin.Ap
 		return nil, admin.ErrNotFound
 	}
 	ref := "1234567890123456"
-	return &admin.AppDetail{App: admin.App{ID: id, ApplicationNumber: "JBL121690001", Status: "submitted"},
+	return &admin.AppDetail{App: admin.App{ID: id, UserID: adminUser, IPOID: adminIPO, ApplicationNumber: "JBL121690001", Status: "submitted"},
 		Bids:   []admin.AppBid{{BidNo: 1, Quantity: 98, AtCutOff: true, BidReferenceNumber: &ref}},
 		Events: []admin.AppEvent{{ID: 1, Kind: "apply.sent", Payload: map[string]any{"symbol": "X"}}}}, nil
 }
@@ -366,6 +366,78 @@ func TestAdminApplications(t *testing.T) {
 	// Admin nahi: 403.
 	other, _ := adminApp(t, "dev@example.com", "boss@gmail.com")
 	if rec := other.send(t, "GET", "/api/v1/admin/applications", ""); rec.Code != 403 {
+		t.Fatalf("non-admin: %d", rec.Code)
+	}
+}
+
+func (f *fakeAdminStore) ListUsers(_ context.Context, q string, limit, offset int) ([]admin.User, int64, error) {
+	email, name := "asha@example.com", "Asha Rao"
+	f.lastFilter = admin.AppFilter{Query: q, Limit: limit, Offset: offset}
+	return []admin.User{{ID: adminUser, Email: &email, Name: &name, Applications: 2, Submitted: 1}}, 1, nil
+}
+
+func (f *fakeAdminStore) LogAction(_ context.Context, by, action, ipoID, value string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.audit = append(f.audit, admin.AuditEntry{AdminEmail: by, Action: action, IPOID: &ipoID, NewValue: &value})
+	return nil
+}
+
+const adminUser = "55555555-5555-4555-8555-555555555555"
+
+// fakeActions: apply.Service ki jagah.
+type fakeActions struct {
+	refreshed, cancelled []string
+	cancelErr            error
+}
+
+func (f *fakeActions) RefreshFor(_ context.Context, userID, id string) error {
+	f.refreshed = append(f.refreshed, userID+"/"+id)
+	return nil
+}
+
+func (f *fakeActions) CancelFor(_ context.Context, userID, id string) (bool, error) {
+	f.cancelled = append(f.cancelled, userID+"/"+id)
+	return false, f.cancelErr
+}
+
+func TestAdminUsersAndActions(t *testing.T) {
+	a, st := adminApp(t, "dev@example.com", "dev@example.com")
+	rec := a.send(t, "GET", "/api/v1/admin/users?q=asha&limit=10", "")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"email":"asha@example.com"`) ||
+		!strings.Contains(rec.Body.String(), `"total":1`) || st.lastFilter.Query != "asha" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := a.send(t, "GET", "/api/v1/admin/users?q=a%25b", ""); rec.Code != 422 {
+		t.Fatalf("bad q: %d", rec.Code)
+	}
+	if rec := a.send(t, "GET", "/api/v1/admin/applications?user_id=nope", ""); rec.Code != 422 {
+		t.Fatalf("bad user_id: %d", rec.Code)
+	}
+
+	// Apply band: actions 503, kuch nahi likha.
+	if rec := a.send(t, "POST", "/api/v1/admin/applications/"+adminAppID+"/cancel", ""); rec.Code != 503 || len(st.audit) != 0 {
+		t.Fatalf("no apply: %d audit %d", rec.Code, len(st.audit))
+	}
+	act := &fakeActions{}
+	a.Admin.Actions = act
+	if rec := a.send(t, "POST", "/api/v1/admin/applications/"+adminAppID+"/refresh", ""); rec.Code != 200 ||
+		len(act.refreshed) != 1 || len(st.audit) != 0 {
+		t.Fatalf("refresh: %d %s", rec.Code, rec.Body)
+	}
+	rec = a.send(t, "POST", "/api/v1/admin/applications/"+adminAppID+"/cancel", "")
+	if rec.Code != 200 || len(act.cancelled) != 1 || act.cancelled[0] != adminUser+"/"+adminAppID {
+		t.Fatalf("cancel: %d %s %v", rec.Code, rec.Body, act.cancelled)
+	}
+	if len(st.audit) != 1 || st.audit[0].Action != "application.cancel" || st.audit[0].AdminEmail != "dev@example.com" ||
+		*st.audit[0].NewValue != "JBL121690001" {
+		t.Fatalf("audit %+v", st.audit)
+	}
+	if rec := a.send(t, "POST", "/api/v1/admin/applications/"+adminIPO+"/cancel", ""); rec.Code != 404 || len(act.cancelled) != 1 {
+		t.Fatalf("missing: %d", rec.Code)
+	}
+	other, _ := adminApp(t, "dev@example.com", "boss@gmail.com")
+	if rec := other.send(t, "POST", "/api/v1/admin/applications/"+adminAppID+"/cancel", ""); rec.Code != 403 {
 		t.Fatalf("non-admin: %d", rec.Code)
 	}
 }

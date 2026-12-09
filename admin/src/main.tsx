@@ -5,15 +5,17 @@ import { Applications } from './Applications'
 import { Audit } from './Audit'
 import { Ipos } from './Ipos'
 import { ErrorBox, useLoad } from './ui'
+import { Users } from './Users'
 import './styles.css'
 
-const NAV = [['applications', 'Applications'], ['ipos', 'IPOs & series'], ['audit', 'Audit log']] as const
+const NAV = [['applications', 'Applications'], ['users', 'Users'], ['ipos', 'IPOs & series'], ['audit', 'Audit log']] as const
 
-/** #/applications?ipo=<id> jaisa chhota hash router. */
+/** #/applications?ipo=<id>&user=<id> jaisa chhota hash router. */
 function useRoute() {
   const read = () => {
     const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?')
-    return { page: NAV.some((n) => n[0] === path) ? path : 'applications', ipo: new URLSearchParams(query).get('ipo') ?? '' }
+    const p = new URLSearchParams(query)
+    return { page: NAV.some((n) => n[0] === path) ? path : 'applications', ipo: p.get('ipo') ?? '', user: p.get('user') ?? '' }
   }
   const [route, set] = useState(read)
   useEffect(() => {
@@ -43,12 +45,14 @@ function Shell({ me }: { me: Me }) {
       </nav>
       <main>
         {route.page === 'applications' && (
-          <Applications ipos={list} ipo={route.ipo} setIpo={(id) => (location.hash = id ? `#/applications?ipo=${id}` : '#/applications')} />
+          <Applications ipos={list} ipo={route.ipo} user={route.user}
+            setFilter={(ipo, user) => (location.hash = '#/applications?' + new URLSearchParams({ ...(ipo && { ipo }), ...(user && { user }) }))} />
         )}
         {route.page === 'ipos' && (
           <Ipos ipos={list} error={ipos.error} loading={ipos.loading} reload={ipos.reload}
             showApps={(id) => (location.hash = `#/applications?ipo=${id}`)} />
         )}
+        {route.page === 'users' && <Users showApps={(id) => (location.hash = `#/applications?user=${id}`)} />}
         {route.page === 'audit' && <Audit ipos={list} />}
       </main>
     </div>

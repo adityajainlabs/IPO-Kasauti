@@ -124,6 +124,9 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 		}
 		a.Admin = &admin.Service{Store: &admin.PGStore{Pool: pool, Timeout: timeout},
 			DefaultPrefix: s.Apply.NumberPrefix, Log: logging.Named(root, "app.admin")}
+		if a.Apply != nil {
+			a.Admin.Actions = a.Apply
+		}
 	}
 
 	installHumaErrors(a.errorLog)

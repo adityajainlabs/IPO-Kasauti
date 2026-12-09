@@ -32,6 +32,9 @@ func integration(t *testing.T) (*PGStore, *pgxpool.Pool) {
 	if err := super.QueryRow(ctx, `select to_regclass('public.ipo_settings') is not null`).Scan(&ok); err != nil || !ok {
 		t.Skip("20261212000000 not applied")
 	}
+	if err := super.QueryRow(ctx, `select to_regclass('public.admin_users') is not null`).Scan(&ok); err != nil || !ok {
+		t.Skip("20261215000000 not applied")
+	}
 	cfg, _ := pgxpool.ParseConfig(url)
 	cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
 		_, err := c.Exec(ctx, "set role ipo_app")
@@ -244,5 +247,35 @@ func TestIntegrationApplications(t *testing.T) {
 	}
 	if _, err := st.GetApplication(ctx, itIPO); !errors.Is(err, ErrNotFound) {
 		t.Fatal("missing:", err)
+	}
+
+	// Users: admin_users view (20261215000000) se naam/email, user filter, audit row.
+	const uid = "cccccccc-0000-4000-8000-000000000009"
+	if _, err := super.Exec(ctx, `insert into auth.users (id, email, raw_user_meta_data) values ($1, 'asha.it@example.com',
+		'{"full_name":"Asha Integration"}') on conflict (id) do nothing`, uid); err != nil {
+		t.Skip("auth.users nahi likh sake: ", err)
+	}
+	t.Cleanup(func() { super.Exec(context.Background(), `delete from auth.users where id = $1`, uid) }) //nolint:errcheck
+	apps, _, _, err = st.ListApplications(ctx, AppFilter{UserID: uid, Limit: 10})
+	if err != nil || len(apps) != 1 || apps[0].UserEmail == nil || *apps[0].UserEmail != "asha.it@example.com" ||
+		*apps[0].UserName != "Asha Integration" {
+		t.Fatalf("user join: %v %+v", err, apps)
+	}
+	if apps, _, _, _ = st.ListApplications(ctx, AppFilter{UserID: itIPO, Limit: 10}); len(apps) != 0 {
+		t.Fatal("user filter")
+	}
+	users, n, err := st.ListUsers(ctx, "asha.it", 10, 0)
+	if err != nil || n != 1 || len(users) != 1 || users[0].Applications != 1 || users[0].Submitted != 1 || users[0].LastAppliedAt == nil {
+		t.Fatalf("users: %v %d %+v", err, n, users)
+	}
+	if users, n, err = st.ListUsers(ctx, "nobody-like-this", 10, 0); err != nil || n != 0 || len(users) != 0 {
+		t.Fatal("users empty:", err, n)
+	}
+	if err := st.LogAction(ctx, "admin@example.com", "application.cancel", itIPO, "ZZADM00000000001"); err != nil {
+		t.Fatal(err)
+	}
+	log, _ := st.Audit(ctx, 1)
+	if len(log) != 1 || log[0].Action != "application.cancel" || *log[0].NewValue != "ZZADM00000000001" {
+		t.Fatalf("audit %+v", log)
 	}
 }

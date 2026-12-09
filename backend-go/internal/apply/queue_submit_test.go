@@ -163,3 +163,22 @@ func detailCodes(err error) string {
 	b, _ := json.Marshal(err)
 	return string(b)
 }
+
+// Admin ki taraf se: user ka allowlist nahi dekhta, par sirf usi user ki application.
+func TestCancelForAdmin(t *testing.T) {
+	s, st, nse := queueService(t, "2026-12-08 11:00")
+	r, err := s.Submit(context.Background(), alice, "key-00000001", body())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CancelFor(context.Background(), bob.ID, r.App.ID); apiCode(err) != "not_found" {
+		t.Fatal("doosre user ki id se:", err)
+	}
+	if err := s.RefreshFor(context.Background(), alice.ID, r.App.ID); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := s.CancelFor(context.Background(), alice.ID, r.App.ID)
+	if err != nil || pending || st.apps[r.App.ID].Status != "cancelled" || nse.adds.Load() != 0 {
+		t.Fatal(err, pending, st.apps[r.App.ID].Status)
+	}
+}

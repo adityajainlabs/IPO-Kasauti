@@ -6,7 +6,7 @@ export function Audit({ ipos }: { ipos: Ipo[] }) {
   const name = (id: string | null) => ipos.find((i) => i.id === id)?.company_name ?? id ?? '—'
   return (
     <Page title="Audit log" actions={<button onClick={log.reload} disabled={log.loading}>Refresh</button>}>
-      <p className="sub lead">Every change to a prefix or number series, newest first. Rows can never be edited or deleted.</p>
+      <p className="sub lead">Every change to a prefix or number series, and every admin cancel, newest first. Rows can never be edited or deleted.</p>
       {log.error && <ErrorBox message={log.error} onRetry={log.reload} />}
       <div className="card tablewrap">
         <table>

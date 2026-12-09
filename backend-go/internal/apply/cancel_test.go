@@ -164,3 +164,19 @@ func TestHTTPCancel(t *testing.T) {
 		t.Fatal(resp.Code)
 	}
 }
+
+// Admin refresh: GET NSE nahi chhoota, RefreshFor turant fetch karta hai.
+func TestRefreshForFetchesNow(t *testing.T) {
+	nse := &fakeNSE{}
+	s, st, _ := newService(t, nse)
+	a := pendingApp(st, 1, 5*time.Minute, func(a *Application) { a.Status = "submitted" })
+	nse.fetchFn = func() ([]eipo.Transaction, error) {
+		return []eipo.Transaction{{ApplicationNumber: eipo.Text(a.Number), Status: "success", DPVerStatusFlag: "S"}}, nil
+	}
+	if err := s.RefreshFor(context.Background(), alice.ID, a.ID); err != nil || nse.fetches.Load() != 1 {
+		t.Fatal(err, nse.fetches.Load())
+	}
+	if got := st.apps[a.ID]; got.Status != "submitted" || got.DPVerStatus == nil || *got.DPVerStatus != "S" {
+		t.Fatalf("%+v", got)
+	}
+}

@@ -619,3 +619,17 @@ Per-IPO number range from the merchant banker (`docs/admin.md` §6).
   first; refuses while a series is set unless `set ipo_kasauti.drop_number_series = 'yes';`).
 - Run against a local Postgres 18 only (migration, rollback, re-apply), not against Supabase. Static
   test: `TestSeriesMigrationText`. DB tests: `TestIntegrationSeries`, `TestIntegrationSeriesNumbers`.
+
+## 18. Admin users view (`20261215000000`)
+
+`public.admin_users`: a view over `auth.users` with only `id, email, name, created_at, last_sign_in_at`
+(`name` = Google `full_name` / `name` from `raw_user_meta_data`). The admin dashboard uses it to show who
+applied (`docs/admin.md` §7).
+
+- Owner-rights view (not `security_invoker`), so `ipo_app` needs nothing on the `auth` schema.
+- `select` for `ipo_app` only; `anon`, `authenticated`, `ipo_api`, `service_role` get nothing (the
+  migration's DO block checks this), so PostgREST does not expose it.
+- Apply before deploying the server: `GET /admin/applications` joins this view.
+- Rollback: `supabase/scripts/rollback_20261215000000_admin_users_view.sql` (deploy the old server first).
+- Run against a local Postgres 18 only (with a stand-in `auth.users`), not against Supabase.
+  DB test: `TestIntegrationApplications`.

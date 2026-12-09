@@ -29,6 +29,7 @@ var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 // Service: admin ka kaam. DefaultPrefix = APPLICATION_NUMBER_PREFIX (apply band ho to khaali).
 type Service struct {
 	Store         Store
+	Actions       AppActions // nil = apply band (refresh/cancel 503)
 	DefaultPrefix string
 	Log           *slog.Logger
 }
