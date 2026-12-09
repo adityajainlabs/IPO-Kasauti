@@ -256,12 +256,12 @@ class _BottomNav extends StatelessWidget {
     final tabs = [
       ('home', s.l.home, 'home'),
       ('ipos', s.l.ipos, 'trend'),
-      ('calendar', s.l.nCal, 'calendar'),
+      ('pans', s.l.nPans, 'card'),
       ('allot', s.l.applied, 'allot'),
       ('profile', s.l.nProfile, 'profile'),
     ];
     // Andar ki screens apne tab ko roshan rakhti hain.
-    bool on(String k) => s.screen == k || (k == 'allot' && s.screen == 'app') || (k == 'profile' && (s.screen == 'pans' || s.screen == 'admin'));
+    bool on(String k) => s.screen == k || (k == 'allot' && s.screen == 'app') || (k == 'profile' && s.screen == 'admin');
     final p = s.pal;
     return Container(
       height: 60,
@@ -275,7 +275,7 @@ class _BottomNav extends StatelessWidget {
           for (final (k, label, icon) in tabs)
             Expanded(
               child: Btn(
-                onTap: () => s.go(k),
+                onTap: () => k == 'pans' ? s.openPans() : s.go(k),
                 selected: on(k),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

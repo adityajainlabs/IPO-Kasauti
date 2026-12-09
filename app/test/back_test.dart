@@ -1,6 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ipolagao/apply/apply_draft.dart';
-import 'package:ipolagao/pans/pan_store.dart';
 import 'package:ipolagao/state.dart';
 
 import 'widget_test.dart' show loadFonts, pumpApp;
@@ -44,27 +42,12 @@ void main() {
     });
   });
 
-  test('picking a saved PAN fills its UPI; a toast does not break the apply form', () async {
-    final s = AppState();
-    final d = ApplyDraft('x')..pick(const SavedPan('u', 'Asha', 'ABCPE1234F', upi: 'asha@okhdfc'));
-    expect(d.upi.text, 'asha@okhdfc');
-    d
-      ..pick(const SavedPan('v', 'Dev', 'ABCPE1234G')) // bina UPI wala PAN likha hua UPI nahi mitata
-      ..dispose();
-    s
+  test('a toast does not break the apply form; PANs tab remembers where to go back', () async {
+    final s = AppState()
       ..openApply()
       ..toast('saved');
-    // Apply me bhara UPI/demat saved PAN se alag: save karne ka option; save ke baad nahi.
-    const pn = SavedPan('k', 'Asha', 'ABCPE1234F');
-    await s.putPan(pn);
-    s.draft!
-      ..pick(pn)
-      ..dep = 'CDSL'
-      ..bo.text = '1234567890123456'
-      ..upi.text = 'new@okhdfc';
-    final keep = s.draftPan!;
-    expect((keep.id, keep.pan, keep.upi, keep.boId), (pn.id, pn.pan, 'new@okhdfc', '1234567890123456'));
-    expect(PanRules.check(keep, s.pans), isEmpty);
-    s.draft!.upi.addListener(() {}); // pehle toast draft ke controllers dispose kar deta tha (yahan assert phat-ta)
+    s.draft!.price.addListener(() {}); // pehle toast draft ke controllers dispose kar deta tha (yahan assert phat-ta)
+    s.openPans();
+    expect((s.screen, s.goBack(), s.screen), ('pans', true, 'apply'));
   });
 }

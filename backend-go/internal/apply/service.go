@@ -24,7 +24,7 @@ const (
 	fetchTimeout     = 10 * time.Second
 	recheckEvery     = 30 * time.Second // ek application par fetch: 30s me ek
 	notFoundFailedIn = 10 * time.Minute // pending + itni der NSE par nahi = failed
-	perUserPerHour   = 10
+	perUserPerHour   = 60               // parivaar ke kai PAN x kai IPO ek saath
 	listLimit        = 50
 )
 
@@ -116,7 +116,7 @@ func errValidation(details []FieldError) *apierr.Error {
 	return apierr.New(http.StatusUnprocessableEntity, "validation_error", "The request is invalid.", details)
 }
 
-// allow: per user 10 nayi koshish ghante me (replay nahi gine jaate).
+// allow: per user 60 nayi koshish ghante me (replay nahi gine jaate).
 func (s *Service) allow(userID string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -233,7 +233,7 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 		return nil, apierr.Internal()
 	case errors.Is(err, ErrActiveExists):
 		return nil, apierr.New(http.StatusConflict, "application_exists",
-			"An application for this IPO (this account or this PAN) is already active.", nil)
+			"An application for this IPO with this PAN is already active.", nil)
 	case errors.Is(err, ErrNumberUnavailable):
 		return nil, s.numberErr(ctx, ipo.ID, prefix)
 	case err != nil:

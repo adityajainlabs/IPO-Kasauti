@@ -633,3 +633,16 @@ applied (`docs/admin.md` §7).
 - Rollback: `supabase/scripts/rollback_20261215000000_admin_users_view.sql` (deploy the old server first).
 - Run against a local Postgres 18 only (with a stand-in `auth.users`), not against Supabase.
   DB test: `TestIntegrationApplications`.
+
+## 19. Many PANs per account in one IPO (`20261216000000`)
+
+The app now applies with every saved PAN at once, one application per PAN.
+
+- Drops `applications_one_active_per_user_ipo` (one active application per user per IPO).
+- `applications_one_active_per_pan_ipo` stays: the same PAN cannot have two active applications in
+  one IPO, whichever account sends it. `409 application_exists` now means only this.
+- Apply before shipping the new app: without it the second PAN of the same account gets 409.
+- The per-user rate limit went from 10 to 60 new attempts an hour (`perUserPerHour`).
+- Rollback: `supabase/scripts/rollback_20261216000000_applications_many_pans_per_user.sql` (fails while
+  any user has two active applications in one IPO).
+- Run against a local Postgres 18 only. DB test: `TestIntegrationStoreLifecycle`.

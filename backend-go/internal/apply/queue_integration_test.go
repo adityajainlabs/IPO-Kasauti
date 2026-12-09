@@ -31,8 +31,8 @@ func TestIntegrationQueueStore(t *testing.T) {
 	if a.Status != "queued" || a.QueuedFor == nil || a.QueuedFor.Format("2006-01-02") != "2026-12-09" {
 		t.Fatalf("%+v", a)
 	}
-	// Queued bhi "ek chalti" me gini jaati hai.
-	if _, err := st.Create(ctx, mk(alice.ID, "key-que-0002", "ABCPE9999F")); !errors.Is(err, ErrActiveExists) {
+	// Queued bhi "ek PAN, ek IPO me ek chalti" me gini jaati hai (doosra user, wahi PAN).
+	if _, err := st.Create(ctx, mk(bob.ID, "key-que-0002", "ABCPE1234F")); !errors.Is(err, ErrActiveExists) {
 		t.Fatal(err)
 	}
 	refs, err := st.DueQueued(ctx, day, QueueCursor{}, 10)

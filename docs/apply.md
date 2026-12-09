@@ -102,7 +102,7 @@ ghante me max 30 login; har login se pehle `.eipo_login_failures` (24 ghante me 
 1. Login + switch + allowlist (403). Header `Idempotency-Key` (8-64 `[A-Za-z0-9_-]`).
 2. Wahi key pehle aa chuki: body same = wahi application (200, `Idempotent-Replayed: true`, naya
    order nahi, window band ho to bhi); body alag = 422 `idempotency_key_reused`.
-3. Per user 10 nayi koshish ghante me (429; process ke andar, ek instance ke liye).
+3. Per user 60 nayi koshish ghante me (429; process ke andar, ek instance ke liye).
 4. Validation, NSE se pehle (422; `details` me sirf field aur code, value kabhi nahi):
    - investor: PAN `[A-Z]{5}[0-9]{4}[A-Z]` aur 4th akshar `P`; NSDL: `dp_id` `IN` + 6 ank,
      `client_ben_id` 8 ank; CDSL: `client_ben_id` 16 ank, `dp_id` nahi; UPI `naam@handle` (45 tak);
@@ -117,7 +117,8 @@ ghante me max 30 login; har login se pehle `.eipo_login_failures` (24 ghante me 
      `lastDayEndTime` (SME me 16:00). `QUEUE_ENABLED` par samay ke bahar = queue (neeche), baaki
      saari jaanch waisi hi.
 5. DB me `pending` row (investor data encrypted, `pan_hmac`, bids, `application.created` event),
-   **commit**. Ek user ya ek PAN ki ek IPO me pehle se chalti application = 409 `application_exists`
+   **commit**. Ek PAN ki ek IPO me pehle se chalti application = 409 `application_exists` (ek user kai PAN se
+   apply kar sakta hai, `20261216000000`)
    (dry run rows nahi gini jaati).
 6. NSE `transactions/add` **ek baar** (15 s). App ka connection toot jaaye to bhi nateeja save hota hai.
 

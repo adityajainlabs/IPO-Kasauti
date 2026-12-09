@@ -13,36 +13,45 @@ class ApplyDraft {
 
   int lots = 0; // 0 = abhi minimum par set nahi
   bool cutOff = true;
-  String? panId;
-  String dep = 'CDSL';
-  final price = TextEditingController(), name = TextEditingController(), dp = TextEditingController();
-  final bo = TextEditingController(), upi = TextEditingController();
+  final price = TextEditingController();
 
-  /// Field → galti ka code (form ke keys: qty, price, pan, name, dep, dp, bo, upi, general).
+  /// Chune hue PAN (id). null = user ne chheda nahi: saare taiyaar PAN.
+  Set<String>? picked;
+
+  /// Field → galti ka code (form ke keys: qty, price, pan, general).
   Map<String, String> errs = {};
 
-  /// Server ka koi aur error (friendlyError se dikhta hai).
+  /// Server ka koi aur error jo sab PAN par lagta hai (friendlyError se dikhta hai).
   Object? error;
 
-  /// Kamyaab apply ka nateeja.
-  ApplyResult? result;
+  /// Is baar jin PAN (id) ke liye bheja; khaali = abhi form dikh raha hai.
+  List<String> sent = [];
 
-  void dispose() {
-    for (final c in [price, name, dp, bo, upi]) {
-      c.dispose();
-    }
+  /// PAN id → kamyaab nateeja, ya galti.
+  final results = <String, ApplyResult>{};
+  final failed = <String, Object>{};
+
+  void dispose() => price.dispose();
+
+  /// Is PAN se apply kyun nahi ho sakta (code), ya null = taiyaar. Details Saved PANs me bharte hain.
+  static String? problem(SavedPan p) {
+    if (!PanRules.pan.hasMatch(p.pan)) return 'invalid_pan';
+    if (p.pan[3] != 'P') return 'pan_not_individual';
+    if (!_nameOk.hasMatch(p.name.trim())) return 'invalid_client_name';
+    if (!p.hasDemat) return 'no_demat';
+    if (p.upi == null) return 'no_upi';
+    return null;
   }
 
-  /// Saved PAN chuna: naam aur demat bhar do (user badal sakta hai).
-  void pick(SavedPan p) {
-    panId = p.id;
-    name.text = _nameOk.hasMatch(p.name) ? p.name : '';
-    if (p.hasDemat) {
-      dep = p.depository!;
-      dp.text = p.dpId ?? '';
-      bo.text = p.boId ?? '';
-    }
-    if (p.upi != null) upi.text = p.upi!;
+  /// Jin PAN se apply hoga: taiyaar aur chune hue.
+  List<SavedPan> chosen(List<SavedPan> pans) => [
+    for (final p in pans)
+      if (problem(p) == null && (picked?.contains(p.id) ?? true)) p,
+  ];
+
+  void toggle(SavedPan p, List<SavedPan> pans) {
+    final set = picked ??= {for (final c in chosen(pans)) c.id};
+    set.contains(p.id) ? set.remove(p.id) : set.add(p.id);
   }
 
   static int minLots(IpoSummary x) {
@@ -62,10 +71,9 @@ class ApplyDraft {
     return p == null ? null : p * qty(x);
   }
 
-  static final _pan = RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$');
   static final _nameOk = RegExp(r"^[A-Za-z][A-Za-z .']{0,49}$");
 
-  /// Bhejne se pehle wahi jaanch jo backend karta hai (validate.go, investor.go).
+  /// Bhejne se pehle wahi jaanch jo backend karta hai (validate.go). PAN ki jaanch [problem] me.
   Map<String, String> check(IpoSummary x, List<SavedPan> pans) {
     final e = <String, String>{};
     final lot = x.lotSize ?? 1, q = qty(x);
@@ -79,33 +87,21 @@ class ApplyDraft {
         e['price'] = 'outside_price_band';
       }
     }
-    final pan = pans.where((p) => p.id == panId).firstOrNull?.pan;
-    if (pan == null) {
-      e['pan'] = 'required';
-    } else if (!_pan.hasMatch(pan)) {
-      e['pan'] = 'invalid_pan';
-    } else if (pan[3] != 'P') {
-      e['pan'] = 'pan_not_individual';
-    }
-    if (!_nameOk.hasMatch(name.text.trim())) e['name'] = 'invalid_client_name';
-    if (dep == 'NSDL' && !PanRules.nsdlDp.hasMatch(dp.text)) e['dp'] = 'invalid_dp_id';
-    final boOk = dep == 'NSDL' ? PanRules.nsdlClient.hasMatch(bo.text) : PanRules.cdslBo.hasMatch(bo.text);
-    if (!boOk) e['bo'] = 'invalid_client_ben_id';
-    final u = upi.text.trim();
-    if (u.length > 45 || !PanRules.upi.hasMatch(u)) e['upi'] = 'invalid_upi';
+    if (chosen(pans).isEmpty) e['pan'] = 'required';
     return e;
   }
 
-  ApplyRequest request(IpoSummary x, List<SavedPan> pans) => ApplyRequest(
+  /// Ek PAN ki application: bid sabki ek jaisi, investor us PAN ke saved details.
+  ApplyRequest request(IpoSummary x, SavedPan p) => ApplyRequest(
     ipoId: x.id,
     bids: [BidInput(quantity: qty(x), atCutOff: cutOff, price: cutOff ? null : priceValue)],
     investor: InvestorInput(
-      pan: pans.firstWhere((p) => p.id == panId).pan,
-      depository: dep,
-      dpId: dep == 'NSDL' ? dp.text : null,
-      clientBenId: bo.text,
-      upi: upi.text.trim(),
-      clientName: name.text.trim(),
+      pan: p.pan,
+      depository: p.depository!,
+      dpId: p.depository == 'NSDL' ? p.dpId : null,
+      clientBenId: p.boId!,
+      upi: p.upi!,
+      clientName: p.name.trim(),
     ),
   );
 

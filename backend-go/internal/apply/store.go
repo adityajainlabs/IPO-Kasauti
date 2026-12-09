@@ -450,7 +450,7 @@ func classify(err error) error {
 		switch pg.ConstraintName {
 		case "applications_user_id_idempotency_key_key":
 			return ErrDuplicateKey
-		case "applications_one_active_per_user_ipo", "applications_one_active_per_pan_ipo":
+		case "applications_one_active_per_pan_ipo":
 			return ErrActiveExists
 		}
 	}

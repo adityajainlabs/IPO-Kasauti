@@ -379,7 +379,8 @@ class AppState extends ChangeNotifier with DataState {
   final AppLock lock;
   ApplyDraft? draft;
   bool applying = false;
-  String? _lastSig, _lastKey;
+  /// PAN id → (body ka fingerprint, Idempotency-Key): adhoori koshish dobara usi key se.
+  final _idem = <String, (String, String)>{};
 
   /// Detail se Apply: usi IPO ka draft bacha rehta hai.
   void openApply() {
@@ -394,8 +395,8 @@ class AppState extends ChangeNotifier with DataState {
     _enter('apply');
   }
 
-  /// Lock khula ho to bhejo. Wahi body dobara (retry, timeout) = wahi Idempotency-Key;
-  /// body badli ya pichhla kamyaab = nayi key.
+  /// Lock khula ho to har chune hue PAN ki application ek-ek karke bhejo. Jo ho chuki woh dobara
+  /// nahi jaati. Wahi body dobara (retry, timeout) = wahi Idempotency-Key; kamyaab = key hat jaati hai.
   Future<void> submitApply(IpoSummary x) async {
     final d = draft;
     if (d == null || applying) return;
@@ -412,26 +413,38 @@ class AppState extends ChangeNotifier with DataState {
         return toast(l.noLockSet);
       case LockResult.ok:
     }
-    final req = d.request(x, pans);
-    final sig = bodySig(jsonEncode(req.toJson()));
-    final key = sig == _lastSig && _lastKey != null ? _lastKey! : newIdemKey();
-    _lastSig = sig;
-    _lastKey = key;
-    set(() => applying = true);
+    final todo = d.chosen(pans);
+    set(() {
+      applying = true;
+      d.failed.clear();
+    });
     try {
-      final r = await repo.apply(req, key);
-      _lastSig = _lastKey = null;
-      putApp(r.application);
-      set(() => d.result = r);
-    } catch (e) {
-      await onApiError(e);
-      set(() {
-        if (e is ApiException && e.status == 422 && e.fields.isNotEmpty) {
-          d.errs = ApplyDraft.fromServer(e.fields);
-        } else {
-          d.error = e;
+      for (final p in todo) {
+        if (d.results.containsKey(p.id)) continue;
+        final req = d.request(x, p);
+        final sig = bodySig(jsonEncode(req.toJson()));
+        final old = _idem[p.id];
+        final key = old != null && old.$1 == sig ? old.$2 : newIdemKey();
+        _idem[p.id] = (sig, key);
+        try {
+          final r = await repo.apply(req, key);
+          _idem.remove(p.id);
+          putApp(r.application);
+          set(() => d.results[p.id] = r);
+        } catch (e) {
+          await onApiError(e);
+          final fields = e is ApiException && e.status == 422 ? ApplyDraft.fromServer(e.fields) : const <String, String>{};
+          // Quantity/price ki galti sab PAN par wahi hogi: form par dikhao, aage mat bhejo.
+          if (d.results.isEmpty && fields.keys.any(const {'qty', 'price', 'general'}.contains)) {
+            set(() => d.errs = fields);
+            return;
+          }
+          set(() => d.failed[p.id] = e);
+          // Server tak pahunch hi nahi rahe / login gaya: baaki PAN par bhi wahi hoga.
+          if (e is ApiException && (e.status == 0 || e.status == 401)) break;
         }
-      });
+      }
+      set(() => d.sent = [for (final p in todo) p.id]);
     } finally {
       set(() => applying = false);
     }
@@ -558,7 +571,7 @@ class AppState extends ChangeNotifier with DataState {
     await _saveReminders();
   }
 
-  /// Saved PANs; wapas wahi jahan se aaye (profile ya apply).
+  /// Saved PANs (tab); back wahi jahan se aaye (jaise apply).
   void openPans() => set(() {
     if (screen != 'pans') pBack = screen;
     screen = 'pans';
@@ -631,22 +644,6 @@ class AppState extends ChangeNotifier with DataState {
   }
 
   /// Naya ya badla PAN. Galti ho to field → code (PanRules); sab theek to save karke khaali map.
-  /// Apply me bhare demat/UPI saved PAN se alag hon to wahi PAN naye details ke saath; warna null.
-  SavedPan? get draftPan {
-    final d = draft, old = pans.where((p) => p.id == d?.panId).firstOrNull;
-    if (d == null || old == null) return null;
-    final next = SavedPan(
-      old.id,
-      old.name,
-      old.pan,
-      depository: d.dep,
-      dpId: d.dep == 'NSDL' ? d.dp.text : null,
-      boId: d.bo.text,
-      upi: d.upi.text.trim(),
-    );
-    return jsonEncode(next.toJson()) == jsonEncode(old.toJson()) ? null : next;
-  }
-
   Future<Map<String, String>> putPan(SavedPan p) async {
     final errs = PanRules.check(p, pans);
     if (errs.isNotEmpty) return errs;

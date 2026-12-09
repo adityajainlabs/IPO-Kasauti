@@ -94,8 +94,9 @@ func TestIntegrationStoreLifecycle(t *testing.T) {
 	if _, err := st.Create(ctx, newApp(alice.ID, "key-int-0001", false, "ABCPE9999F")); !errors.Is(err, ErrDuplicateKey) {
 		t.Fatal("dup key:", err)
 	}
-	if _, err := st.Create(ctx, newApp(alice.ID, "key-int-0002", false, "ABCPE9999F")); !errors.Is(err, ErrActiveExists) {
-		t.Fatal("same user:", err)
+	// Wahi user, parivaar ka doosra PAN, wahi IPO: chalta hai (20261216000000).
+	if _, err := st.Create(ctx, newApp(alice.ID, "key-int-0002", false, "ABCPE9999F")); err != nil {
+		t.Fatal("same user, other PAN:", err)
 	}
 	if _, err := st.Create(ctx, newApp(bob.ID, "key-int-0003", false, "ABCPE1234F")); !errors.Is(err, ErrActiveExists) {
 		t.Fatal("same PAN:", err)
@@ -131,7 +132,7 @@ func TestIntegrationStoreLifecycle(t *testing.T) {
 		t.Fatal("other user")
 	}
 	list, err := st.List(ctx, alice.ID, 50)
-	if err != nil || len(list) != 2 || len(list[0].Bids) != 2 {
+	if err != nil || len(list) != 3 || len(list[0].Bids) != 2 {
 		t.Fatalf("%v %d", err, len(list))
 	}
 	if err := st.Touch(ctx, a.ID, now.Add(time.Minute)); err != nil {

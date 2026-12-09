@@ -1,18 +1,21 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api/client.dart';
+import '../api/errors.dart';
 import '../api/models.dart';
 import '../apply/apply_draft.dart';
 import '../form.dart';
 import '../format.dart';
 import '../logic.dart';
+import '../pans/pan_store.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'applications.dart' show appHint;
 import 'login.dart';
 
-/// Apply (UPI): lots, price ya cut-off, saved PAN, demat, UPI. Phone lock ke baad bhejte hain.
+/// Apply (UPI): lots, price ya cut-off, phir saare saved PANs ek saath. Phone lock ke baad bhejte hain.
 class ApplyScreen extends StatelessWidget {
   const ApplyScreen({super.key});
 
@@ -30,13 +33,13 @@ class ApplyScreen extends StatelessWidget {
     if (x.status != 'open' && x.status != 'upcoming') {
       return page([EmptyState(icon: 'clock', title: s.l.applyClosedT, body: s.l.applyClosedB)]);
     }
-    if (d.result != null) return page([_Done(d.result!)]);
+    if (d.sent.isNotEmpty) return page([_Done(x, d)]);
     if (d.lots == 0) {
       d.lots = ApplyDraft.minLots(x); // pehli baar: minimum bid
     }
 
     final v = SummaryView(x, s), lot = x.lotSize ?? 1, minLots = ApplyDraft.minLots(x);
-    String? err(String k) => _msg(d.errs[k], k, x, d, s);
+    String? err(String k) => msg(d.errs[k], k, x, s);
 
     Widget section(String title, List<Widget> c) => Box(
       padding: const EdgeInsets.all(16),
@@ -57,7 +60,7 @@ class ApplyScreen extends StatelessWidget {
       ),
     );
 
-    final amount = d.amount(x);
+    final each = d.amount(x), n = d.chosen(s.pans).length;
     final upcoming = x.status == 'upcoming';
 
     return page([
@@ -115,61 +118,26 @@ class ApplyScreen extends StatelessWidget {
             onChanged: (_) => s.set(() {}),
           ),
       ]),
-      section(s.l.investorT, [
-        if (s.pans.isEmpty) caption(s.l.noPanApply, p),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final pn in s.pans) Chip2(label: '${pn.name} · ${pn.masked}', on: d.panId == pn.id, onTap: () => s.set(() => d.pick(pn))),
-          ],
-        ),
-        if (err('pan') != null) Text(err('pan')!, style: Fonts.body(size: 12, color: p.neg)),
+      section(s.l.applyForT, [
+        if (s.pans.isEmpty) caption(s.l.noPanApply, p) else caption(s.l.applyForHint, p),
+        for (final pn in s.pans) _PanRow(pn, d),
+        if (err('pan') != null && s.pans.isNotEmpty) Text(err('pan')!, style: Fonts.body(size: 12, color: p.neg)),
         Align(alignment: Alignment.centerLeft, child: LinkBtn(s.l.managePans, s.openPans)),
-        LabeledField(label: s.l.nameOnPan, controller: d.name, hint: s.l.nameOnPanPh, error: err('name')),
-        SegTabs(items: const [('CDSL', 'CDSL'), ('NSDL', 'NSDL')], cur: d.dep, onPick: (k) => s.set(() => d.dep = k)),
-        if (d.dep == 'NSDL')
-          LabeledField(
-            label: s.l.dpId,
-            controller: d.dp,
-            hint: 'IN301234',
-            maxLength: 8,
-            mono: true,
-            formatters: [UpperAlnum(8)],
-            error: err('dp'),
-          ),
-        LabeledField(
-          label: d.dep == 'NSDL' ? s.l.clientId : s.l.boId,
-          controller: d.bo,
-          hint: d.dep == 'NSDL' ? '12345678' : '1234567890123456',
-          maxLength: d.dep == 'NSDL' ? 8 : 16,
-          mono: true,
-          keyboard: TextInputType.number,
-          formatters: [FilteringTextInputFormatter.digitsOnly],
-          error: err('bo'),
-        ),
-        LabeledField(
-          label: s.l.upiL,
-          controller: d.upi,
-          hint: 'name@bank',
-          keyboard: TextInputType.emailAddress,
-          maxLength: 45,
-          help: s.l.upiHint,
-          error: err('upi'),
-        ),
       ]),
       if (err('general') != null) Text(err('general')!, style: Fonts.body(size: 12, color: p.neg)),
       if (d.error != null) ErrorBox(d.error!, compact: true),
       CtaBtn(
-        label: s.applying ? s.l.applying : (amount == null ? s.l.applyT : s.l.applyFor(rupees(amount))),
-        onTap: s.applying ? null : () => s.submitApply(x),
+        label: s.applying
+            ? s.l.applying
+            : (s.pans.isEmpty ? s.l.addPan : (each == null || n == 0 ? s.l.applyT : s.l.applyForN(n, rupees(each * n)))),
+        onTap: s.applying ? null : (s.pans.isEmpty ? s.openPans : () => s.submitApply(x)),
       ),
       caption(s.l.applyLockNote, p, align: TextAlign.center),
     ]);
   }
 
   /// Galti ka code → saaf sandesh (client aur server dono ke codes).
-  static String? _msg(String? code, String field, IpoSummary x, ApplyDraft d, AppState s) {
+  static String? msg(String? code, String field, IpoSummary x, AppState s) {
     if (code == null) return null;
     final l = s.l, lot = x.lotSize ?? 1;
     return switch (code) {
@@ -184,42 +152,157 @@ class ApplyScreen extends StatelessWidget {
       'pan_not_individual' => l.fPanInd,
       'invalid_client_name' => l.fName,
       'invalid_dp_id' || 'not_allowed_for_cdsl' => l.errDpId,
-      'invalid_client_ben_id' => d.dep == 'NSDL' ? l.errNsdlClient : l.errCdslBo,
+      'invalid_client_ben_id' => l.fDemat,
       'invalid_upi' => l.fUpi,
+      'no_demat' => l.fNoDemat,
+      'no_upi' => l.fNoUpi,
       _ => l.errCheckFields,
     };
   }
 }
 
-/// 201 submitted / 202 queued / 200 replay ka nateeja.
-class _Done extends StatelessWidget {
-  const _Done(this.r);
-  final ApplyResult r;
+/// Ek saved PAN: taiyaar ho to tick karke chuno; adhoora ho to wajah aur Saved PANs ka raasta.
+class _PanRow extends StatelessWidget {
+  const _PanRow(this.pn, this.d);
+  final SavedPan pn;
+  final ApplyDraft d;
 
   @override
   Widget build(BuildContext context) {
-    final s = App.of(context), p = s.pal, a = r.application;
-    final queued = a.status == 'queued', keep = s.draftPan;
+    final s = App.of(context), p = s.pal, x = s.cur!;
+    final why = ApplyDraft.problem(pn), on = why == null && d.chosen(s.pans).contains(pn);
+    return Btn(
+      onTap: why == null ? () => s.set(() => d.toggle(pn, s.pans)) : s.openPans,
+      selected: on,
+      label: pn.name,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: on ? p.surf2 : null,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: on ? p.acc : p.line),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: on ? p.acc : null,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: on ? p.acc : p.mut),
+              ),
+              child: on ? Center(child: Ico('check', size: 14, stroke: 2.5, color: p.bg)) : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pn.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Fonts.head(weight: FontWeight.w600, color: p.tx),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    why == null ? '${pn.masked} · ${pn.upi}' : '${pn.masked} · ${ApplyScreen.msg(why, 'pan', x, s)}',
+                    style: Fonts.body(size: 12, color: why == null ? p.mut : p.neg),
+                  ),
+                ],
+              ),
+            ),
+            if (why != null) Ico('edit', size: 16, color: p.acc),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Har PAN ka nateeja: submitted / queued / galti. Galti wale dobara bheje ja sakte hain.
+class _Done extends StatelessWidget {
+  const _Done(this.x, this.d);
+  final IpoSummary x;
+  final ApplyDraft d;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = App.of(context), p = s.pal;
+    final ok = d.results.length, left = d.sent.length - ok;
+    final queued = d.results.values.any((r) => r.application.status == 'queued');
+
+    Widget row(String id) {
+      final pn = s.pans.where((o) => o.id == id).firstOrNull, r = d.results[id], e = d.failed[id];
+      final (icon, color, text) = switch ((r, e)) {
+        (final ApplyResult r, _) => ('check', p.pos, appHint(r.application, s)),
+        (_, final Object e) => ('x', p.neg, _why(e, s)),
+        _ => ('clock', p.mut, s.l.notSentYet),
+      };
+      return Btn(
+        onTap: r == null ? null : () => s.openApp(r.application.id),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: p.line)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Ico(icon, size: 16, stroke: 2.25, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${pn?.name ?? ''} · ${pn?.masked ?? ''}',
+                      style: Fonts.head(weight: FontWeight.w600, color: p.tx),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(text, style: Fonts.body(size: 12, color: r == null && e != null ? p.neg : p.mut)),
+                    if (r?.application.applicationNumber != null) caption('${s.l.appNo}: ${r!.application.applicationNumber}', p),
+                  ],
+                ),
+              ),
+              if (r != null) Ico('right', size: 16, color: p.mut),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Box(
       padding: const EdgeInsets.all(20),
       child: Gap(12, [
-        Align(alignment: Alignment.centerLeft, child: IconTile(queued ? 'clock' : 'check')),
+        Align(alignment: Alignment.centerLeft, child: IconTile(ok == 0 ? 'info' : (queued ? 'clock' : 'check'))),
         Text(
-          queued ? s.l.doneQueuedT : s.l.doneT,
+          ok == 0 ? s.l.doneNoneT : (left > 0 ? s.l.doneSomeT(ok, d.sent.length) : (queued ? s.l.doneQueuedN(ok) : s.l.doneN(ok))),
           style: Fonts.head(size: 16, weight: FontWeight.w600, color: p.tx),
         ),
-        Text(appHint(a, s), style: Fonts.body(color: p.tx)),
-        if (a.applicationNumber != null) caption('${s.l.appNo}: ${a.applicationNumber}', p),
-        if (r.replayed) caption(s.l.doneReplay, p),
-        CtaBtn(label: s.l.viewApp, onTap: () => s.openApp(a.id)),
-        // Agli baar dobara na likhna pade.
-        if (keep != null)
-          Center(
-            child: LinkBtn(s.l.rememberFor(keep.name), () async {
-              if ((await s.putPan(keep)).isEmpty) s.toast(s.l.panSaved);
-            }),
-          ),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final id in d.sent) row(id)]),
+        if (left > 0)
+          CtaBtn(label: s.applying ? s.l.applying : s.l.retryFailed(left), onTap: s.applying ? null : () => s.submitApply(x))
+        else
+          CtaBtn(label: s.l.viewApps, onTap: () => s.go('allot')),
+        if (left > 0) ...[
+          Center(child: LinkBtn(s.l.managePans, s.openPans)),
+          if (ok > 0) Center(child: LinkBtn(s.l.viewApps, () => s.go('allot'))),
+        ],
       ]),
     );
+  }
+
+  /// Ek PAN ki galti: investor field ka naam ho to wahi, warna aam sandesh.
+  String _why(Object e, AppState s) {
+    if (e is ApiException && e.status == 422 && e.fields.isNotEmpty) {
+      final f = ApplyDraft.fromServer(e.fields).entries.first;
+      return ApplyScreen.msg(f.value, f.key, x, s) ?? s.l.errCheckFields;
+    }
+    return friendlyError(e, s.l);
   }
 }

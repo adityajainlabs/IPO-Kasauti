@@ -174,7 +174,9 @@ class MockRepo implements Repo {
     final x = _find(req.ipoId);
     final fields = _validate(x, req);
     if (fields.isNotEmpty) throw ApiException(422, 'validation_error', fields: fields);
-    if (_apps.any((a) => a.ipoId == x.id && const {'queued', 'submitting', 'pending', 'submitted'}.contains(a.status))) {
+    // Server jaisa: ek PAN, ek IPO me ek hi chalti application (ek account kai PAN bhej sakta hai).
+    final last4 = req.investor.pan.substring(6);
+    if (_apps.any((a) => a.ipoId == x.id && (a.panMasked ?? '').endsWith(last4) && const {'queued', 'submitting', 'pending', 'submitted'}.contains(a.status))) {
       throw const ApiException(409, 'application_exists');
     }
     final queued = x.status == 'upcoming';

@@ -119,6 +119,8 @@ class _PansScreenState extends State<PansScreen> {
                       '${x.masked}${x.hasDemat ? ' · ${x.depository}' : ''}${x.upi == null ? '' : ' · ${x.upi}'}',
                       style: Fonts.body(size: 12, weight: FontWeight.w500, spacing: 1.04, color: p.mut),
                     ),
+                    // Demat ya UPI nahi: is PAN se apply nahi hoga.
+                    if (!x.hasDemat || x.upi == null) Text(s.l.panIncomplete, style: Fonts.body(size: 12, color: p.neg)),
                   ],
                 ),
               ),

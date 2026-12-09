@@ -205,10 +205,7 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: caption(s.l.disclaimer, p, align: TextAlign.center),
-        ),
+        // shortcut: version yahan haath se likha hai (app_en.arb), pubspec badle to ise bhi badlo.
         caption(s.l.version, p, align: TextAlign.center),
       ]),
     );

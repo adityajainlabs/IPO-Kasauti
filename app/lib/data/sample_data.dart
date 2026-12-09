@@ -568,7 +568,7 @@ const List<String> kBrokers = ['Zerodha Kite', 'Groww', 'Upstox', 'Angel One'];
 
 /// Sirf MOCK: nakli PANs (asli kabhi nahi).
 const kSamplePans = [
-  SavedPan('p1', 'Rohan Mehta', 'ABCPM1234K'),
-  SavedPan('p2', 'Asha Mehta', 'BXTPM5678L'),
+  SavedPan('p1', 'Rohan Mehta', 'ABCPM1234K', depository: 'CDSL', boId: '1234567890123456', upi: 'rohan@okbank'),
+  SavedPan('p2', 'Asha Mehta', 'BXTPM5678L', depository: 'NSDL', dpId: 'IN301234', boId: '12345678', upi: 'asha@okbank'),
   SavedPan('p3', 'Dev Mehta (HUF)', 'AAGHM9012Q'),
 ];

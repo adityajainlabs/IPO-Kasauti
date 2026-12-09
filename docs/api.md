@@ -519,7 +519,7 @@ App kya dikhaaye: "Application save ho gayi. `queued_for` ko bidding khulte hi (
 ko bheji jaayegi; **UPI mandate tab aayega**, aaj nahi." Phir us din `GET /applications/{id}` se
 `submitted` / `failed` dekhein (push abhi nahi hai).
 
-- Queue me rehte hue bhi "ek IPO me ek chalti application" ka niyam lagta hai: dobara apply = `409 application_exists`.
+- Queue me rehte hue bhi "ek PAN, ek IPO me ek chalti application" ka niyam lagta hai: usi PAN se dobara apply = `409 application_exists`.
 - Bhejne se pehle server NSE se IPO ki taaza jaankari dobara jaanchta hai. Price band ya cut-off price
   badla (amount badal jaata), ya category badli, to application `failed` hoti hai, `fail_code`
   `price_band_changed` / `category_changed` / `bidding_closed` / `ipo_not_on_nse`. NSE ko kuch nahi jaata;
@@ -579,10 +579,10 @@ poori allot), NSE ko nahi poocha.
 | HTTP | `code` | Kab |
 |---|---|---|
 | 403 | `apply_disabled` | is account ke liye apply band |
-| 409 | `application_exists` | is IPO me is account ya is PAN ki application pehle se chal rahi hai |
+| 409 | `application_exists` | is IPO me is PAN ki application pehle se chal rahi hai (ek account kai PAN se apply kar sakta hai) |
 | 422 | `validation_error` | galat field; `details`: `[{"field": "bids[0].price", "code": "outside_price_band"}]` |
 | 422 | `idempotency_key_reused` | wahi key, alag body |
-| 429 | `rate_limited` | ek ghante me 10 se zyada koshish |
+| 429 | `rate_limited` | ek ghante me 60 se zyada koshish |
 | 503 | `service_unavailable` | NSE ka IPO data abhi nahi mila; thodi der baad |
 | 500 | `application_number_unavailable` | is IPO ka application number nahi ban saka (prefix galat ya 16 akshar se lamba). NSE ko kuch nahi gaya; server team ko batayein |
 

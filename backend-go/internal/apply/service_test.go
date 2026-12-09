@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -86,7 +87,7 @@ func (f *fakeStore) Create(_ context.Context, n NewApplication) (*Application, e
 		return nil, ErrDuplicateKey
 	}
 	for id, a := range f.apps {
-		if active(a) && !n.DryRun && a.IPOID == n.IPOID && (a.UserID == n.UserID || bytes.Equal(f.pans[id], n.PANHMAC)) {
+		if active(a) && !n.DryRun && a.IPOID == n.IPOID && bytes.Equal(f.pans[id], n.PANHMAC) {
 			return nil, ErrActiveExists
 		}
 	}
@@ -539,6 +540,10 @@ func TestSubmitActivePerPANAndAccess(t *testing.T) {
 	s, _, _ := newService(t, nse)
 	ctx := context.Background()
 	r, _ := s.Submit(ctx, alice, "key-00000001", body())
+	// Wahi user, parivaar ka doosra PAN, wahi IPO: chalega (ek PAN, ek IPO hi seema hai).
+	if r2, err := s.Submit(ctx, alice, "key-00000009", bodyWithPAN("ABCPF1234G")); err != nil || r2.App.ID == r.App.ID {
+		t.Fatalf("same user, other PAN: %#v", err)
+	}
 	if _, err := s.Submit(ctx, bob, "key-00000001", body()); apiCode(err) != "application_exists" {
 		t.Fatal("same PAN, other user", err)
 	}
@@ -554,7 +559,7 @@ func TestSubmitActivePerPANAndAccess(t *testing.T) {
 	}
 	b := body()
 	b.Investor.PAN = "bad"
-	if _, err := s.Submit(ctx, alice, "key-00000011", b); apiCode(err) != "validation_error" || nse.adds.Load() != 1 {
+	if _, err := s.Submit(ctx, alice, "key-00000011", b); apiCode(err) != "validation_error" || nse.adds.Load() != 2 {
 		t.Fatal(err)
 	}
 	b = body()
@@ -569,8 +574,8 @@ func TestSubmitRateLimit(t *testing.T) {
 		return nil, &eipo.Error{Op: "add", Kind: eipo.ErrRejected}
 	}}
 	s, _, _ := newService(t, nse)
-	for i := range 10 {
-		if _, err := s.Submit(context.Background(), alice, "key-1000000"+string(rune('a'+i)), body()); err != nil {
+	for i := range perUserPerHour {
+		if _, err := s.Submit(context.Background(), alice, "key-1"+strconv.Itoa(1000000+i), body()); err != nil {
 			t.Fatal(i, err)
 		}
 	}
