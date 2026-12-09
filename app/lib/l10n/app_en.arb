@@ -321,6 +321,9 @@
   "apQueued": "Queued",
   "apSubmitting": "Sending",
   "apSubmitted": "Submitted",
+  "apApplied": "Applied",
+  "apPayFailed": "Payment failed",
+  "apPayReleased": "Payment released",
   "apPending": "Confirming",
   "apFailed": "Failed",
   "apCancelled": "Cancelled",
@@ -335,6 +338,14 @@
   "apQueuedB0": "Goes to NSE when bidding opens. The UPI mandate comes then, not now.",
   "apSubmittingB": "Sending to NSE now. Check again in a minute.",
   "apSubmittedB": "NSE has your application. Approve the UPI mandate in your UPI app.",
+  "apAppliedB": "Applied. {amount} is blocked in your bank account until allotment. Nothing more to do.",
+  "@apAppliedB": {
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  },
+  "apPayFailedB": "The UPI mandate was not approved or failed, so this application will not be considered.",
+  "apPayReleasedB": "The blocked amount has been released.",
   "apPendingB": "NSE hasn't confirmed yet. Please don't apply again; check back in a few minutes.",
   "apFailedB0": "NSE did not take this application.",
   "apAgain": "You can apply again.",

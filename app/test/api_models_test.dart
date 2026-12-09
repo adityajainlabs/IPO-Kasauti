@@ -78,6 +78,23 @@ void main() {
     expect(c.on('2026-12-11'), isEmpty);
   });
 
+  test('submitted application shows the UPI payment state', () {
+    Application withNse(Map<String, dynamic> nse, {String status = 'submitted'}) {
+      final j = fixture('application');
+      return Application.fromJson({...j, 'status': status, 'nse': {...j['nse'] as Map<String, dynamic>, ...nse}});
+    }
+
+    expect(withNse({'payment_state': null}).shownStatus, 'submitted'); // purana server
+    expect(withNse({'payment_state': 'mandate_pending'}).shownStatus, 'submitted');
+    final blocked = withNse({'payment_state': 'blocked', 'upi_payment_status': 100, 'upi_amount_blocked': 14896});
+    expect((blocked.shownStatus, blocked.status, blocked.nse.upiAmountBlocked), ('applied', 'submitted', 14896.0));
+    expect((blocked.cancellable, blocked.allotmentCheckable), (true, true));
+    expect(withNse({'payment_state': 'failed'}).shownStatus, 'payment_failed');
+    expect(withNse({'payment_state': 'released'}).shownStatus, 'payment_released');
+    // Sirf submitted par: baaki status jaise ke taise.
+    expect(withNse({'payment_state': 'blocked'}, status: 'pending').shownStatus, 'pending');
+  });
+
   test('application, bids and allotment', () {
     final a = Application.fromJson(fixture('application'));
     expect((a.status, a.applicationNumber, a.amount, a.panMasked), ('submitted', 'KAS0000000000042', 29400.0, 'XXXXXX234F'));

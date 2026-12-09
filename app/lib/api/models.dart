@@ -362,6 +362,8 @@ class NseStatus {
     this.dpVerification,
     this.dpVerReason,
     this.upiPaymentStatus,
+    this.paymentState,
+    this.upiAmountBlocked,
     this.checkedAt,
   });
   factory NseStatus.fromJson(Map<String, dynamic>? j) => j == null
@@ -373,10 +375,16 @@ class NseStatus {
           dpVerification: _s(j['dp_verification']),
           dpVerReason: _s(j['dp_ver_reason']),
           upiPaymentStatus: j['upi_payment_status']?.toString(),
+          paymentState: _s(j['payment_state']),
+          upiAmountBlocked: (j['upi_amount_blocked'] as num?)?.toDouble(),
           checkedAt: _s(j['checked_at']),
         );
 
   final String? status, reason, dpVerification, dpVerReason, upiPaymentStatus, checkedAt;
+
+  /// Server ka nichod (sirf submitted par): mandate_pending | blocked | failed | released.
+  final String? paymentState;
+  final double? upiAmountBlocked;
   final int? reasonCode;
 }
 
@@ -462,6 +470,17 @@ class Application {
 
   /// Server allow kare tab: queued hamesha, submitted bidding ke samay (warna server 403/409/422 batata hai).
   bool get cancellable => status == 'queued' || status == 'submitted';
+
+  /// Jo user ko dikhana hai: submitted ke andar UPI payment ka haal bhi.
+  /// blocked = 'applied' (mandate approve, paisa block), failed / released alag.
+  String get shownStatus => status != 'submitted'
+      ? status
+      : switch (nse.paymentState) {
+          'blocked' => 'applied',
+          'failed' => 'payment_failed',
+          'released' => 'payment_released',
+          _ => 'submitted',
+        };
 
   /// Allotment sirf NSE tak pahunchi application ka.
   bool get allotmentCheckable => status == 'submitted';

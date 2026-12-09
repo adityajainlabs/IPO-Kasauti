@@ -14,17 +14,20 @@ import 'login.dart';
 
 /// Status ka badge rang.
 (Color, Color) appColors(String st, Pal p) => switch (st) {
-  'submitted' => (p.posbg, p.pos),
-  'failed' => (p.negbg, p.neg),
-  'cancelled' => (p.surf2, p.mut),
+  'applied' => (p.posbg, p.pos),
+  'failed' || 'payment_failed' => (p.negbg, p.neg),
+  'cancelled' || 'payment_released' => (p.surf2, p.mut),
   _ => (p.tint, p.acc),
 };
 
 /// Status ke hisaab se user ko kya karna hai (docs/api.md ki table).
-String appHint(Application a, AppState s) => switch (a.status) {
+String appHint(Application a, AppState s) => switch (a.shownStatus) {
   'queued' => a.queuedFor == null ? s.l.apQueuedB0 : s.l.apQueuedB(fd(a.queuedFor!, s.li)),
   'submitting' => s.l.apSubmittingB,
   'submitted' => s.l.apSubmittedB,
+  'applied' => s.l.apAppliedB(rupees(a.nse.upiAmountBlocked ?? a.amount)),
+  'payment_failed' => s.l.apPayFailedB,
+  'payment_released' => s.l.apPayReleasedB,
   'pending' => s.l.apPendingB,
   'failed' => '${a.nse.reason ?? a.message ?? s.l.apFailedB0} ${s.l.apAgain}',
   'cancelled' => s.l.apCancelledB,
@@ -78,12 +81,12 @@ class _AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal;
-    final (bg, fg) = appColors(a.status, p);
+    final (bg, fg) = appColors(a.shownStatus, p);
     final qty = a.bids.fold<int>(0, (n, b) => n + b.quantity);
     final allot = a.allotment;
     return Btn(
       onTap: () => s.openApp(a.id),
-      label: '${s.nameOf(a.ipoId) ?? a.symbol ?? ''}, ${s.l.appStatus(a.status)}',
+      label: '${s.nameOf(a.ipoId) ?? a.symbol ?? ''}, ${s.l.appStatus(a.shownStatus)}',
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -103,7 +106,7 @@ class _AppCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Bdg(s.l.appStatus(a.status), bg: bg, fg: fg),
+              Bdg(s.l.appStatus(a.shownStatus), bg: bg, fg: fg),
             ],
           ),
           caption(
@@ -169,7 +172,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
       );
     }
 
-    final (bg, fg) = appColors(a.status, p);
+    final (bg, fg) = appColors(a.shownStatus, p);
     final rows = <(String, String)>[
       if (a.applicationNumber != null) (s.l.appNo, a.applicationNumber!),
       if (a.bids.isNotEmpty) (s.l.bidsL, bidsText(a, s)),
@@ -260,7 +263,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Bdg(s.l.appStatus(a.status), bg: bg, fg: fg),
+                Bdg(s.l.appStatus(a.shownStatus), bg: bg, fg: fg),
               ],
             ),
             Text(appHint(a, s), style: Fonts.body(size: 12, color: p.tx)),
