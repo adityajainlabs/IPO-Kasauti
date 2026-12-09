@@ -156,7 +156,14 @@ class ApplyScreen extends StatelessWidget {
       'invalid_upi' => l.fUpi,
       'no_demat' => l.fNoDemat,
       'no_upi' => l.fNoUpi,
-      _ => l.errCheckFields,
+      // IPO / samay ki galti (server ka field ipo_id): form me koi field galat nahi.
+      'bidding_closed' => l.fBidClosed,
+      'bidding_not_started' => l.fBidNotStarted,
+      'outside_bidding_hours' => l.fBidHours,
+      'not_open_on_nse' || 'ipo_not_on_nse' || 'unknown_ipo' => l.fNotOnNse,
+      'price_band_changed' => l.fBandChanged,
+      'issue_type_not_supported' || 'ipo_master_incomplete' || 'discount_not_supported' => l.fNotSupported,
+      _ => field == 'general' ? l.fGeneral : l.errCheckFields,
     };
   }
 }

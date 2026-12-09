@@ -46,6 +46,7 @@ Future<void> main() async {
         lock: DeviceLock(),
         theme: q['theme'] ?? 'dark',
         startScreen: q['screen'] ?? 'home',
+        intro: true,
       ),
     ),
   );

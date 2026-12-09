@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/sample_data.dart';
 import '../features.dart';
@@ -10,6 +11,9 @@ import 'login.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  /// Play Console me bhi yahi URL diya hai.
+  static const privacyUrl = 'https://abhi13027.github.io/playstore-documents/ipo-lagao/privacy-policy.html';
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +199,15 @@ class ProfileScreen extends StatelessWidget {
                                       child: Text(s.L(l), style: Fonts.body(size: 12, color: p.tx)),
                                     ),
                                   ],
+                                ),
+                              if (k == 'priv')
+                                Btn(
+                                  label: s.l.privacyFull,
+                                  onTap: () => launchUrl(Uri.parse(privacyUrl), mode: LaunchMode.externalApplication),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    child: Text(s.l.privacyFull, style: Fonts.head(size: 12, color: p.acc)),
+                                  ),
                                 ),
                             ]),
                           ),

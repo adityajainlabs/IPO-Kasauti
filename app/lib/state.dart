@@ -36,6 +36,7 @@ class AppState extends ChangeNotifier with DataState {
     String theme = 'dark',
     String startScreen = 'home',
     this.ready = true,
+    bool intro = false,
   }) : repo = repo ?? MockRepo(latency: Duration.zero),
        auth = auth ?? FakeAuth(),
        panStore = pans ?? MemoryPanStore(cfg.mock ? kSamplePans : const []),
@@ -52,6 +53,28 @@ class AppState extends ChangeNotifier with DataState {
     _enter(screen);
     unawaited(_loadPans());
     unawaited(_loadReminders());
+    if (intro) unawaited(_loadIntro());
+  }
+
+  /// Pehli baar ke panne (onboarding). null = abhi pata nahi (storage padh rahe hain), true = dikhao.
+  /// Tests/default me false: seedha app.
+  bool? showIntro = false;
+  static const _introKey = 'intro_seen_v1';
+
+  Future<void> _loadIntro() async {
+    showIntro = null;
+    String? seen;
+    try {
+      seen = await kv.read(_introKey);
+    } on Object {
+      seen = 'x'; // storage na khule to baar-baar mat dikhao
+    }
+    set(() => showIntro = seen == null);
+  }
+
+  void finishIntro() {
+    set(() => showIntro = false);
+    unawaited(kv.write(_introKey, '1').catchError((Object _) {}));
   }
 
   /// dart-define wala config; tests aur MOCK me [AppConfig.sample].

@@ -10,6 +10,7 @@ import 'screens/detail.dart';
 import 'screens/home.dart';
 import 'screens/ipos.dart';
 import 'screens/notifs.dart';
+import 'screens/onboarding.dart';
 import 'screens/pans.dart';
 import 'screens/profile.dart';
 import 'state.dart';
@@ -23,6 +24,8 @@ class Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal;
+    if (s.showIntro == null) return ColoredBox(color: p.bg, child: const SizedBox.expand());
+    if (s.showIntro!) return const OnboardingScreen();
     if (!s.ready) return const _LoadingSkeleton();
     final isDetail = s.screen == 'detail';
     final cur = isDetail ? s.cur : null;

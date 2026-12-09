@@ -10,6 +10,7 @@ import 'package:ipolagao/auth/auth.dart';
 import 'package:ipolagao/lock.dart';
 import 'package:ipolagao/main.dart';
 import 'package:ipolagao/pans/pan_store.dart';
+import 'package:ipolagao/screens/apply.dart';
 import 'package:ipolagao/state.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
@@ -83,6 +84,14 @@ void main() {
       ]),
       {'qty': 'not_multiple_of_lot', 'upi': 'invalid_upi', 'bo': 'invalid_client_ben_id'},
     );
+  });
+
+  test('IPO-level server errors get their own message, never "check the highlighted fields"', () async {
+    final s = AppState(cfg: real, auth: FakeAuth(signedIn: true));
+    final m = ApplyDraft.fromServer(const [FieldError(field: 'ipo_id', code: 'bidding_closed')]);
+    expect(m, {'general': 'bidding_closed'});
+    expect(ApplyScreen.msg('bidding_closed', 'general', ipo(), s), s.l.fBidClosed);
+    expect(ApplyScreen.msg('something_new', 'general', ipo(), s), s.l.fGeneral);
   });
 
   test('idempotency key: 32 hex, random; body fingerprint stable', () {
