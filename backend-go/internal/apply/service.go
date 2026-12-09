@@ -553,11 +553,11 @@ func planEvent(bids []PlanBid) []map[string]any {
 func transactionEvent(t *eipo.Transaction) map[string]any {
 	bids := make([]map[string]any, 0, len(t.Bids))
 	for _, b := range t.Bids {
-		bids = append(bids, map[string]any{"remark": string(b.Remark), "status": string(b.Status),
+		bids = append(bids, map[string]any{"activity_type": string(b.ActivityType), "remark": string(b.Remark), "status": string(b.Status),
 			"reason_code": b.ReasonCode.Raw(), "reason": eipo.CleanReason(string(b.Reason)),
 			"bid_reference_number": b.BidReferenceNumber.Raw()})
 	}
 	return map[string]any{"status": string(t.Status), "reason_code": t.ReasonCode.Raw(),
 		"reason": eipo.CleanReason(string(t.Reason)), "dp_ver_status": string(t.DPVerStatusFlag),
-		"upi_payment_status": t.UPIPaymentStatusFlag.Raw(), "bids": bids}
+		"upi_payment_status": t.UPIPaymentStatusFlag.Raw(), "timestamp": string(t.Timestamp), "bids": bids}
 }

@@ -14,6 +14,7 @@ import (
 
 // testdata/add_*.json: NSE production par chali transactions/add request aur uska jawab, wahi
 // keys, kram aur types; investor values nakli (PAN, BO id, UPI kisi asli vyakti ke nahi).
+// testdata/cancel_*.json: asli NSE se NAHI; doc (EIPO-WEB v1.20.7) + chali hui add request ke shape se bane.
 
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
@@ -190,5 +191,71 @@ func TestFetchNoRecordWordings(t *testing.T) {
 		}})
 	if rows, err := c.FetchTransactions(context.Background(), "GUJVICTORY", "IPO261208100145"); err != nil || len(rows) != 1 {
 		t.Fatalf("%v %d", err, len(rows))
+	}
+}
+
+// fixtureCancel: usi chali hui order ka cancel: wahi application, pichhle jawab ka timestamp aur
+// bidReferenceNumber, bid ke wahi quantity/atCutOff/amount.
+func fixtureCancel() *AddRequest {
+	r := fixtureRequest()
+	r.ClientName = NewSensitive(testName) // bhara ho tab bhi nahi jaata
+	r.Timestamp = "08-12-2026 10:01:45"
+	r.Bids = []BidRequest{{ActivityType: "cancel", BidReferenceNumber: 2026120800021955, Quantity: 98,
+		AtCutOff: true, Amount: "14896.00", Remark: "IPO261208100145-1"}}
+	return r
+}
+
+// Cancel request (EIPO-WEB v1.20.7, transactions/add, activityType "cancel"): chali hui add request
+// ka hi shape + timestamp + bidReferenceNumber (JSON number, poore ank). Wire par byte-dar-byte.
+func TestCancelBodyMatchesFixture(t *testing.T) {
+	var sent []byte
+	c, _, _ := newClient(t, routes{"/v1/login": loginOK("t1"),
+		"/v1/transactions/add": func(w http.ResponseWriter, r *http.Request, _ int) {
+			sent, _ = io.ReadAll(r.Body)
+			_, _ = w.Write(fixture(t, "cancel_response.json"))
+		}})
+	tx, err := c.AddTransaction(context.Background(), fixtureCancel())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(sent) != compact(t, fixture(t, "cancel_request.json")) {
+		t.Fatalf("wire par %s", sent)
+	}
+	for _, bad := range []string{"null", "price", "dpId", "remark", "clientName", testName, "referenceNumber\":\"", "bankCode", "locationCode", "e+", "."} {
+		if strings.Contains(strings.ReplaceAll(string(sent), "investor.one", ""), bad) {
+			t.Fatalf("%q cancel request me hai: %s", bad, sent)
+		}
+	}
+	// Doc ka sample jawab: cancel hui bid jawab me nahi aati; application "success".
+	if !tx.Succeeded() || len(tx.Bids) != 0 || tx.Timestamp != "09-12-2026 14:20:11" {
+		t.Fatalf("%+v", tx)
+	}
+
+	// bidReferenceNumber: JSON number, kabhi string/float/exponent nahi; 2^53 se bada bhi poora.
+	r := fixtureCancel()
+	r.Bids[0].BidReferenceNumber = 9007199254740993
+	b, _ := json.Marshal(r.body())
+	if !strings.Contains(string(b), `"bidReferenceNumber":9007199254740993,`) {
+		t.Fatalf("%s", b)
+	}
+	// NSDL + limit bid: dpId aur price bhi, baaki wahi.
+	n := addRequest()
+	n.Timestamp = "08-12-2026 10:01:45"
+	n.Bids = []BidRequest{{ActivityType: "cancel", BidReferenceNumber: 2026120800021956, Quantity: 98, Price: "150.00", Amount: "14700.00"}}
+	b, _ = json.Marshal(n.body())
+	if !strings.Contains(string(b), `"timestamp":"08-12-2026 10:01:45","bids":[{"activityType":"cancel","bidReferenceNumber":2026120800021956,"quantity":98,"atCutOff":false,"price":150,"amount":14700}]`) ||
+		!strings.Contains(string(b), `"dpId":"`+testDP+`"`) {
+		t.Fatalf("%s", b)
+	}
+	// Cancel bina bidReferenceNumber ya bina timestamp: NSE tak jaata hi nahi.
+	for _, mut := range []func(*AddRequest){
+		func(r *AddRequest) { r.Bids[0].BidReferenceNumber = 0 },
+		func(r *AddRequest) { r.Timestamp = "" },
+	} {
+		r := fixtureCancel()
+		mut(r)
+		if err := r.Check(); err == nil || !NotSent(err) {
+			t.Fatalf("galat cancel chala gaya: %v", err)
+		}
 	}
 }

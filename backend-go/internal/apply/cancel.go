@@ -15,6 +15,9 @@ import (
 // Cancel ka niyam KAAM-CHALAU hai (NSE ke asli samples aane tak), isliye CANCEL_ENABLED ke peeche:
 //   - transactions/add, wahi application number, pichhla nse_timestamp, har bid activityType
 //     "cancel" + bidReferenceNumber. EK baar, kabhi dobara nahi.
+//   - Request ka shape: eipo/testdata/cancel_request.json. Doc ke sample me cancel bid me sirf
+//     quantity/atCutOff hain; hum bid ke apne price/amount bhi bhejte hain (field table me amount
+//     optional nahi likha; chali hui add request me tha).
 //   - NSE doc ke sample me cancel hui bid jawab me nahi aati. Isliye: jawab "success" aur hamari
 //     koi bid jawab me "success" na bachi ho = cancelled.
 //   - Pakka jawab na aaye: cancel_requested_at rehta hai; fetch me hamari koi bid na bache =
@@ -170,12 +173,18 @@ func (s *Service) cancel(ctx context.Context, userID, id string) (*CancelResult,
 	switch {
 	case err == nil:
 		s.event(bg, app.ID, "nse.cancel.response", 200, transactionEvent(t))
-		if !t.Succeeded() || bidsLeft(t, app.Bids) {
+		bidReason, bidFailed := cancelBidFailed(t, app.Bids)
+		if !t.Succeeded() || bidFailed || bidsLeft(t, app.Bids) {
 			// NSE ne mana kiya: application waisi hi.
 			_ = s.Store.SetCancelRequested(bg, app.ID, nil)
+			s.log().WarnContext(bg, "eipo cancel refused by NSE", "application_id", app.ID,
+				"nse_reason_code", t.ReasonCode.Raw(), "nse_reason", eipo.CleanReason(string(t.Reason)))
 			msg := "NSE did not cancel the application."
 			if r := reasonOf(string(t.Reason)); r != nil {
 				msg += " " + *r
+			}
+			if bidReason != "" && !strings.Contains(msg, bidReason) {
+				msg += " " + bidReason
 			}
 			return nil, errCancel(http.StatusConflict, "cancel_rejected", msg)
 		}
@@ -184,6 +193,8 @@ func (s *Service) cancel(ctx context.Context, userID, id string) (*CancelResult,
 		if err := s.Store.SaveOutcome(bg, app.ID, o, s.now()); err != nil {
 			s.log().ErrorContext(bg, "save cancel failed", "application_id", app.ID, "error_type", errType(err))
 		}
+		s.log().InfoContext(bg, "eipo cancel accepted by NSE", "application_id", app.ID)
+		s.verifyCancel(bg, app)
 	case eipo.NotSent(err) || errors.Is(err, eipo.ErrRejected):
 		_ = s.Store.SetCancelRequested(bg, app.ID, nil)
 		d := nseDiag(err)
@@ -200,6 +211,53 @@ func (s *Service) cancel(ctx context.Context, userID, id string) (*CancelResult,
 		return &CancelResult{App: app, Pending: true}, nil
 	}
 	return &CancelResult{App: fresh, Pending: fresh.Status != "cancelled"}, nil
+}
+
+// cancelBidFailed: jawab me hamari koi bid "failed" hai (application "success" ho tab bhi cancel
+// nahi maana jaata). reason = us bid ka NSE reason (saaf kiya hua).
+func cancelBidFailed(t *eipo.Transaction, ours []StoredBid) (reason string, failed bool) {
+	refs := map[int64]bool{}
+	for _, b := range ours {
+		if b.RefNo != nil {
+			refs[*b.RefNo] = true
+		}
+	}
+	for _, rb := range t.Bids {
+		ref, ok := rb.BidReferenceNumber.Int64()
+		if ok && refs[ref] && strings.EqualFold(strings.TrimSpace(string(rb.Status)), "failed") {
+			if r := reasonOf(string(rb.Reason)); r != nil {
+				return *r, true
+			}
+			return "", true
+		}
+	}
+	return "", false
+}
+
+// verifyCancel: cancel "success" ke baad EK transactions/fetch (sirf padhna); jawab ka masked roop
+// application_events me (nse.cancel.verify), taaki NSE par bid ka asli haal dikhe. Row nahi badalta.
+func (s *Service) verifyCancel(ctx context.Context, app *Application) {
+	if s.DryRun || app.DryRun {
+		return
+	}
+	fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	rows, err := s.NSE.FetchTransactions(fctx, app.Symbol, app.Number)
+	switch {
+	case errors.Is(err, eipo.ErrNoRecords):
+		s.event(ctx, app.ID, "nse.cancel.verify", 200, map[string]any{"no_records": true})
+	case err != nil:
+		s.event(ctx, app.ID, "nse.cancel.verify", nseHTTP(err), nseDiag(err))
+	default:
+		d := map[string]any{"rows": len(rows), "found": false}
+		for i := range rows {
+			if string(rows[i].ApplicationNumber) == app.Number {
+				d = transactionEvent(&rows[i])
+				d["found"], d["bids_left"] = true, bidsLeft(&rows[i], app.Bids)
+			}
+		}
+		s.event(ctx, app.ID, "nse.cancel.verify", 200, d)
+	}
 }
 
 // bidsLeft: NSE jawab me hamari koi bid ab bhi "success" hai (yaani cancel nahi hui).

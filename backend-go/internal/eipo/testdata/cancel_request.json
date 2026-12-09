@@ -1,0 +1,4 @@
+{"symbol":"GUJVICTORY","applicationNumber":"IPO261208100145","category":"IND","depository":"CDSL",
+ "clientBenId":"1208160000000001","nonASBA":false,"pan":"ABCPE1234F","allotmentMode":"demat",
+ "upiFlag":"Y","upi":"investor.one@okhdfcbank","timestamp":"08-12-2026 10:01:45",
+ "bids":[{"activityType":"cancel","bidReferenceNumber":2026120800021955,"quantity":98,"atCutOff":true,"amount":14896}]}

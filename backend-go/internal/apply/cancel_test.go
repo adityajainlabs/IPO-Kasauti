@@ -57,8 +57,16 @@ func TestCancelSuccessSendsOnce(t *testing.T) {
 	if r, err := s.Cancel(context.Background(), alice, app.ID); err != nil || r.App.Status != "cancelled" || nse.adds.Load() != 2 {
 		t.Fatal("second cancel sent again")
 	}
-	if !strings.Contains(strings.Join(st.events, "\n"), "nse.cancel.response") {
+	ev := strings.Join(st.events, "\n")
+	if !strings.Contains(ev, "nse.cancel.response") {
 		t.Fatal("event")
+	}
+	// Cancel ke baad ek hi verify fetch, uska event; investor values event me nahi.
+	if nse.fetches.Load() != 1 || !strings.Contains(ev, `nse.cancel.verify {"no_records":true}`) {
+		t.Fatalf("verify: fetches=%d\n%s", nse.fetches.Load(), ev)
+	}
+	if strings.Contains(ev, "ABCPE1234F") || strings.Contains(ev, "12345678") {
+		t.Fatal("PII event me")
 	}
 	// Cancelled ke baad naya apply ho sakta hai.
 	if _, err := s.Submit(context.Background(), alice, "key-00000002", body()); err != nil {
@@ -87,6 +95,20 @@ func TestCancelRejectedKeepsApplication(t *testing.T) {
 	}
 	if _, err := s.Cancel(context.Background(), alice, app.ID); apiCode(err) != "cancel_rejected" {
 		t.Fatal(err)
+	}
+	// Application "success" par hamari bid "failed": cancel nahi hua, bid ka reason dikhe.
+	nse.addFn = func(r *eipo.AddRequest) (*eipo.Transaction, error) {
+		return &eipo.Transaction{Status: "success", Bids: []eipo.Bid{{Status: "failed", ActivityType: "cancel",
+			BidReferenceNumber: eipo.NewNumber(2026120900000011), ReasonCode: eipo.NewNumber(26),
+			Reason: "Cancellation of bid not allowed for issue GUJVICTORY"}}}, nil
+	}
+	_, err = s.Cancel(context.Background(), alice, app.ID)
+	if apiCode(err) != "cancel_rejected" || !strings.Contains(err.Error(), "Cancellation of bid not allowed") ||
+		st.apps[app.ID].Status != "submitted" || st.apps[app.ID].CancelRequestedAt != nil {
+		t.Fatal(err)
+	}
+	if nse.fetches.Load() != 0 { // mana hone par verify fetch nahi
+		t.Fatal("fetch after refused cancel")
 	}
 	nse.addFn = func(*eipo.AddRequest) (*eipo.Transaction, error) {
 		return nil, &eipo.Error{Op: "add", Kind: eipo.ErrRejected}
