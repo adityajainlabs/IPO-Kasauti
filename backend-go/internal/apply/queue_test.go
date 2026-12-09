@@ -347,7 +347,7 @@ func TestQueueUnknownOutcomeIsPending(t *testing.T) {
 	if st.apps[app.ID].Status != "pending" {
 		t.Fatal("failed too early (created_at used)")
 	}
-	refs, _ := st.PendingForReconcile(context.Background(), istAt("2026-12-09 10:00"), 50)
+	refs, _ := st.PendingForReconcile(context.Background(), istAt("2026-12-09 10:13"), 50)
 	if len(refs) != 1 {
 		t.Fatal("background reconcile must see it (sent_at)")
 	}

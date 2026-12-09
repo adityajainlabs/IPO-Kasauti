@@ -86,17 +86,17 @@ func TestUnknownAddAndFetchFailureAreDiagnosable(t *testing.T) {
 	count := func(kind string) int { return strings.Count(strings.Join(st.events, "\n"), kind+" {") }
 	at := func(d time.Duration) {
 		s.Now = func() time.Time { return openTime.Add(d) }
-		_, _ = s.Get(context.Background(), alice, r.App.ID)
+		_, _, _ = s.ReconcileTick(context.Background())
 	}
-	at(1 * time.Minute)
-	at(2 * time.Minute) // wahi galti, 10 min ke andar: naya event nahi
+	at(2 * time.Minute)
+	at(3 * time.Minute) // wahi galti, 10 min ke andar: naya event nahi
 	if count("nse.fetch.error") != 1 || nse.fetches.Load() != 2 {
 		t.Fatalf("fetch.error events=%d fetches=%d", count("nse.fetch.error"), nse.fetches.Load())
 	}
 	fetchErr = &eipo.Error{Op: "fetch", Msg: "network error (*net.OpError)", TransportType: "*net.OpError", TransportMsg: "dial tcp: i/o timeout"}
-	at(3 * time.Minute) // galti badli: turant naya event
+	at(4 * time.Minute) // galti badli: turant naya event
 	fetchErr = nseErrBody("fetch", 502, "Bad gateway")
-	at(4 * time.Minute)
+	at(5 * time.Minute)
 	at(15 * time.Minute) // wahi, par 10 min baad
 	if count("nse.fetch.error") != 4 {
 		t.Fatalf("fetch.error events=%d\n%s", count("nse.fetch.error"), strings.Join(st.events, "\n"))

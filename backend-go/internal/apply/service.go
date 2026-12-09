@@ -366,7 +366,8 @@ func (s *Service) reload(ctx context.Context, userID string, app *Application) (
 	return &SubmitResult{App: fresh}, nil
 }
 
-// Get: sirf apni application. Pending/submitted ho to (30s me ek baar) NSE fetch.
+// Get: sirf apni application, DB se. NSE fetch yahan nahi hota: background reconciler (aur NSE ke
+// callbacks) row ko taaza rakhte hain.
 func (s *Service) Get(ctx context.Context, u auth.User, id string) (*Application, error) {
 	if s == nil {
 		return nil, errDisabled()
@@ -377,11 +378,6 @@ func (s *Service) Get(ctx context.Context, u auth.User, id string) (*Application
 	}
 	if err != nil {
 		return nil, s.dbErr(ctx, "get", err)
-	}
-	if s.reconcile(ctx, app) {
-		if fresh, err := s.Store.Get(ctx, u.ID, app.ID); err == nil {
-			app = fresh
-		}
 	}
 	return app, nil
 }

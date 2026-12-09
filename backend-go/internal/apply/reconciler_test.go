@@ -30,27 +30,27 @@ func status(st *fakeStore, id string) string {
 	return st.apps[id].Status
 }
 
-func TestReconcileTickWindowBatchAndOrder(t *testing.T) {
+func TestReconcileTickBatchAndOrder(t *testing.T) {
 	nse := &fakeNSE{} // default fetch = No Records Found
 	s, st, _ := newService(t, nse)
 	// 60 pending, 14m..(14m-59s) purani; sab 10 min se upar: No Records = failed.
 	for i := 0; i < 60; i++ {
 		pendingApp(st, i, 14*time.Minute-time.Duration(i)*time.Second, nil)
 	}
-	old := pendingApp(st, 100, 16*time.Minute, nil)                                      // window ke bahar
+	old := pendingApp(st, 100, 16*time.Minute, nil)                                      // 15 min se purani: ab bhi dekhi jaati hai, sabse pehle
 	dry := pendingApp(st, 101, 12*time.Minute, func(a *Application) { a.DryRun = true }) // dry run
 	sub := pendingApp(st, 102, 12*time.Minute, func(a *Application) { a.Status = "submitted" })
 	checked, settled, err := s.ReconcileTick(context.Background())
 	if err != nil || checked != ReconcileBatch || settled != ReconcileBatch || nse.fetches.Load() != ReconcileBatch {
 		t.Fatalf("checked %d settled %d fetches %d err %v", checked, settled, nse.fetches.Load(), err)
 	}
-	// Purani pehle: 0..49 failed, 50..59 agle tick ke liye pending.
+	// Purani pehle: old + 0..48 failed, 49..59 agle tick ke liye pending.
 	id := func(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
-	if status(st, id(0)) != "failed" || status(st, id(49)) != "failed" || status(st, id(50)) != "pending" {
+	if status(st, old.ID) != "failed" || status(st, id(48)) != "failed" || status(st, id(49)) != "pending" {
 		t.Fatal("order")
 	}
-	if status(st, old.ID) != "pending" || status(st, dry.ID) != "pending" || status(st, sub.ID) != "submitted" {
-		t.Fatal("outside window / dry run / submitted touched")
+	if status(st, dry.ID) != "pending" || status(st, sub.ID) != "submitted" {
+		t.Fatal("dry run / submitted touched")
 	}
 }
 
@@ -166,4 +166,85 @@ func TestReconcilerStopsCleanly(t *testing.T) {
 		t.Fatal("ruka hua fetch failed nahi karta")
 	}
 	stop() // dobara bulana safe
+}
+
+// Submitted application: UPI payment ka final haal aane tak dekhte raho (15 min ki seema nahi),
+// taaza par har ~2 min, purani par har 10 min; final (100) ke baad ya IPO band hone par nahi.
+func TestReconcileWatchesSubmittedUntilPaymentFinal(t *testing.T) {
+	flag := eipo.Number{} // abhi NSE ne payment status nahi diya
+	var app *Application
+	nse := &fakeNSE{}
+	nse.fetchFn = func() ([]eipo.Transaction, error) {
+		return []eipo.Transaction{{ApplicationNumber: eipo.Text(app.Number), Status: "success", DPVerStatusFlag: "S",
+			UPIPaymentStatusFlag: flag, UPIAmtBlocked: eipo.NewNumber(14896),
+			Bids: []eipo.Bid{{Status: "success", BidReferenceNumber: eipo.NewNumber(2026120900119489)}}}}, nil
+	}
+	s, st, _ := newService(t, nse)
+	app = pendingApp(st, 1, 0, func(a *Application) {
+		a.Status, a.IPOID = "submitted", "ipo-1"
+		a.Bids = []StoredBid{{No: 1, Quantity: 98, AtCutOff: true}}
+	})
+	tick := func(d time.Duration) int32 {
+		t.Helper()
+		s.Now = func() time.Time { return openTime.Add(d) }
+		if _, _, err := s.ReconcileTick(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		return nse.fetches.Load()
+	}
+	get := func() ApplicationView {
+		a, err := s.Get(context.Background(), alice, app.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return View(a)
+	}
+	if tick(2*time.Minute) != 1 || tick(3*time.Minute) != 1 || tick(4*time.Minute) != 2 { // taaza: 100s me ek
+		t.Fatalf("fresh: fetches=%d", nse.fetches.Load())
+	}
+	if v := get(); v.Status != "submitted" || *v.NSE.PaymentState != PayMandatePending || nse.fetches.Load() != 2 {
+		t.Fatalf("%+v", v.NSE)
+	}
+	// 30 min ke baad: har 10 min (40 par, 45 par nahi, 51 par haan). 15 min wali seema nahi.
+	if tick(40*time.Minute) != 3 || tick(45*time.Minute) != 3 || tick(51*time.Minute) != 4 {
+		t.Fatalf("slow: fetches=%d", nse.fetches.Load())
+	}
+	// IPO band (grace ke baad): nahi. Wapas khula: phir.
+	st.ipoClosed = map[string]bool{"ipo-1": true}
+	if tick(3*time.Hour) != 4 {
+		t.Fatal("band IPO par fetch")
+	}
+	st.ipoClosed = nil
+	// Investor ne mandate approve kiya: 100. Row me aata hai, GET "blocked" dikhata hai, phir fetch band.
+	flag = eipo.NewNumber(100)
+	if tick(4*time.Hour) != 5 {
+		t.Fatal("fetch nahi hua")
+	}
+	v := get()
+	if v.Status != "submitted" || *v.NSE.PaymentState != PayBlocked || *v.NSE.UPIPaymentStatus != 100 ||
+		*v.NSE.UPIAmountBlocked != 14896 || *v.NSE.DPVerification != "success" {
+		t.Fatalf("%+v", v.NSE)
+	}
+	if tick(5*time.Hour) != 5 || tick(30*time.Hour) != 5 {
+		t.Fatal("final ke baad bhi fetch")
+	}
+}
+
+func TestPaymentState(t *testing.T) {
+	p := func(v int32) *int32 { return &v }
+	for flag, want := range map[int32]string{0: PayMandatePending, 10: PayMandatePending, 100: PayBlocked, 110: PayReleased,
+		1: PayFailed, 11: PayFailed, 12: PayFailed, 13: PayFailed, 21: PayFailed, 22: PayFailed, 31: PayFailed, 999: PayMandatePending} {
+		if got := PaymentState(p(flag)); got != want || paymentFinal(p(flag)) != (want != PayMandatePending) {
+			t.Errorf("%d: %s, want %s", flag, got, want)
+		}
+	}
+	if PaymentState(nil) != PayMandatePending || paymentFinal(nil) {
+		t.Error("nil")
+	}
+	// payment_state sirf asli submitted par.
+	for _, a := range []*Application{{Status: "pending"}, {Status: "failed"}, {Status: "submitted", DryRun: true}} {
+		if View(a).NSE.PaymentState != nil {
+			t.Errorf("%s dry=%v: payment_state", a.Status, a.DryRun)
+		}
+	}
 }

@@ -22,6 +22,7 @@ type NSEView struct {
 	DPVerReason      *string    `json:"dp_ver_reason" nullable:"true"`
 	UPIPaymentStatus *int32     `json:"upi_payment_status" nullable:"true" doc:"NSE upiPaymentStatusFlag (docs/apply.md)"`
 	UPIAmountBlocked *float64   `json:"upi_amount_blocked" nullable:"true"`
+	PaymentState     *string    `json:"payment_state" nullable:"true" enum:"mandate_pending,blocked,failed,released" doc:"UPI payment ka haal (sirf status submitted par): blocked = mandate approve, paisa block"`
 	CheckedAt        *time.Time `json:"checked_at" nullable:"true"`
 }
 
@@ -87,6 +88,10 @@ func View(a *Application) ApplicationView {
 	if a.DPVerStatus != nil {
 		s := dpVerNames[*a.DPVerStatus]
 		v.NSE.DPVerification = &s
+	}
+	if a.Status == "submitted" && !a.DryRun {
+		ps := PaymentState(a.UPIPaymentStatus)
+		v.NSE.PaymentState = &ps
 	}
 	if a.UPIAmtBlockedPaise != nil {
 		r := paiseRupees(*a.UPIAmtBlockedPaise)

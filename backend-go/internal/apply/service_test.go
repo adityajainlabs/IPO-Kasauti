@@ -32,6 +32,8 @@ type fakeStore struct {
 	pans   map[string][]byte
 	ipos   map[string]IPORef
 	events []string
+	// ipoClosed: IPO band hue grace se zyada ho gaya (asli store me ipo_public.close_date).
+	ipoClosed map[string]bool
 	// eventHTTP: kind -> aakhri http_status column.
 	eventHTTP map[string]int
 	blobs     [][]byte
@@ -131,7 +133,16 @@ func (f *fakeStore) SaveOutcome(_ context.Context, id string, o Outcome, at time
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	a := f.apps[id]
-	a.Status, a.NSEStatus, a.NSEReason, a.DPVerStatus, a.NSECheckedAt = o.Status, o.NSEStatus, o.NSEReason, o.DPVerStatus, &at
+	a.Status, a.NSEStatus, a.NSEReason, a.NSECheckedAt = o.Status, o.NSEStatus, o.NSEReason, &at
+	if o.DPVerStatus != nil {
+		a.DPVerStatus = o.DPVerStatus
+	}
+	if o.UPIPaymentStatus != nil {
+		a.UPIPaymentStatus = o.UPIPaymentStatus
+	}
+	if o.UPIAmtBlockedPaise != nil {
+		a.UPIAmtBlockedPaise = o.UPIAmtBlockedPaise
+	}
 	if o.NSETimestamp != nil {
 		a.NSETimestamp = o.NSETimestamp
 	}
@@ -172,16 +183,24 @@ func (f *fakeStore) SaveAllotment(_ context.Context, id string, qty, price *int6
 	return nil
 }
 
-func (f *fakeStore) PendingForReconcile(_ context.Context, since time.Time, limit int) ([]PendingRef, error) {
+func (f *fakeStore) PendingForReconcile(_ context.Context, now time.Time, limit int) ([]PendingRef, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var list []*Application
 	for _, a := range f.apps {
-		if a.Status == "pending" && !a.DryRun && !sentOrCreated(a).Before(since) {
+		if !f.ipoClosed[a.IPOID] && reconcileDue(a.Status, a.DryRun, a.UPIPaymentStatus, sentOrCreated(a), a.NSECheckedAt, now) {
 			list = append(list, a)
 		}
 	}
 	sort.Slice(list, func(i, j int) bool {
+		// asli SQL: nse_checked_at nulls first, phir bhejne ka samay, phir id
+		ci, cj := list[i].NSECheckedAt, list[j].NSECheckedAt
+		if (ci == nil) != (cj == nil) {
+			return ci == nil
+		}
+		if ci != nil && !ci.Equal(*cj) {
+			return ci.Before(*cj)
+		}
 		if !list[i].CreatedAt.Equal(list[j].CreatedAt) {
 			return list[i].CreatedAt.Before(list[j].CreatedAt)
 		}
@@ -317,6 +336,19 @@ func newService(t *testing.T, nse *fakeNSE) (*Service, *fakeStore, *bytes.Buffer
 		Log: slog.New(slog.NewTextHandler(logs, nil)), Now: func() time.Time { return now }}, st, logs
 }
 
+// tickGet: ek reconcile tick (NSE fetch yahin hota hai), phir alice ka GET.
+func tickGet(t *testing.T, s *Service, id string) *Application {
+	t.Helper()
+	if _, _, err := s.ReconcileTick(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Get(context.Background(), alice, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
 func body() ApplyBody {
 	return ApplyBody{IPOID: ipoID, Bids: []BidInput{{Quantity: 98, AtCutOff: true}, {Quantity: 196, Price: price(150)}},
 		Investor: goodInvestor()}
@@ -418,7 +450,7 @@ func TestSubmitUnknownOutcomeStaysPendingThenFetch(t *testing.T) {
 	}
 	// 10s baad: 30s ka gap nahi hua, fetch nahi.
 	s.Now = func() time.Time { return openTime.Add(10 * time.Second) }
-	if a, _ := s.Get(context.Background(), alice, r.App.ID); a.Status != "pending" || nse.fetches.Load() != 0 {
+	if a := tickGet(t, s, r.App.ID); a.Status != "pending" || nse.fetches.Load() != 0 {
 		t.Fatal("fetched too early")
 	}
 	nse.fetchFn = func() ([]eipo.Transaction, error) {
@@ -426,8 +458,12 @@ func TestSubmitUnknownOutcomeStaysPendingThenFetch(t *testing.T) {
 			Bids: []eipo.BidRequest{{Remark: "b1"}, {Remark: "b2"}}})
 		return []eipo.Transaction{*t}, nil
 	}
-	s.Now = func() time.Time { return openTime.Add(time.Minute) }
-	a, _ := s.Get(context.Background(), alice, r.App.ID)
+	// GET khud NSE fetch nahi karta: sirf reconciler.
+	s.Now = func() time.Time { return openTime.Add(2 * time.Minute) }
+	if a, _ := s.Get(context.Background(), alice, r.App.ID); a.Status != "pending" || nse.fetches.Load() != 0 {
+		t.Fatal("GET ne NSE fetch kiya")
+	}
+	a := tickGet(t, s, r.App.ID)
 	if a.Status != "submitted" || nse.fetches.Load() != 1 || nse.adds.Load() != 1 {
 		t.Fatalf("%s fetches=%d adds=%d", a.Status, nse.fetches.Load(), nse.adds.Load())
 	}
@@ -444,11 +480,11 @@ func TestPendingNotFoundOnNSEFailsAfterTenMinutes(t *testing.T) {
 	r, _ := s.Submit(context.Background(), alice, "key-00000003", body())
 	st.apps[r.App.ID].CreatedAt = openTime
 	s.Now = func() time.Time { return openTime.Add(5 * time.Minute) }
-	if a, _ := s.Get(context.Background(), alice, r.App.ID); a.Status != "pending" {
+	if a := tickGet(t, s, r.App.ID); a.Status != "pending" {
 		t.Fatal(a.Status)
 	}
 	s.Now = func() time.Time { return openTime.Add(11 * time.Minute) }
-	if a, _ := s.Get(context.Background(), alice, r.App.ID); a.Status != "failed" {
+	if a := tickGet(t, s, r.App.ID); a.Status != "failed" {
 		t.Fatal(a.Status)
 	}
 	// failed ke baad naya apply ho sakta hai.

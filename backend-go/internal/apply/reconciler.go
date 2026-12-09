@@ -6,14 +6,15 @@ import (
 	"time"
 )
 
-// Background reconcile: API process me har ReconcileEvery, haal ki (ReconcileWindow) pending
-// applications ko transactions/fetch se pakka karna. Ek tick me zyada se zyada ReconcileBatch;
-// har application par wahi reconcile (30s me ek fetch, "failed" sirf saaf "No Records Found" par).
+// Background reconcile: API process me har ReconcileEvery. Pending (nateeja pata nahi) aur submitted
+// (UPI payment ka final haal abhi nahi) applications ko transactions/fetch se taaza karna, IPO band
+// hone tak; kab kiski baari, ye reconcileDue (payment.go). GET par NSE fetch nahi hota, yahi ek jagah
+// hai. Ek tick me zyada se zyada ReconcileBatch, sabse purani jaanch pehle (= 25 fetch/minute tak);
+// "failed" sirf saaf "record nahi mila" par.
 // NSE fetch limit 25/s; client ka limiter 20/s rakhta hai. Dry run me band.
 
 const (
 	ReconcileEvery       = 2 * time.Minute
-	ReconcileWindow      = 15 * time.Minute
 	ReconcileBatch       = 50
 	reconcileTickTimeout = 90 * time.Second
 )
@@ -25,7 +26,7 @@ func (s *Service) ReconcileTick(ctx context.Context) (checked, settled int, err 
 	}
 	ctx, cancel := context.WithTimeout(ctx, reconcileTickTimeout)
 	defer cancel()
-	refs, err := s.Store.PendingForReconcile(ctx, s.now().Add(-ReconcileWindow), ReconcileBatch)
+	refs, err := s.Store.PendingForReconcile(ctx, s.now(), ReconcileBatch)
 	if err != nil {
 		return 0, 0, err
 	}

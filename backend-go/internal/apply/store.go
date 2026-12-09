@@ -152,7 +152,7 @@ type Store interface {
 	SaveAllotment(ctx context.Context, id string, qty, pricePaise *int64, at time.Time) error
 	// PendingForReconcile: saare users ki asli (dry run nahi) pending applications, since ke baad
 	// bani, purani pehle, zyada se zyada limit.
-	PendingForReconcile(ctx context.Context, since time.Time, limit int) ([]PendingRef, error)
+	PendingForReconcile(ctx context.Context, now time.Time, limit int) ([]PendingRef, error)
 	// Holidays: nse_holidays ki IPO chhuttiyan. Table khaali = nil (chhuttiyan pata nahi).
 	Holidays(ctx context.Context) (nsecal.Holidays, error)
 	// CancelQueued: sirf status queued ho to cancelled. false = queued nahi (jaise sender le gaya).
@@ -463,9 +463,11 @@ func (s *PGStore) SaveOutcome(ctx context.Context, id string, o Outcome, checked
 		return err
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx)) //nolint:errcheck
+	// DP / UPI ka haal: jawab me na aaye to purana rehne do (callback ne diya ho sakta hai).
 	_, err = tx.Exec(ctx, `update public.applications set status = $2, nse_status = $3, nse_reason_code = $4,
-		nse_reason = $5, dp_ver_status = $6, dp_ver_fail_code = $7, dp_ver_reason = $8, upi_payment_status = $9,
-		upi_pay_reason = $10, upi_amt_blocked = $11::bigint / 100.0, nse_timestamp = coalesce($12, nse_timestamp),
+		nse_reason = $5, dp_ver_status = coalesce($6, dp_ver_status), dp_ver_fail_code = $7, dp_ver_reason = $8,
+		upi_payment_status = coalesce($9, upi_payment_status), upi_pay_reason = coalesce($10, upi_pay_reason),
+		upi_amt_blocked = coalesce($11::bigint / 100.0, upi_amt_blocked), nse_timestamp = coalesce($12, nse_timestamp),
 		nse_checked_at = $13, updated_at = now() where id = $1`,
 		id, o.Status, o.NSEStatus, o.NSEReasonCode, o.NSEReason, o.DPVerStatus, o.DPVerFailCode, o.DPVerReason,
 		o.UPIPaymentStatus, o.UPIPayReason, o.UPIAmtBlockedPaise, o.NSETimestamp, checkedAt)
@@ -576,13 +578,21 @@ func (s *PGStore) UpdatePay(ctx context.Context, id string, status *int32, block
 	return err
 }
 
-func (s *PGStore) PendingForReconcile(ctx context.Context, since time.Time, limit int) ([]PendingRef, error) {
+func (s *PGStore) PendingForReconcile(ctx context.Context, now time.Time, limit int) ([]PendingRef, error) {
 	ctx, cancel := s.ctx(ctx)
 	defer cancel()
-	// Queue se aayi application ka samay sent_at (bhejne ki koshish), created_at nahi.
-	rows, err := s.Pool.Query(ctx, `select id::text, user_id from public.applications
-		where status = 'pending' and not dry_run and coalesce(sent_at, created_at) >= $1
-		order by coalesce(sent_at, created_at), id limit $2`, since, limit)
+	// Niyam = reconcileDue (payment.go). Queue se aayi application ka samay sent_at, created_at nahi.
+	// IPO band hone ke reconcileGraceDays din baad tak (IST tareekh); sabse purani jaanch pehle.
+	rows, err := s.Pool.Query(ctx, `select a.id::text, a.user_id from public.applications a
+		left join public.ipo_public p on p.id = a.ipo_id
+		where a.status in ('pending', 'submitted') and not a.dry_run
+		  and not (a.status = 'submitted' and a.upi_payment_status in (100, 110, 1, 11, 12, 13, 21, 22, 31))
+		  and (p.close_date is null or p.close_date >= ($1::timestamptz at time zone 'Asia/Kolkata')::date - $3::int)
+		  and (a.nse_checked_at is null or a.nse_checked_at <= $1::timestamptz - case
+		        when coalesce(a.sent_at, a.created_at) >= $1::timestamptz - make_interval(secs => $4)
+		        then make_interval(secs => $5) else make_interval(secs => $6) end)
+		order by a.nse_checked_at nulls first, coalesce(a.sent_at, a.created_at), a.id limit $2`,
+		now, limit, reconcileGraceDays, reconcileFresh.Seconds(), reconcileFreshEvery.Seconds(), reconcileSlowEvery.Seconds())
 	if err != nil {
 		return nil, err
 	}

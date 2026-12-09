@@ -284,22 +284,55 @@ func TestIntegrationPendingForReconcile(t *testing.T) {
 	alicePending := mk(alice.ID, "key-rec-0001", "ABCPE1111F", false)
 	bobPending := mk(bob.ID, "key-rec-0002", "ABCPE2222F", false)
 	dry := mk(alice.ID, "key-rec-0003", "ABCPE3333F", true)
-	// bob wali purani (20 min): window ke bahar.
-	if _, err := admin.Exec(ctx, `update public.applications set created_at = now() - interval '20 minutes' where id = $1`, bobPending.ID); err != nil {
-		t.Fatal(err)
+	ids := func(refs []PendingRef) map[string]bool {
+		m := map[string]bool{}
+		for _, r := range refs {
+			m[r.ID] = true
+		}
+		return m
 	}
-	refs, err := st.PendingForReconcile(ctx, time.Now().Add(-ReconcileWindow), 10)
+	now := time.Now()
+	// Kabhi jaanch nahi hui: dono asli pending due hain, dry run kabhi nahi.
+	refs, err := st.PendingForReconcile(ctx, now, 500)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(refs) != 1 || refs[0].ID != alicePending.ID || refs[0].UserID != alice.ID {
-		t.Fatalf("%+v (dry %s)", refs, dry.ID)
+	if got := ids(refs); !got[alicePending.ID] || !got[bobPending.ID] || got[dry.ID] {
+		t.Fatalf("%+v", refs)
 	}
-	refs, _ = st.PendingForReconcile(ctx, time.Now().Add(-time.Hour), 10)
-	if len(refs) != 2 || refs[0].ID != bobPending.ID { // purani pehle
-		t.Fatalf("order %+v", refs)
+	set := func(id, sql string) {
+		t.Helper()
+		if _, err := admin.Exec(ctx, "update public.applications set "+sql+" where id = $1", id); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if refs, _ = st.PendingForReconcile(ctx, time.Now().Add(-time.Hour), 1); len(refs) != 1 {
+	// Abhi jaanch hui (taaza application): 100s tak nahi, uske baad phir.
+	set(alicePending.ID, "nse_checked_at = now()")
+	refs, _ = st.PendingForReconcile(ctx, now, 500)
+	if ids(refs)[alicePending.ID] {
+		t.Fatal("abhi jaanchi hui dobara aayi")
+	}
+	refs, _ = st.PendingForReconcile(ctx, now.Add(3*time.Minute), 500)
+	if !ids(refs)[alicePending.ID] {
+		t.Fatal("3 min baad nahi aayi")
+	}
+	// Purani (1 ghanta) submitted, mandate abhi nahi: har 10 min. 5 min pehle jaanchi = nahi, 11 min = haan.
+	set(bobPending.ID, "status = 'submitted', created_at = now() - interval '1 hour', nse_checked_at = now() - interval '5 minutes'")
+	refs, _ = st.PendingForReconcile(ctx, now, 500)
+	if ids(refs)[bobPending.ID] {
+		t.Fatal("5 min pehle jaanchi hui submitted aayi")
+	}
+	refs, _ = st.PendingForReconcile(ctx, now.Add(6*time.Minute), 500)
+	if !ids(refs)[bobPending.ID] {
+		t.Fatal("submitted 11 min baad nahi aayi (15 min wali seema ab nahi)")
+	}
+	// Payment final (100 = block): ab kabhi nahi.
+	set(bobPending.ID, "upi_payment_status = 100")
+	refs, _ = st.PendingForReconcile(ctx, now.Add(time.Hour), 500)
+	if ids(refs)[bobPending.ID] {
+		t.Fatal("payment final ke baad bhi aayi")
+	}
+	if refs, _ = st.PendingForReconcile(ctx, now.Add(time.Hour), 1); len(refs) != 1 {
 		t.Fatalf("limit %+v", refs)
 	}
 }

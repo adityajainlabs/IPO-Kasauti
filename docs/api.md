@@ -469,7 +469,7 @@ Jawab (`201` = NSE ne jawab de diya, `202` = abhi pakka nahi, ya queue me; neech
     "nse": {
       "status": "success", "reason_code": 0, "reason": null,
       "dp_verification": "pending", "dp_ver_fail_code": null, "dp_ver_reason": null,
-      "upi_payment_status": null, "upi_amount_blocked": null,
+      "upi_payment_status": null, "upi_amount_blocked": null, "payment_state": "mandate_pending",
       "checked_at": "2026-12-09T05:30:02Z"
     },
     "bids": [
@@ -488,7 +488,7 @@ Jawab (`201` = NSE ne jawab de diya, `202` = abhi pakka nahi, ya queue me; neech
 |---|---|---|
 | `queued` | bidding abhi band hai; server ne poori jaanch karke application rakh li, **NSE ko abhi nahi gayi** | `message` dikhaayein ("Bidding khulne par bheja jaayega; UPI mandate tab aayega") aur `queued_for` din. Mandate us din aayega, abhi nahi |
 | `submitting` | bidding khulte hi server NSE ko bhej raha hai (kuch second) | "Bheja ja raha hai"; thodi der baad `GET` |
-| `submitted` | NSE ne application le li | "UPI app me mandate approve karein" dikhaayein |
+| `submitted` | NSE ne application le li | `nse.payment_state` dekhein: `mandate_pending` = "UPI app me mandate approve karein"; `blocked` = "Applied" (paisa block, `nse.upi_amount_blocked`); `failed` = "Payment failed"; `released` = block chhoot gaya. Server ise khud taaza karta hai (GET par NSE fetch nahi) |
 | `pending` | NSE ka pakka jawab nahi aaya | "Pakka ho raha hai" + thodi der baad `GET /applications/{id}`; **dobara apply mat karayein** |
 | `failed` | NSE ne nahi li / NSE tak nahi gayi / queue se bhejne se pehle jaanch fail (`fail_code`) | `nse.reason` ya `fail_code` dikhaayein; naye `Idempotency-Key` se dobara apply ho sakta hai |
 | `cancelled` | user ne cancel kiya, NSE ne maana | "Cancelled" dikhaayein; naya apply ho sakta hai |

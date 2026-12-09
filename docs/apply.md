@@ -129,33 +129,47 @@ ghante me max 30 login; har login se pehle `.eipo_login_failures` (24 ghante me 
 | request NSE tak nahi gayi, ya NSE ne 4xx diya | `failed` | 201 |
 | timeout, 5xx, 401, samajh na aaya jawab | `pending` (dobara add **kabhi nahi**) | 202 |
 
-### Pending kaise pakka hota hai
+### Pending aur payment kaise pakke hote hain
 
-`GET /api/v1/applications/{id}` par, agar row `pending` ya `submitted` hai (dry run nahi) aur
-pichhli jaanch 30 s se purani hai, to `transactions/fetch`. Mila = NSE ke jawab se update
-(`submitted` wapas nahi girta, sirf DP/UPI flags badalte hain).
+`GET /api/v1/applications/{id}` sirf DB padhta hai; **NSE fetch GET par nahi hota**. Row ko taaza
+rakhna background reconciler (neeche) aur NSE ke callbacks ka kaam hai. `transactions/fetch` me
+application mile to NSE ke jawab se update (`submitted` wapas nahi girta, sirf DP/UPI flags
+badalte hain; jawab me koi flag na ho to purana rehta hai).
 
-**`failed` sirf saaf "No Records Found" par:** `pending` application 10 min se purani ho aur
-`transactions/fetch` saaf `{"status":"failed","reason":"No Records Found"}` de (client ise
-`eipo.ErrNoRecords` banata hai), tabhi `failed` ("NSE par application nahi mili"); tab user dobara
-apply kar sakta hai. Baaki sab me application **`pending` hi rehti hai** aur agli baar phir dekhi
-jaati hai: network, timeout, 5xx, 429, login/auth error, samajh na aane wala jawab, aur "success"
-jawab jisme hamara number na ho (event `nse.fetch.missing`).
+**`failed` sirf saaf "record nahi mila" par:** `pending` application 10 min se purani ho aur
+`transactions/fetch` `status: failed` ke saath "No Records Found", "No data found." ya
+"Record not exist." de (client ise `eipo.ErrNoRecords` banata hai), tabhi `failed` ("NSE par
+application nahi mili"); tab user dobara apply kar sakta hai. Baaki sab me application
+**`pending` hi rehti hai** aur agli baar phir dekhi jaati hai: network, timeout, 5xx, 429,
+login/auth error, samajh na aane wala jawab, aur "success" jawab jisme hamara number na ho
+(event `nse.fetch.missing`).
+
+**UPI payment ka haal (`nse.payment_state`, sirf asli `submitted` par):** NSE ke
+`upiPaymentStatusFlag` se. Application ka `status` `submitted` hi rehta hai.
+
+| `upi_payment_status` | `payment_state` | Matlab |
+|---|---|---|
+| null, 0, 10, anjaan | `mandate_pending` | investor ne mandate abhi approve nahi kiya |
+| 100 | `blocked` | approve ho gaya, paisa block (`upi_amount_blocked`): app me "Applied" |
+| 1, 11, 12, 13, 21, 22, 31 | `failed` | mandate fail / reject |
+| 110 | `released` | block chhoot gaya (order cancel) |
 
 **Background reconcile (API process):** live NSE ke saath (`APPLY_ENABLED=true`,
 `APPLY_DRY_RUN=false`) server ek loop chalata hai:
 
 - har **2 min** (pehla tick start ke 2 min baad);
-- sirf pichhle **15 min** me bani, asli (dry run nahi) `pending` applications, saare users ki;
-  purani pehle, ek tick me **zyada se zyada 50**; tick ka timeout 90 s;
-- har ek par wahi jaanch jo GET me hai (30 s throttle, upar wala `failed` niyam). Fetch NSE limit
-  (25/s) ke andar client ke limiter se;
+- asli (dry run nahi) applications, saare users ki: `pending`, aur `submitted` jinka
+  `payment_state` abhi `mandate_pending` hai. `blocked` / `failed` / `released` final hain: phir
+  nahi dekhi jaatin;
+- ek application par: bhejne ke 30 min tak har ~2 min (100 s), uske baad har **10 min**, IPO ki
+  `close_date` ke 1 din baad tak (IST). Koi 15 min wali seema nahi;
+- sabse purani jaanch pehle, ek tick me **zyada se zyada 50** (= 25 fetch/minute tak; NSE limit
+  25/s); tick ka timeout 90 s;
 - log me sirf ginti (`checked`, `settled`) aur `error_type`; koi PAN/UPI nahi;
 - shutdown par `App.Close` pehle loop band karta hai aur uske khatam hone ka intezaar karta hai
   (beech ka fetch ruk jaata hai, application `pending` rehti hai), phir DB aur NSE session.
 
-Dry run me ya apply band ho to loop chalta hi nahi. 15 min se purani `pending` sirf user ke GET
-par dekhi jaati hai.
+Dry run me ya apply band ho to loop chalta hi nahi.
 
 
 ### Kya kahan jaata hai
