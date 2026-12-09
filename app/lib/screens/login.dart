@@ -20,19 +20,19 @@ class SignInCard extends StatelessWidget {
     return Box(
       padding: const EdgeInsets.all(20),
       child: Gap(12, [
-        const IconTile('lock', size: 48, radius: 16),
+        const Align(alignment: Alignment.centerLeft, child: IconTile('lock')),
         Text(
           title,
-          style: Fonts.head(size: 17, weight: FontWeight.w700, color: p.tx),
+          style: Fonts.head(size: 15, weight: FontWeight.w600, color: p.tx),
         ),
-        Text(body, style: Fonts.body(size: 13, color: p.mut)),
+        Text(body, style: Fonts.body(size: 12, color: p.mut)),
         if (note != null)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-            decoration: BoxDecoration(color: p.negbg, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: p.negbg, borderRadius: BorderRadius.circular(6)),
             child: Text(
               note,
-              style: Fonts.body(size: 13, weight: FontWeight.w500, color: p.neg),
+              style: Fonts.body(size: 12, weight: FontWeight.w500, color: p.neg),
             ),
           ),
         CtaBtn(

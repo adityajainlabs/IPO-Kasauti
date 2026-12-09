@@ -12,15 +12,15 @@ InputDecoration fieldDeco(Pal p, String hint, {bool error = false}) => InputDeco
   filled: true,
   fillColor: p.surf2,
   isDense: true,
-  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
   counterText: '',
   enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(6),
     borderSide: BorderSide(color: error ? p.neg : p.line),
   ),
   focusedBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
-    borderSide: BorderSide(color: error ? p.neg : p.acc, width: 2),
+    borderRadius: BorderRadius.circular(6),
+    borderSide: BorderSide(color: error ? p.neg : p.acc, width: 1.2),
   ),
 );
 
@@ -72,7 +72,7 @@ class LabeledField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.mut),
+          style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.mut),
         ),
         const SizedBox(height: 6),
         TextField(
@@ -84,7 +84,7 @@ class LabeledField extends StatelessWidget {
           maxLength: maxLength,
           cursorColor: p.acc,
           onChanged: onChanged,
-          style: Fonts.body(weight: mono ? FontWeight.w700 : FontWeight.w500, spacing: mono ? 1.2 : null, color: p.tx),
+          style: Fonts.body(weight: mono ? FontWeight.w600 : FontWeight.w500, spacing: mono ? 1.2 : null, color: p.tx),
           decoration: fieldDeco(p, hint, error: error != null),
         ),
         if (error != null || help != null) ...[

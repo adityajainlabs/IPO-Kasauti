@@ -31,29 +31,29 @@ class RegistrarDemo extends StatelessWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
       counterText: '',
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         borderSide: BorderSide(color: p.line),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         borderSide: BorderSide(color: p.acc, width: 2),
       ),
     );
     Text label(String t) => Text(
       t,
-      style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.mut),
+      style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.mut),
     );
 
     final privacy = Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-      decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 36,
             height: 36,
-            decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: Pal.brand, borderRadius: BorderRadius.circular(6)),
             alignment: Alignment.center,
             child: const Ico('lock', size: 16, color: Pal.lav),
           ),
@@ -64,7 +64,7 @@ class RegistrarDemo extends StatelessWidget {
               children: [
                 Text(
                   s.l.privT,
-                  style: Fonts.body(weight: FontWeight.w700, color: p.acc),
+                  style: Fonts.body(weight: FontWeight.w600, color: p.acc),
                 ),
                 const SizedBox(height: 2),
                 Text(s.l.privB, style: Fonts.body(size: 12, color: p.tx)),
@@ -86,11 +86,11 @@ class RegistrarDemo extends StatelessWidget {
               textBaseline: TextBaseline.alphabetic,
               children: [
                 Expanded(
-                  child: Text(s.l.savedPans, style: Fonts.head(size: 15, color: p.tx)),
+                  child: Text(s.l.savedPans, style: Fonts.head(size: 14, color: p.tx)),
                 ),
                 Text(
                   '${s.pans.length} PAN',
-                  style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.mut),
+                  style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.mut),
                 ),
               ],
             ),
@@ -111,11 +111,11 @@ class RegistrarDemo extends StatelessWidget {
                           pn.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Fonts.head(weight: FontWeight.w700, color: p.tx),
+                          style: Fonts.head(weight: FontWeight.w600, color: p.tx),
                         ),
                         Text(
                           maskPan(pn.pan),
-                          style: Fonts.body(size: 13, weight: FontWeight.w500, spacing: 1.04, color: p.mut),
+                          style: Fonts.body(size: 12, weight: FontWeight.w500, spacing: 1.04, color: p.mut),
                         ),
                       ],
                     ),
@@ -138,18 +138,18 @@ class RegistrarDemo extends StatelessWidget {
               decoration: topBorder,
               child: Column(
                 children: [
-                  const IconTile('profile', size: 56, radius: 18),
+                  const IconTile('profile', size: 56, radius: 10),
                   const SizedBox(height: 8),
                   Text(
                     s.l.noPanT,
                     textAlign: TextAlign.center,
-                    style: Fonts.head(size: 16, color: p.tx),
+                    style: Fonts.head(size: 14, color: p.tx),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     s.l.noPanB,
                     textAlign: TextAlign.center,
-                    style: Fonts.body(size: 13, color: p.mut),
+                    style: Fonts.body(size: 12, color: p.mut),
                   ),
                 ],
               ),
@@ -198,7 +198,7 @@ class RegistrarDemo extends StatelessWidget {
                       cursorColor: p.acc,
                       textCapitalization: TextCapitalization.characters,
                       inputFormatters: [_PanFormatter()],
-                      style: Fonts.body(weight: FontWeight.w700, spacing: 1.68, color: p.tx),
+                      style: Fonts.body(weight: FontWeight.w600, spacing: 1.68, color: p.tx),
                       decoration: field('ABCDE1234F'),
                     ),
                   ]),
@@ -217,7 +217,7 @@ class RegistrarDemo extends StatelessWidget {
                             height: 48,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(6),
                               border: Border.all(color: p.line),
                             ),
                             child: Text(s.l.cancel, style: Fonts.head(color: p.tx)),
@@ -239,7 +239,7 @@ class RegistrarDemo extends StatelessWidget {
     );
 
     final checkBtn = Container(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: p.shadows),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), boxShadow: p.shadows),
       child: CtaBtn(
         label: busy
             ? s.l.checking
@@ -247,9 +247,6 @@ class RegistrarDemo extends StatelessWidget {
             ? s.l.recheck
             : s.l.checkAll,
         onTap: busy || s.pans.isEmpty ? null : s.check,
-        height: 56,
-        radius: 16,
-        fontSize: 16,
         leading: busy ? Spinner(size: 18, color: p.oncta) : null,
       ),
     );
@@ -262,14 +259,14 @@ class RegistrarDemo extends StatelessWidget {
       EdgeInsets pad = const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
     }) => Container(
       padding: pad,
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (leading != null) ...[leading, const SizedBox(width: 6)],
           Text(
             text,
-            style: Fonts.body(size: 12, weight: FontWeight.w700, color: fg, height: 1.2),
+            style: Fonts.body(size: 12, weight: FontWeight.w600, color: fg, height: 1.2),
           ),
         ],
       ),
@@ -284,7 +281,7 @@ class RegistrarDemo extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: Text(s.l.readyT, style: Fonts.head(size: 15, color: p.tx)),
+            child: Text(s.l.readyT, style: Fonts.head(size: 14, color: p.tx)),
           ),
           for (final ipo in ipos)
             Container(
@@ -298,7 +295,7 @@ class RegistrarDemo extends StatelessWidget {
                       children: [
                         Text(
                           ipo.name,
-                          style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                          style: Fonts.body(weight: FontWeight.w600, color: p.tx),
                         ),
                         caption(ipo.registrar, p),
                       ],
@@ -375,7 +372,7 @@ class RegistrarDemo extends StatelessWidget {
                                   pn.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: Fonts.head(weight: FontWeight.w700, color: p.tx),
+                                  style: Fonts.head(weight: FontWeight.w600, color: p.tx),
                                 ),
                                 Text(maskPan(pn.pan), style: Fonts.body(size: 12, spacing: 0.96, color: p.mut)),
                               ],
@@ -417,7 +414,7 @@ class RegistrarDemo extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(s.l.regDown, style: Fonts.body(size: 13, color: p.tx)),
+                    child: Text(s.l.regDown, style: Fonts.body(size: 12, color: p.tx)),
                   ),
                 ],
               ),
@@ -427,7 +424,7 @@ class RegistrarDemo extends StatelessWidget {
                   height: 44,
                   decoration: BoxDecoration(
                     color: p.surf2,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: p.line),
                   ),
                   child: Row(
@@ -456,7 +453,7 @@ class RegistrarDemo extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('${s.l.pendB} ${fd(ipo.allotDate, s.li)}.', style: Fonts.body(size: 13, color: p.mut)),
+                child: Text('${s.l.pendB} ${fd(ipo.allotDate, s.li)}.', style: Fonts.body(size: 12, color: p.mut)),
               ),
             ],
           ),
@@ -475,7 +472,7 @@ class RegistrarDemo extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ipo.name, style: Fonts.head(size: 15, color: p.tx)),
+                          Text(ipo.name, style: Fonts.head(size: 14, color: p.tx)),
                           caption('${s.l.registrar}: ${ipo.registrar}', p),
                         ],
                       ),
@@ -517,12 +514,12 @@ class RegistrarDemo extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Expanded(
-                    child: Text(s.l.results, style: Fonts.head(size: 16, color: p.tx)),
+                    child: Text(s.l.results, style: Fonts.head(size: 14, color: p.tx)),
                   ),
                   if (!busy)
                     Text(
                       s.li == 1 ? '$allottedN अलॉटमेंट · ${s.pans.length} PAN' : '$allottedN allotted · ${s.pans.length} PANs',
-                      style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.acc),
+                      style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.acc),
                     ),
                 ],
               ),

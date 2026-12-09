@@ -79,7 +79,7 @@ class IpoLagaoApp extends StatelessWidget {
           locale: const Locale('en'),
           theme: ThemeData(
             brightness: p.dark ? Brightness.dark : Brightness.light,
-            scaffoldBackgroundColor: p.dark ? const Color(0xFF0B0A0C) : const Color(0xFFE9E3EB),
+            scaffoldBackgroundColor: p.bg,
             textSelectionTheme: TextSelectionThemeData(cursorColor: p.acc, selectionColor: p.tint),
           ),
           home: Scaffold(
@@ -115,14 +115,14 @@ class ConfigErrorApp extends StatelessWidget {
             children: [
               Text(
                 'App config missing',
-                style: Fonts.head(size: 22, weight: FontWeight.w700, color: Pal.onhero),
+                style: Fonts.head(size: 18, weight: FontWeight.w600, color: Pal.onhero),
               ),
               const SizedBox(height: 12),
               for (final p in problems) Text('• $p', style: Fonts.body(color: Pal.onhero)),
               const SizedBox(height: 16),
               Text(
                 'Run with --dart-define-from-file=env/dev.json, or with MOCK=true for sample data. See app/README.md.',
-                style: Fonts.body(size: 13, color: Pal.heromut),
+                style: Fonts.body(size: 12, color: Pal.heromut),
               ),
             ],
           ),

@@ -86,4 +86,4 @@ flutter test
 - `lib/state.dart`, `lib/state_data.dart` – app state, navigation and data loading
 - `lib/logic.dart`, `lib/format.dart` – IPO checks, number and date formatting
 - `lib/widgets.dart`, `lib/motion.dart` – shared widgets, animations, loading placeholders
-- `assets/fonts/` – Inter, Manrope and Noto Sans Devanagari (SIL Open Font License)
+- `assets/fonts/` – Inter and Noto Sans Devanagari (SIL Open Font License)

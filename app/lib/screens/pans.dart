@@ -109,11 +109,11 @@ class _PansScreenState extends State<PansScreen> {
                       x.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Fonts.head(weight: FontWeight.w700, color: p.tx),
+                      style: Fonts.head(weight: FontWeight.w600, color: p.tx),
                     ),
                     Text(
                       '${x.masked}${x.hasDemat ? ' · ${x.depository}' : ''}',
-                      style: Fonts.body(size: 13, weight: FontWeight.w500, spacing: 1.04, color: p.mut),
+                      style: Fonts.body(size: 12, weight: FontWeight.w500, spacing: 1.04, color: p.mut),
                     ),
                   ],
                 ),
@@ -129,7 +129,7 @@ class _PansScreenState extends State<PansScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(s.l.removeQ(x.name), style: Fonts.body(size: 13, color: p.tx)),
+                      child: Text(s.l.removeQ(x.name), style: Fonts.body(size: 12, color: p.tx)),
                     ),
                     LinkBtn(s.l.cancel, () => setState(() => confirmDelete = null)),
                     const SizedBox(width: 8),
@@ -150,7 +150,7 @@ class _PansScreenState extends State<PansScreen> {
         padding: const EdgeInsets.all(16),
         decoration: topBorder,
         child: Gap(14, [
-          Text(editing!.isEmpty ? s.l.addPan : s.l.editPan, style: Fonts.head(size: 15, color: p.tx)),
+          Text(editing!.isEmpty ? s.l.addPan : s.l.editPan, style: Fonts.head(size: 14, color: p.tx)),
           LabeledField(label: s.l.nameL, controller: name, hint: s.l.namePh, error: msg(s, 'name')),
           LabeledField(
             label: s.l.panL,
@@ -166,7 +166,7 @@ class _PansScreenState extends State<PansScreen> {
             children: [
               Text(
                 s.l.dematOpt,
-                style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.mut),
+                style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.mut),
               ),
               const SizedBox(height: 6),
               SegTabs(items: [('', s.l.none), ('NSDL', 'NSDL'), ('CDSL', 'CDSL')], cur: dep, onPick: (k) => setState(() => dep = k)),
@@ -203,7 +203,7 @@ class _PansScreenState extends State<PansScreen> {
                     height: 48,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: p.line),
                     ),
                     child: Text(s.l.cancel, style: Fonts.head(color: p.tx)),
@@ -227,7 +227,7 @@ class _PansScreenState extends State<PansScreen> {
         BackHeader(title: s.l.savedPans, onBack: () => s.go(s.pBack)),
         Container(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-          decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(6)),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -237,7 +237,7 @@ class _PansScreenState extends State<PansScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(s.l.pansPrivacy, style: Fonts.body(size: 13, color: p.tx)),
+                child: Text(s.l.pansPrivacy, style: Fonts.body(size: 12, color: p.tx)),
               ),
             ],
           ),
@@ -255,7 +255,7 @@ class _PansScreenState extends State<PansScreen> {
                     ),
                     Text(
                       '${s.pans.length} PAN',
-                      style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.mut),
+                      style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.mut),
                     ),
                   ],
                 ),
@@ -271,13 +271,13 @@ class _PansScreenState extends State<PansScreen> {
                       Text(
                         s.l.noPanT,
                         textAlign: TextAlign.center,
-                        style: Fonts.head(size: 16, color: p.tx),
+                        style: Fonts.head(size: 14, color: p.tx),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         s.l.noPanB2,
                         textAlign: TextAlign.center,
-                        style: Fonts.body(size: 13, color: p.mut),
+                        style: Fonts.body(size: 12, color: p.mut),
                       ),
                     ],
                   ),

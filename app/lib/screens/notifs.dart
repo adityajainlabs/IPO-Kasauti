@@ -63,7 +63,7 @@ class NotifsScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: rd ? Colors.transparent : p.surf,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: p.line),
                       ),
                       child: Row(
@@ -78,9 +78,9 @@ class NotifsScreen extends StatelessWidget {
                                 overline(s.l.notifCat(n.cat), p),
                                 Text(
                                   s.L(n.title),
-                                  style: Fonts.body(weight: rd ? FontWeight.w500 : FontWeight.w700, color: p.tx),
+                                  style: Fonts.body(weight: rd ? FontWeight.w500 : FontWeight.w600, color: p.tx),
                                 ),
-                                Text(s.L(n.body), style: Fonts.body(size: 13, color: p.mut)),
+                                Text(s.L(n.body), style: Fonts.body(size: 12, color: p.mut)),
                                 const SizedBox(height: 4),
                                 caption(s.L(n.time), p),
                               ],

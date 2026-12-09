@@ -38,7 +38,7 @@ class DetailScreen extends StatelessWidget {
         back,
         Row(
           children: [
-            Ini(v.ini, size: 56, radius: 16, fontSize: 18),
+            Ini(v.ini, size: 48, radius: 8, fontSize: 16),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -46,7 +46,7 @@ class DetailScreen extends StatelessWidget {
                 children: [
                   Text(
                     x.companyName,
-                    style: Fonts.head(size: 20, weight: FontWeight.w700, spacing: -0.2, height: 1.25, color: p.tx),
+                    style: Fonts.head(size: 17, weight: FontWeight.w600, spacing: -0.2, height: 1.25, color: p.tx),
                   ),
                   const SizedBox(height: 6),
                   SummaryBadges(v),
@@ -99,7 +99,7 @@ class _Overview extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               val,
-              style: Fonts.body(size: 18, weight: FontWeight.w700, color: p.tx),
+              style: Fonts.body(size: 16, weight: FontWeight.w600, color: p.tx),
             ),
           ),
           caption(sub, p),
@@ -134,7 +134,7 @@ class _Overview extends StatelessWidget {
             if (est && iso != null) ...[const EstTag(), const SizedBox(width: 8)],
             Text(
               iso == null ? '—' : fd(iso, li),
-              style: Fonts.body(weight: FontWeight.w700, color: done ? p.tx : p.mut),
+              style: Fonts.body(weight: FontWeight.w600, color: done ? p.tx : p.mut),
             ),
           ],
         ),
@@ -173,7 +173,7 @@ class _Overview extends StatelessWidget {
         child: Gap(4, [
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(s.l.timeline, style: Fonts.head(size: 15, color: p.tx)),
+            child: Text(s.l.timeline, style: Fonts.head(size: 14, color: p.tx)),
           ),
           step(s.l.tOpen, x.openDate),
           step(s.l.tClose, x.closeDate),
@@ -186,7 +186,7 @@ class _Overview extends StatelessWidget {
         Box(
           padding: const EdgeInsets.all(16),
           child: Gap(12, [
-            Text(s.l.fvo, style: Fonts.head(size: 15, color: p.tx)),
+            Text(s.l.fvo, style: Fonts.head(size: 14, color: p.tx)),
             Bar(fo.freshFrac, height: 12, track: p.bar),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,7 +229,7 @@ class _Overview extends StatelessWidget {
                       child: Text(
                         val,
                         textAlign: TextAlign.right,
-                        style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                        style: Fonts.body(weight: FontWeight.w600, color: p.tx),
                       ),
                     ),
                   ],
@@ -272,7 +272,7 @@ class _Legend extends StatelessWidget {
         Text(
           value,
           textAlign: end ? TextAlign.right : TextAlign.left,
-          style: Fonts.head(size: 14, color: p.tx),
+          style: Fonts.head(size: 13, color: p.tx),
         ),
       ],
     );
@@ -328,7 +328,7 @@ class _DemandTab extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: Pal.brand,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: p.brandline),
         ),
         child: Column(
@@ -340,7 +340,7 @@ class _DemandTab extends StatelessWidget {
             ),
             Text(
               shortNum(all),
-              style: Fonts.body(size: 36, weight: FontWeight.w700, spacing: -0.8, height: 1.2, color: Pal.onhero),
+              style: Fonts.body(size: 28, weight: FontWeight.w600, spacing: -0.8, height: 1.2, color: Pal.onhero),
             ),
             if (data.capturedAt != null) ...[
               const SizedBox(height: 8),
@@ -360,7 +360,7 @@ class _DemandTab extends StatelessWidget {
       Box(
         padding: const EdgeInsets.all(16),
         child: Gap(16, [
-          Text(s.l.byCat, style: Fonts.head(size: 15, color: p.tx)),
+          Text(s.l.byCat, style: Fonts.head(size: 14, color: p.tx)),
           for (final t in totals)
             Semantics(
               label: '${_cat(t.category, s)}: ${shortNum(t.quantity)} ${s.l.shares}',
@@ -374,13 +374,13 @@ class _DemandTab extends StatelessWidget {
                       Expanded(
                         child: Text(
                           _cat(t.category, s),
-                          style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                          style: Fonts.body(weight: FontWeight.w600, color: p.tx),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Text(
                         shortNum(t.quantity),
-                        style: Fonts.body(size: 16, weight: FontWeight.w700, color: p.tx),
+                        style: Fonts.body(size: 14, weight: FontWeight.w600, color: p.tx),
                       ),
                     ],
                   ),
@@ -394,7 +394,7 @@ class _DemandTab extends StatelessWidget {
       ),
       Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(6)),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -409,7 +409,7 @@ class _DemandTab extends StatelessWidget {
                 children: [
                   Text(
                     s.l.srcNseBids,
-                    style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.tx),
+                    style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.tx),
                   ),
                   caption(x.status == 'open' ? s.l.notLive : s.l.finalFig, p),
                 ],
@@ -448,7 +448,7 @@ class _Acc extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: Fonts.head(size: 15, color: p.tx)),
+                        Text(title, style: Fonts.head(size: 14, color: p.tx)),
                         caption(sub, p),
                       ],
                     ),
@@ -481,7 +481,7 @@ class _Analysis extends StatelessWidget {
 
     final score = Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(10)),
       child: Row(
         children: [
           TweenAnimationBuilder<double>(
@@ -495,7 +495,7 @@ class _Analysis extends StatelessWidget {
               holeColor: p.tint,
               child: Text(
                 '${(v * 7).round()}/7',
-                style: Fonts.body(size: 20, weight: FontWeight.w700, color: p.acc),
+                style: Fonts.body(size: 17, weight: FontWeight.w600, color: p.acc),
               ),
             ),
           ),
@@ -506,7 +506,7 @@ class _Analysis extends StatelessWidget {
               children: [
                 Text(
                   scoreLabel(passed, s),
-                  style: Fonts.body(size: 17, weight: FontWeight.w700, color: p.acc),
+                  style: Fonts.body(size: 15, weight: FontWeight.w600, color: p.acc),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -531,7 +531,7 @@ class _Analysis extends StatelessWidget {
           children: [
             overline(s.l.whatDoes, p),
             const SizedBox(height: 6),
-            Text(s.L(x.about), style: Fonts.body(size: 15, height: 1.55, color: p.tx)),
+            Text(s.L(x.about), style: Fonts.body(size: 14, height: 1.55, color: p.tx)),
           ],
         ),
         Column(
@@ -555,7 +555,7 @@ class _Analysis extends StatelessWidget {
                         const SizedBox(width: 12),
                         Text(
                           '${split[i]}%',
-                          style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                          style: Fonts.body(weight: FontWeight.w600, color: p.tx),
                         ),
                       ],
                     ),
@@ -583,7 +583,7 @@ class _Analysis extends StatelessWidget {
                       decoration: BoxDecoration(color: p.negbg, shape: BoxShape.circle),
                       child: Text(
                         '${i + 1}',
-                        style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.neg, height: 1),
+                        style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.neg, height: 1),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -614,7 +614,7 @@ class _Analysis extends StatelessWidget {
         ),
         Text(
           big,
-          style: Fonts.body(size: 17, weight: FontWeight.w700, color: p.tx),
+          style: Fonts.body(size: 15, weight: FontWeight.w600, color: p.tx),
         ),
         Text(
           small,
@@ -640,7 +640,7 @@ class _Analysis extends StatelessWidget {
                     caption(s.l.issueSize, p),
                     Text(
                       cr(x.size),
-                      style: Fonts.body(size: 13, weight: FontWeight.w700, color: p.tx, height: 1.2),
+                      style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.tx, height: 1.2),
                     ),
                   ],
                 ),
@@ -657,10 +657,10 @@ class _Analysis extends StatelessWidget {
         ),
         Container(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-          decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(6)),
           child: Gap(8, [
-            Text(s.l.fvoExp1, style: Fonts.body(size: 13, color: p.tx)),
-            Text(s.l.fvoExp2, style: Fonts.body(size: 13, color: p.tx)),
+            Text(s.l.fvoExp1, style: Fonts.body(size: 12, color: p.tx)),
+            Text(s.l.fvoExp2, style: Fonts.body(size: 12, color: p.tx)),
           ]),
         ),
       ]),
@@ -671,7 +671,7 @@ class _Analysis extends StatelessWidget {
       final ch = (vals[2] - vals[0]) / vals[0].abs() * 100;
       return Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(6)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -688,7 +688,7 @@ class _Analysis extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               'FY24 → FY26: ${ch >= 0 ? '+' : '−'}${ch.round().abs()}%',
-              style: Fonts.body(size: 12, weight: FontWeight.w700, color: gainColor(ch, p)),
+              style: Fonts.body(size: 12, weight: FontWeight.w600, color: gainColor(ch, p)),
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -704,7 +704,7 @@ class _Analysis extends StatelessWidget {
                         children: [
                           Text(
                             '${val < 0 ? '−' : ''}${localeIn(val.abs())}',
-                            style: Fonts.body(size: 13, weight: FontWeight.w700, color: val < 0 ? p.neg : p.tx),
+                            style: Fonts.body(size: 12, weight: FontWeight.w600, color: val < 0 ? p.neg : p.tx),
                           ),
                           const SizedBox(height: 6),
                           Container(
@@ -712,7 +712,7 @@ class _Analysis extends StatelessWidget {
                             height: math.max(6, (val.abs() / mx * 84).round()).toDouble(),
                             decoration: BoxDecoration(
                               color: val < 0 ? p.neg : (i == 2 ? p.acc : p.bar),
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(8), bottom: Radius.circular(3)),
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(4), bottom: Radius.circular(3)),
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -734,7 +734,7 @@ class _Analysis extends StatelessWidget {
 
     Widget finCard(String l, String val) => Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(6)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -742,7 +742,7 @@ class _Analysis extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             val,
-            style: Fonts.body(size: 16, weight: FontWeight.w700, color: p.tx),
+            style: Fonts.body(size: 14, weight: FontWeight.w600, color: p.tx),
           ),
         ],
       ),
@@ -805,7 +805,7 @@ class _Analysis extends StatelessWidget {
                               children: [
                                 Text(
                                   s.L(kChecks[i].t),
-                                  style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                                  style: Fonts.body(weight: FontWeight.w600, color: p.tx),
                                 ),
                                 caption('${meta[c.st]!.$1} · ${c.val}', p),
                               ],
@@ -822,8 +822,8 @@ class _Analysis extends StatelessWidget {
                       child: Container(
                         margin: const EdgeInsets.only(left: 40, bottom: 12),
                         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-                        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(12)),
-                        child: Text(s.L(kChecks[i].e), style: Fonts.body(size: 13, color: p.tx)),
+                        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(6)),
+                        child: Text(s.L(kChecks[i].e), style: Fonts.body(size: 12, color: p.tx)),
                       ),
                     ),
                 ],

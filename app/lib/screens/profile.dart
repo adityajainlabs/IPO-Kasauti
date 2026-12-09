@@ -14,7 +14,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal;
-    Widget group(String title, Widget child) => Gap(8, [Text(title, style: Fonts.head(size: 15, color: p.tx)), child]);
+    Widget group(String title, Widget child) => Gap(8, [Text(title, style: Fonts.head(size: 14, color: p.tx)), child]);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -64,7 +64,7 @@ class ProfileScreen extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                child: Text(s.l.notifPrefs, style: Fonts.head(size: 15, color: p.tx)),
+                child: Text(s.l.notifPrefs, style: Fonts.head(size: 14, color: p.tx)),
               ),
               Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: caption(s.l.remindersSub, p)),
               Btn(
@@ -82,7 +82,7 @@ class ProfileScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           s.l.remindersAll,
-                          style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                          style: Fonts.body(weight: FontWeight.w600, color: p.tx),
                         ),
                       ),
                       _Switch(on: s.remindersOn),
@@ -143,7 +143,7 @@ class ProfileScreen extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     title,
-                                    style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                                    style: Fonts.body(weight: FontWeight.w600, color: p.tx),
                                   ),
                                 ),
                                 Chevron(s.info[k]!, size: 16),
@@ -169,7 +169,7 @@ class ProfileScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
-                                      child: Text(s.L(l), style: Fonts.body(size: 13, color: p.tx)),
+                                      child: Text(s.L(l), style: Fonts.body(size: 12, color: p.tx)),
                                     ),
                                   ],
                                 ),
@@ -202,22 +202,22 @@ class _Switch extends StatelessWidget {
     final p = App.of(context).pal;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      width: 48,
-      height: 28,
-      padding: const EdgeInsets.all(2),
+      width: 44,
+      height: 26,
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: on ? Pal.brand : p.surf2,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: on ? p.acc : p.line),
+        color: on ? p.cta : p.surf2,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: on ? p.cta : p.line),
       ),
       child: AnimatedAlign(
         duration: const Duration(milliseconds: 200),
         curve: Curves.ease,
         alignment: on ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
-          width: 22,
-          height: 22,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: on ? Pal.lav : p.mut),
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: on ? p.oncta : p.mut),
         ),
       ),
     );
@@ -233,7 +233,7 @@ class _Account extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Pal.brand,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: p.brandline),
       ),
       child: Row(
@@ -245,7 +245,7 @@ class _Account extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               (email ?? '?').substring(0, 1).toUpperCase(),
-              style: Fonts.body(size: 17, weight: FontWeight.w700, color: Pal.brand),
+              style: Fonts.body(size: 15, weight: FontWeight.w600, color: Pal.brand),
             ),
           ),
           const SizedBox(width: 16),
@@ -257,7 +257,7 @@ class _Account extends StatelessWidget {
                   email ?? (s.me.loading ? s.l.loadingL : s.l.signedInL),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Fonts.body(size: 16, weight: FontWeight.w700, color: Pal.onhero),
+                  style: Fonts.body(size: 14, weight: FontWeight.w600, color: Pal.onhero),
                 ),
                 Text(s.l.viaGoogle, style: Fonts.body(size: 12, color: Pal.heromut)),
               ],
@@ -269,10 +269,10 @@ class _Account extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: Pal.heroline),
               ),
-              child: Text(s.l.logout, style: Fonts.head(size: 13, color: Pal.lav)),
+              child: Text(s.l.logout, style: Fonts.head(size: 12, color: Pal.lav)),
             ),
           ),
         ],

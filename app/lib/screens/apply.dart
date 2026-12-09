@@ -40,7 +40,7 @@ class ApplyScreen extends StatelessWidget {
 
     Widget section(String title, List<Widget> c) => Box(
       padding: const EdgeInsets.all(16),
-      child: Gap(12, [Text(title, style: Fonts.head(size: 15, color: p.tx)), ...c]),
+      child: Gap(12, [Text(title, style: Fonts.head(size: 14, color: p.tx)), ...c]),
     );
     Widget roundBtn(String icon, String label, VoidCallback? onTap) => Btn(
       onTap: onTap,
@@ -50,7 +50,7 @@ class ApplyScreen extends StatelessWidget {
         height: 44,
         decoration: BoxDecoration(
           color: p.surf2,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: p.line),
         ),
         child: Center(child: Ico(icon, size: 18, color: onTap == null ? p.mut : p.tx)),
@@ -66,7 +66,7 @@ class ApplyScreen extends StatelessWidget {
         child: Gap(6, [
           Text(
             x.companyName,
-            style: Fonts.head(size: 17, weight: FontWeight.w700, color: p.tx),
+            style: Fonts.head(size: 15, weight: FontWeight.w600, color: p.tx),
           ),
           caption('${v.segL} · ${v.band} · ${s.l.lotOf(localeIn(lot))}', p),
           if (upcoming && x.openDate != null) caption(s.l.applyQueuedNote(fd(x.openDate!, s.li)), p),
@@ -81,7 +81,7 @@ class ApplyScreen extends StatelessWidget {
                 children: [
                   Text(
                     s.l.lotsN(d.lots),
-                    style: Fonts.head(size: 18, weight: FontWeight.w700, color: p.tx),
+                    style: Fonts.head(size: 16, weight: FontWeight.w600, color: p.tx),
                   ),
                   caption('${localeIn(d.qty(x))} ${s.l.shares}', p),
                 ],
@@ -158,11 +158,10 @@ class ApplyScreen extends StatelessWidget {
           error: err('upi'),
         ),
       ]),
-      if (err('general') != null) Text(err('general')!, style: Fonts.body(size: 13, color: p.neg)),
+      if (err('general') != null) Text(err('general')!, style: Fonts.body(size: 12, color: p.neg)),
       if (d.error != null) ErrorBox(d.error!, compact: true),
       CtaBtn(
         label: s.applying ? s.l.applying : (amount == null ? s.l.applyT : s.l.applyFor(rupees(amount))),
-        height: 52,
         onTap: s.applying ? null : () => s.submitApply(x),
       ),
       caption(s.l.applyLockNote, p, align: TextAlign.center),
@@ -204,15 +203,15 @@ class _Done extends StatelessWidget {
     return Box(
       padding: const EdgeInsets.all(20),
       child: Gap(12, [
-        IconTile(queued ? 'clock' : 'check', size: 48, radius: 16),
+        Align(alignment: Alignment.centerLeft, child: IconTile(queued ? 'clock' : 'check')),
         Text(
           queued ? s.l.doneQueuedT : s.l.doneT,
-          style: Fonts.head(size: 18, weight: FontWeight.w700, color: p.tx),
+          style: Fonts.head(size: 16, weight: FontWeight.w600, color: p.tx),
         ),
         Text(appHint(a, s), style: Fonts.body(color: p.tx)),
         if (a.applicationNumber != null) caption('${s.l.appNo}: ${a.applicationNumber}', p),
         if (r.replayed) caption(s.l.doneReplay, p),
-        CtaBtn(label: s.l.viewApp, height: 48, onTap: () => s.openApp(a.id)),
+        CtaBtn(label: s.l.viewApp, onTap: () => s.openApp(a.id)),
       ]),
     );
   }

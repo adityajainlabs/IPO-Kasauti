@@ -120,7 +120,7 @@ class FadeIn extends StatelessWidget {
 
 /// Rounded surface card with a hairline border.
 class Box extends StatelessWidget {
-  const Box({super.key, required this.child, this.padding, this.color, this.radius = 16, this.border = true});
+  const Box({super.key, required this.child, this.padding, this.color, this.radius = 8, this.border = true});
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final Color? color;
@@ -165,7 +165,7 @@ class _Dash extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16)));
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(8)));
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke;
@@ -192,18 +192,18 @@ class EmptyState extends StatelessWidget {
     return DashedBox(
       child: Column(
         children: [
-          IconTile(icon, size: 56, radius: 18),
+          IconTile(icon, size: 56, radius: 10),
           const SizedBox(height: 12),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: Fonts.head(size: 16, color: p.tx),
+            style: Fonts.head(size: 14, color: p.tx),
           ),
           const SizedBox(height: 12),
           Text(
             body,
             textAlign: TextAlign.center,
-            style: Fonts.body(size: 13, color: p.mut),
+            style: Fonts.body(size: 12, color: p.mut),
           ),
           if (action != null) ...[const SizedBox(height: 12), action!],
         ],
@@ -214,7 +214,7 @@ class EmptyState extends StatelessWidget {
 
 /// Tinted square with an icon in the accent color.
 class IconTile extends StatelessWidget {
-  const IconTile(this.icon, {super.key, this.size = 40, this.radius = 12, this.iconSize = 22});
+  const IconTile(this.icon, {super.key, this.size = 40, this.radius = 6, this.iconSize = 22});
   final String icon;
   final double size, radius, iconSize;
 
@@ -233,7 +233,7 @@ class IconTile extends StatelessWidget {
 
 /// Tinted square with a company's initials.
 class Ini extends StatelessWidget {
-  const Ini(this.text, {super.key, this.size = 40, this.radius = 12, this.fontSize = 13, this.bg, this.fg});
+  const Ini(this.text, {super.key, this.size = 40, this.radius = 6, this.fontSize = 13, this.bg, this.fg});
   final String text;
   final double size, radius, fontSize;
   final Color? bg, fg;
@@ -248,7 +248,7 @@ class Ini extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         text,
-        style: Fonts.body(size: fontSize, weight: FontWeight.w700, color: fg ?? p.acc, height: 1),
+        style: Fonts.body(size: fontSize, weight: FontWeight.w600, color: fg ?? p.acc, height: 1),
       ),
     );
   }
@@ -265,11 +265,11 @@ class Bdg extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = App.of(context).pal;
     return Container(
-      height: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 9),
+      height: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 7),
       decoration: BoxDecoration(
         color: outlined ? null : bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(4),
         border: outlined ? Border.all(color: p.line) : null,
       ),
       child: Center(
@@ -277,7 +277,7 @@ class Bdg extends StatelessWidget {
         child: Text(
           label,
           maxLines: 1,
-          style: Fonts.body(size: 12, weight: FontWeight.w600, color: outlined ? p.mut : fg, height: 1, spacing: 0.12),
+          style: Fonts.body(size: 11, weight: FontWeight.w500, color: outlined ? p.mut : fg, height: 1, spacing: 0.2),
         ),
       ),
     );
@@ -318,21 +318,21 @@ class SegTabs extends StatelessWidget {
         selected: on,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 36),
           padding: compact ? const EdgeInsets.symmetric(horizontal: 16) : null,
           alignment: Alignment.center,
           decoration: BoxDecoration(color: on ? p.cta : Colors.transparent, borderRadius: BorderRadius.circular(compact ? 8 : 10)),
           child: Text(
             it.$2,
             textAlign: TextAlign.center,
-            style: Fonts.head(size: 13, color: on ? p.oncta : p.mut),
+            style: Fonts.head(size: 12, color: on ? p.oncta : p.mut),
           ),
         ),
       );
     }
 
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(compact ? 12 : 14)),
       child: Row(
         mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
@@ -359,16 +359,16 @@ class Chip2 extends StatelessWidget {
       selected: on,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: on ? p.tint : p.surf,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: on ? Colors.transparent : p.line),
         ),
         child: Center(
           widthFactor: 1,
-          child: Text(label, style: Fonts.head(size: 13, color: on ? p.acc : p.mut)),
+          child: Text(label, style: Fonts.head(size: 12, color: on ? p.acc : p.mut)),
         ),
       ),
     );
@@ -408,7 +408,7 @@ class IpoRow extends StatelessWidget {
                     v.n,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Fonts.head(weight: FontWeight.w700, color: p.tx),
+                    style: Fonts.head(weight: FontWeight.w600, color: p.tx),
                   ),
                   const SizedBox(height: 6),
                   IpoBadges(v),
@@ -421,7 +421,7 @@ class IpoRow extends StatelessWidget {
               children: [
                 Text(
                   v.r1,
-                  style: Fonts.body(weight: FontWeight.w700, color: v.r1C ?? p.tx),
+                  style: Fonts.body(weight: FontWeight.w600, color: v.r1C ?? p.tx),
                 ),
                 Text(v.r2, style: Fonts.body(size: 12, color: p.mut)),
               ],
@@ -445,7 +445,7 @@ class SectionHead extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(title, style: Fonts.head(size: 16, color: p.tx)),
+          child: Text(title, style: Fonts.head(size: 14, color: p.tx)),
         ),
         if (onAll != null) LinkBtn(s.l.seeAll, onAll!),
       ],
@@ -466,7 +466,7 @@ class LinkBtn extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 44),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       alignment: Alignment.center,
-      child: Text(label, style: Fonts.head(size: 13, color: color ?? App.of(context).pal.acc)),
+      child: Text(label, style: Fonts.head(size: 12, color: color ?? App.of(context).pal.acc)),
     ),
   );
 }
@@ -479,13 +479,13 @@ class PageTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: Fonts.head(size: 22, weight: FontWeight.w700, spacing: -0.22, height: 1.25, color: App.of(context).pal.tx),
+    style: Fonts.head(size: 18, weight: FontWeight.w600, spacing: -0.22, height: 1.25, color: App.of(context).pal.tx),
   );
 }
 
 /// Back button + title header used on detail and notifications.
 class BackHeader extends StatelessWidget {
-  const BackHeader({super.key, required this.title, required this.onBack, this.size = 17, this.trailing});
+  const BackHeader({super.key, required this.title, required this.onBack, this.size = 15, this.trailing});
   final String title;
   final VoidCallback onBack;
   final double size;
@@ -511,7 +511,7 @@ class BackHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: Fonts.head(size: size, weight: FontWeight.w700, color: p.tx),
+              style: Fonts.head(size: size, weight: FontWeight.w600, color: p.tx),
             ),
           ),
           ?trailing,
@@ -545,7 +545,7 @@ Text caption(String text, Pal p, {TextAlign? align}) => Text(
 /// Uppercase accent label.
 Text overline(String text, Pal p, {double spacing = 0.72}) => Text(
   text.toUpperCase(),
-  style: Fonts.body(size: 12, weight: FontWeight.w700, spacing: spacing, color: p.acc),
+  style: Fonts.body(size: 11, weight: FontWeight.w600, spacing: spacing, color: p.mut),
 );
 
 /// Full-width primary button.
@@ -554,15 +554,11 @@ class CtaBtn extends StatelessWidget {
     super.key,
     required this.label,
     this.onTap,
-    this.height = 48,
-    this.radius = 12,
     this.leading,
     this.trailing,
-    this.fontSize = 14,
   });
   final String label;
   final VoidCallback? onTap;
-  final double height, radius, fontSize;
   final Widget? leading, trailing;
 
   @override
@@ -571,9 +567,9 @@ class CtaBtn extends StatelessWidget {
     return Btn(
       onTap: onTap,
       child: Container(
-        constraints: BoxConstraints(minHeight: height),
+        constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(color: p.cta, borderRadius: BorderRadius.circular(radius)),
+        decoration: BoxDecoration(color: p.cta, borderRadius: BorderRadius.circular(6)),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
@@ -583,7 +579,7 @@ class CtaBtn extends StatelessWidget {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style: Fonts.head(size: fontSize, color: p.oncta),
+                style: Fonts.head(size: 14, color: p.oncta),
               ),
             ),
             if (trailing != null) ...[const SizedBox(width: 10), trailing!],
@@ -790,7 +786,7 @@ class ErrorBox extends StatelessWidget {
     final ref = errorRef(error);
     return Container(
       padding: EdgeInsets.symmetric(vertical: compact ? 12 : 20, horizontal: 16),
-      decoration: BoxDecoration(color: p.negbg, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: p.negbg, borderRadius: BorderRadius.circular(8)),
       child: Row(
         children: [
           Ico('info', size: 18, color: p.neg),
@@ -801,7 +797,7 @@ class ErrorBox extends StatelessWidget {
               children: [
                 Text(
                   friendlyError(error, s.l),
-                  style: Fonts.body(size: 13, weight: FontWeight.w600, color: p.tx),
+                  style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.tx),
                 ),
                 if (ref != null) caption(s.l.errRef(ref), p),
               ],
@@ -828,7 +824,7 @@ class ComingSoonCard extends StatelessWidget {
       label: '$title. ${s.l.comingSoon}',
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(8)),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -846,12 +842,12 @@ class ComingSoonCard extends StatelessWidget {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(title, style: Fonts.head(size: 14, color: p.tx)),
+                      Text(title, style: Fonts.head(size: 13, color: p.tx)),
                       Bdg(s.l.comingSoon, bg: p.tint, fg: p.acc),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(line, style: Fonts.body(size: 13, color: p.mut)),
+                  Text(line, style: Fonts.body(size: 12, color: p.mut)),
                 ],
               ),
             ),
@@ -945,7 +941,7 @@ class IpoSummaryRow extends StatelessWidget {
                     x.companyName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Fonts.head(weight: FontWeight.w700, color: p.tx),
+                    style: Fonts.head(weight: FontWeight.w600, color: p.tx),
                   ),
                   const SizedBox(height: 6),
                   SummaryBadges(v),
@@ -958,7 +954,7 @@ class IpoSummaryRow extends StatelessWidget {
               children: [
                 Text(
                   v.band,
-                  style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                  style: Fonts.body(weight: FontWeight.w600, color: p.tx),
                 ),
                 Text(v.when, style: Fonts.body(size: 12, color: p.mut)),
               ],

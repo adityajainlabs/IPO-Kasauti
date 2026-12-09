@@ -93,11 +93,11 @@ class Shell extends StatelessWidget {
                     liveRegion: true,
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                      decoration: BoxDecoration(color: Pal.lav, borderRadius: BorderRadius.circular(14), boxShadow: p.shadows),
+                      decoration: BoxDecoration(color: Pal.lav, borderRadius: BorderRadius.circular(6), boxShadow: p.shadows),
                       child: Text(
                         s.toastMsg,
                         textAlign: TextAlign.center,
-                        style: Fonts.body(size: 13, weight: FontWeight.w700, color: Pal.brand),
+                        style: Fonts.body(size: 12, weight: FontWeight.w600, color: Pal.brand),
                       ),
                     ),
                   ),
@@ -138,21 +138,21 @@ class _LoadingSkeleton extends StatelessWidget {
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [Bone(width: 170, height: 22, radius: 8), SizedBox(height: 8), Bone(width: 210, height: 12)],
+                                children: [Bone(width: 170, height: 22, radius: 4), SizedBox(height: 8), Bone(width: 210, height: 12)],
                               ),
                             ),
-                            Bone(width: 44, height: 44, radius: 14),
+                            Bone(width: 44, height: 44, radius: 6),
                             SizedBox(width: 8),
                             Bone(width: 44, height: 44),
                           ],
                         ),
                         const SizedBox(height: 24),
-                        const Bone(height: 48, radius: 14),
+                        const Bone(height: 48, radius: 6),
                         const SizedBox(height: 24),
                         Container(
                           height: 210,
                           padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(gradient: Pal.hero, borderRadius: BorderRadius.circular(18)),
+                          decoration: BoxDecoration(gradient: Pal.hero, borderRadius: BorderRadius.circular(10)),
                           child: const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -160,9 +160,9 @@ class _LoadingSkeleton extends StatelessWidget {
                               SizedBox(height: 16),
                               Bone(width: 200, height: 18, color: Pal.heroline),
                               SizedBox(height: 16),
-                              Bone(width: 150, height: 28, radius: 8, color: Pal.heroline),
+                              Bone(width: 150, height: 28, radius: 4, color: Pal.heroline),
                               Spacer(),
-                              Bone(height: 44, radius: 12, color: Pal.heroline),
+                              Bone(height: 44, radius: 6, color: Pal.heroline),
                             ],
                           ),
                         ),
@@ -178,12 +178,11 @@ class _LoadingSkeleton extends StatelessWidget {
                 ),
               ),
             ),
-            Container(
-              height: 78,
-              color: Pal.nav,
+            SizedBox(
+              height: 60,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [for (var i = 0; i < 5; i++) const Bone(width: 40, height: 24, color: Pal.navline)],
+                children: [for (var i = 0; i < 5; i++) const Bone(width: 40, height: 24)],
               ),
             ),
           ],
@@ -207,11 +206,11 @@ class _DetailCta extends StatelessWidget {
       label: on ? s.l.remindOn : s.l.remind,
       selected: on,
       child: Container(
-        width: 52,
-        height: 52,
+        width: 44,
+        height: 44,
         decoration: BoxDecoration(
           color: on ? p.tint : p.surf,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: on ? Colors.transparent : p.line),
         ),
         child: Center(child: Ico(on ? 'check' : 'bell', color: on ? p.acc : p.tx)),
@@ -221,19 +220,13 @@ class _DetailCta extends StatelessWidget {
         ? CtaBtn(
             label: s.l.applyT,
             onTap: s.openApply,
-            height: 52,
-            radius: 14,
-            fontSize: 15,
             trailing: Ico('right', size: 16, color: p.oncta),
           )
         : canRemind
-        ? CtaBtn(label: on ? s.l.remindOn : s.l.remind, onTap: () => s.toggleRemind(x), height: 52, radius: 14, fontSize: 15)
+        ? CtaBtn(label: on ? s.l.remindOn : s.l.remind, onTap: () => s.toggleRemind(x))
         : CtaBtn(
             label: s.l.appsTitle,
             onTap: () => s.go('allot'),
-            height: 52,
-            radius: 14,
-            fontSize: 15,
             trailing: Ico('right', size: 16, color: p.oncta),
           );
     return Container(
@@ -266,12 +259,13 @@ class _BottomNav extends StatelessWidget {
     ];
     // Andar ki screens apne tab ko roshan rakhti hain.
     bool on(String k) => s.screen == k || (k == 'allot' && s.screen == 'app') || (k == 'profile' && s.screen == 'pans');
+    final p = s.pal;
     return Container(
-      height: 78,
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-      decoration: const BoxDecoration(
-        color: Pal.nav,
-        border: Border(top: BorderSide(color: Pal.navline)),
+      height: 60,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: p.bg,
+        border: Border(top: BorderSide(color: p.line)),
       ),
       child: Row(
         children: [
@@ -283,20 +277,13 @@ class _BottomNav extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: 52,
-                      height: 30,
-                      decoration: BoxDecoration(color: on(k) ? Pal.lav : Colors.transparent, borderRadius: BorderRadius.circular(15)),
-                      alignment: Alignment.center,
-                      child: Ico(icon, color: on(k) ? Pal.brand : Pal.navmut),
-                    ),
-                    const SizedBox(height: 4),
+                    Ico(icon, size: 20, stroke: 1.75, color: on(k) ? p.acc : p.mut),
+                    const SizedBox(height: 5),
                     Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Fonts.head(size: 12, weight: on(k) ? FontWeight.w700 : FontWeight.w500, color: on(k) ? Pal.lav : Pal.navmut),
+                      style: Fonts.body(size: 11, weight: FontWeight.w500, height: 1.2, color: on(k) ? p.acc : p.mut),
                     ),
                   ],
                 ),

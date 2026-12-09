@@ -223,12 +223,12 @@ class SkeletonCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: p.surf,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: p.line),
       ),
       child: const Row(
         children: [
-          Bone(width: 40, height: 40, radius: 12),
+          Bone(width: 40, height: 40, radius: 6),
           SizedBox(width: 12),
           Expanded(
             child: Column(

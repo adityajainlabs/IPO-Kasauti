@@ -58,7 +58,7 @@ class CalendarScreen extends StatelessWidget {
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: Fonts.head(size: 16, color: p.tx),
+            style: Fonts.head(size: 14, color: p.tx),
           ),
         ),
         navBtn('right', next, onNext),
@@ -106,7 +106,7 @@ class CalendarScreen extends StatelessWidget {
                       e.companyName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Fonts.head(weight: FontWeight.w700, color: p.tx),
+                      style: Fonts.head(weight: FontWeight.w600, color: p.tx),
                     ),
                     caption('${labels[k] ?? e.event} · ${e.board == 'sme' ? 'SME' : s.l.mainboard}', p),
                   ],
@@ -131,7 +131,7 @@ class CalendarScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
               child: Text(
                 '${kWd[li][DateTime.parse(iso).weekday - 1]}, ${fd(iso, li)}${iso == s.today ? ' · ${s.l.todayL}' : ''}',
-                style: Fonts.body(size: 12, weight: FontWeight.w700, color: iso == s.today ? p.acc : p.mut),
+                style: Fonts.body(size: 12, weight: FontWeight.w600, color: iso == s.today ? p.acc : p.mut),
               ),
             ),
           if (ev.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16), child: caption(s.l.noEvents, p)),
@@ -183,7 +183,7 @@ class CalendarScreen extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               color: sel ? p.cta : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(6),
               border: Border.all(color: !sel && iso == s.today ? p.acc : Colors.transparent),
             ),
             child: Column(
@@ -191,7 +191,7 @@ class CalendarScreen extends StatelessWidget {
               children: [
                 Text(
                   '$n',
-                  style: Fonts.body(weight: FontWeight.w700, height: 1, color: sel ? p.oncta : p.tx),
+                  style: Fonts.body(weight: FontWeight.w600, height: 1, color: sel ? p.oncta : p.tx),
                 ),
                 const SizedBox(height: 4),
                 SizedBox(
@@ -233,7 +233,7 @@ class CalendarScreen extends StatelessWidget {
                         child: Text(
                           w,
                           textAlign: TextAlign.center,
-                          style: Fonts.body(size: 12, weight: FontWeight.w700, color: p.mut),
+                          style: Fonts.body(size: 12, weight: FontWeight.w600, color: p.mut),
                         ),
                       ),
                   ],

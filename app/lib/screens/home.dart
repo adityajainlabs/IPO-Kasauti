@@ -35,7 +35,7 @@ class HomeScreen extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           color: active ? p.tint : p.surf,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: active ? Colors.transparent : p.line),
         ),
         child: Stack(
@@ -57,9 +57,9 @@ class HomeScreen extends StatelessWidget {
             children: [
               Text(
                 s.l.namaste,
-                style: Fonts.head(size: 22, weight: FontWeight.w700, spacing: -0.22, height: 1.25, color: p.tx),
+                style: Fonts.head(size: 18, weight: FontWeight.w600, spacing: -0.22, height: 1.25, color: p.tx),
               ),
-              Text('${greeting(s)} · ${fd(s.today, li)}', style: Fonts.body(size: 13, color: p.mut)),
+              Text('${greeting(s)} · ${fd(s.today, li)}', style: Fonts.body(size: 12, color: p.mut)),
             ],
           ),
         ),
@@ -83,7 +83,6 @@ class HomeScreen extends StatelessWidget {
                 'filter',
                 s.l.filter,
                 () => s.set(() => s.hf = !s.hf),
-                size: 48,
                 active: hfOn,
                 badge: s.seg != 'all'
                     ? Positioned(
@@ -150,12 +149,12 @@ class HomeScreen extends StatelessWidget {
       Widget timeBox(int n, String unit) => Container(
         constraints: const BoxConstraints(minWidth: 44),
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-        decoration: BoxDecoration(color: Pal.nav, borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: Pal.nav, borderRadius: BorderRadius.circular(4)),
         child: Column(
           children: [
             Text(
               pad2(n),
-              style: Fonts.body(size: 18, weight: FontWeight.w700, height: 1.2, color: Pal.onhero),
+              style: Fonts.body(size: 16, weight: FontWeight.w600, height: 1.2, color: Pal.onhero),
             ),
             Text(s.l.timeUnit(unit), style: Fonts.body(size: 11, height: 1.2, color: Pal.heromut)),
           ],
@@ -165,7 +164,7 @@ class HomeScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           gradient: Pal.hero,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Pal.heroline),
           boxShadow: p.shadows,
         ),
@@ -186,7 +185,7 @@ class HomeScreen extends StatelessWidget {
             children: [
               Text(
                 heroX.companyName,
-                style: Fonts.head(size: 18, weight: FontWeight.w700, spacing: -0.18, height: 1.25, color: Pal.onhero),
+                style: Fonts.head(size: 16, weight: FontWeight.w600, spacing: -0.18, height: 1.25, color: Pal.onhero),
               ),
               Text('${v.segL} · ${v.band}', style: Fonts.body(size: 12, color: Pal.heromut)),
             ],
@@ -197,7 +196,7 @@ class HomeScreen extends StatelessWidget {
                 Countdown(
                   target: target,
                   ended: s.l.biddingEnded,
-                  style: Fonts.body(size: 16, weight: FontWeight.w700, color: Pal.onhero),
+                  style: Fonts.body(size: 14, weight: FontWeight.w600, color: Pal.onhero),
                   builder: (d) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -217,7 +216,7 @@ class HomeScreen extends StatelessWidget {
                 child: Container(
                   width: 48,
                   height: 48,
-                  decoration: BoxDecoration(color: Pal.lav, borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(color: Pal.lav, borderRadius: BorderRadius.circular(6)),
                   child: const Center(child: Ico('right', color: Pal.brand)),
                 ),
               ),
@@ -231,7 +230,7 @@ class HomeScreen extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: p.surf,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: p.line),
       ),
       child: Column(
@@ -245,7 +244,7 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
     );
-    final bigNum = Fonts.head(size: 22, weight: FontWeight.w700, height: 1.2, color: p.tx);
+    final bigNum = Fonts.head(size: 18, weight: FontWeight.w600, height: 1.2, color: p.tx);
     TextStyle footStyle() => Fonts.body(size: 11, height: 1.3, color: p.mut);
     final tiles = heroX == null
         ? null
@@ -310,7 +309,7 @@ class HomeScreen extends StatelessWidget {
                 Expanded(
                   child: Text(
                     s.l.thisWeek,
-                    style: Fonts.head(weight: FontWeight.w700, color: p.tx),
+                    style: Fonts.head(weight: FontWeight.w600, color: p.tx),
                   ),
                 ),
                 Ico('right', size: 16, color: p.mut),
@@ -353,7 +352,7 @@ class HomeScreen extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: p.surf,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(color: p.line),
           ),
           child: Gap(12, [
@@ -369,7 +368,7 @@ class HomeScreen extends StatelessWidget {
                         x.companyName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Fonts.head(weight: FontWeight.w700, color: p.tx),
+                        style: Fonts.head(weight: FontWeight.w600, color: p.tx),
                       ),
                       const SizedBox(height: 6),
                       SummaryBadges(o),
@@ -389,7 +388,7 @@ class HomeScreen extends StatelessWidget {
                       caption(s.l.priceBand, p),
                       Text(
                         o.band,
-                        style: Fonts.body(size: 16, weight: FontWeight.w700, color: p.tx),
+                        style: Fonts.body(size: 14, weight: FontWeight.w600, color: p.tx),
                       ),
                     ],
                   ),
@@ -401,7 +400,7 @@ class HomeScreen extends StatelessWidget {
                     caption(s.l.minInv, p),
                     Text(
                       o.minL,
-                      style: Fonts.body(size: 16, weight: FontWeight.w700, color: p.tx),
+                      style: Fonts.body(size: 14, weight: FontWeight.w600, color: p.tx),
                     ),
                   ],
                 ),
@@ -413,7 +412,7 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   o.when,
-                  style: Fonts.body(size: 13, weight: FontWeight.w500, color: p.mut),
+                  style: Fonts.body(size: 12, weight: FontWeight.w500, color: p.mut),
                 ),
               ],
             ),
@@ -432,13 +431,13 @@ class HomeScreen extends StatelessWidget {
               Text(
                 s.l.noOpenT,
                 textAlign: TextAlign.center,
-                style: Fonts.head(size: 14, color: p.tx),
+                style: Fonts.head(size: 13, color: p.tx),
               ),
               const SizedBox(height: 4),
               Text(
                 s.l.noOpenB,
                 textAlign: TextAlign.center,
-                style: Fonts.body(size: 13, color: p.mut),
+                style: Fonts.body(size: 12, color: p.mut),
               ),
             ],
           ),
@@ -473,7 +472,7 @@ class HomeScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
       decoration: BoxDecoration(
         color: p.surf,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: p.line),
       ),
       child: Column(
@@ -481,18 +480,18 @@ class HomeScreen extends StatelessWidget {
         children: [
           Text(
             l,
-            style: Fonts.body(size: 13, weight: FontWeight.w500, height: 1.35, color: p.mut),
+            style: Fonts.body(size: 12, weight: FontWeight.w500, height: 1.35, color: p.mut),
           ),
           const SizedBox(height: 4),
           Text(
             v,
-            style: Fonts.body(size: 24, weight: FontWeight.w700, height: 1.2, spacing: -0.24, color: p.tx),
+            style: Fonts.body(size: 20, weight: FontWeight.w600, height: 1.2, spacing: -0.24, color: p.tx),
           ),
         ],
       ),
     );
     final snapshot = Gap(12, [
-      Text(s.l.snapshot, style: Fonts.head(size: 16, color: p.tx)),
+      Text(s.l.snapshot, style: Fonts.head(size: 14, color: p.tx)),
       Grid(
         cols: 2,
         equalHeight: true,
@@ -506,7 +505,7 @@ class HomeScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: p.surf,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line),
         ),
         child: Column(
@@ -516,7 +515,7 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               title,
-              style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+              style: Fonts.body(weight: FontWeight.w600, color: p.tx),
             ),
             Text(sub, style: Fonts.body(size: 12, color: p.mut)),
           ],
@@ -561,7 +560,7 @@ Widget _note(String text, Pal p) => Padding(
   child: Text(
     text,
     textAlign: TextAlign.center,
-    style: Fonts.body(size: 13, color: p.mut),
+    style: Fonts.body(size: 12, color: p.mut),
   ),
 );
 
@@ -576,17 +575,17 @@ class SearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal;
     return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
         color: p.surf,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: p.line),
       ),
       child: Row(
         children: [
-          Ico('search', color: p.mut),
-          const SizedBox(width: 12),
+          Ico('search', size: 18, color: p.mut),
+          const SizedBox(width: 10),
           Expanded(
             child: TextField(
               controller: controller,

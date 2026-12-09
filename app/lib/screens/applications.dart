@@ -57,7 +57,7 @@ class ApplicationsScreen extends StatelessWidget {
             icon: 'allot',
             title: s.l.noAppsT,
             body: s.l.noAppsB,
-            action: CtaBtn(label: s.l.browseIpos, height: 44, onTap: () => s.toList('open')),
+            action: CtaBtn(label: s.l.browseIpos, onTap: () => s.toList('open')),
           ),
         ...items.map((x) => _AppCard(x)),
       ]);
@@ -87,7 +87,7 @@ class _AppCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: p.surf,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line),
         ),
         child: Gap(8, [
@@ -98,7 +98,7 @@ class _AppCard extends StatelessWidget {
                   s.nameOf(a.ipoId) ?? a.symbol ?? '—',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Fonts.head(size: 15, weight: FontWeight.w700, color: p.tx),
+                  style: Fonts.head(size: 14, weight: FontWeight.w600, color: p.tx),
                 ),
               ),
               const SizedBox(width: 8),
@@ -189,11 +189,11 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
         : Box(
             padding: const EdgeInsets.all(16),
             child: Gap(10, [
-              Text(s.l.allotL, style: Fonts.head(size: 15, color: p.tx)),
+              Text(s.l.allotL, style: Fonts.head(size: 14, color: p.tx)),
               if (result != null)
                 Text(
                   allotText(result, s),
-                  style: Fonts.body(weight: FontWeight.w700, color: result.status == 'allotted' ? p.pos : p.tx),
+                  style: Fonts.body(weight: FontWeight.w600, color: result.status == 'allotted' ? p.pos : p.tx),
                 ),
               if (result?.dryRun ?? false) caption(s.l.dryRunNote, p),
               if (result?.checkedAt != null) caption(s.l.updatedAt(fdTime(result!.checkedAt!)), p),
@@ -201,7 +201,6 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
               if (result == null || result.status == 'not_available')
                 CtaBtn(
                   label: al.loading ? s.l.loadingL : s.l.checkAllotL,
-                  height: 44,
                   onTap: al.loading ? null : () => s.checkAllotment(a.id),
                 ),
             ]),
@@ -224,7 +223,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
                         height: 44,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(6),
                           border: Border.all(color: p.line),
                         ),
                         child: Text(s.l.keepIt, style: Fonts.head(color: p.tx)),
@@ -233,7 +232,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: CtaBtn(label: busy ? s.l.loadingL : s.l.cancelApp, height: 44, onTap: busy ? null : () => cancel(s, a)),
+                    child: CtaBtn(label: busy ? s.l.loadingL : s.l.cancelApp, onTap: busy ? null : () => cancel(s, a)),
                   ),
                 ],
               ),
@@ -253,14 +252,14 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
                 Expanded(
                   child: Text(
                     s.nameOf(a.ipoId) ?? a.symbol ?? '—',
-                    style: Fonts.head(size: 18, weight: FontWeight.w700, color: p.tx),
+                    style: Fonts.head(size: 16, weight: FontWeight.w600, color: p.tx),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Bdg(s.l.appStatus(a.status), bg: bg, fg: fg),
               ],
             ),
-            Text(appHint(a, s), style: Fonts.body(size: 13, color: p.tx)),
+            Text(appHint(a, s), style: Fonts.body(size: 12, color: p.tx)),
             if (a.dryRun) caption(s.l.dryRunNote, p),
           ]),
         ),
@@ -284,7 +283,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
                         child: Text(
                           v,
                           textAlign: TextAlign.right,
-                          style: Fonts.body(weight: FontWeight.w700, color: p.tx),
+                          style: Fonts.body(weight: FontWeight.w600, color: p.tx),
                         ),
                       ),
                     ],

@@ -31,7 +31,6 @@ class IposScreen extends StatelessWidget {
         body: s.l.emptyB,
         action: CtaBtn(
           label: s.l.clear,
-          height: 44,
           onTap: () {
             s.q.clear();
             s.setListFilter(seg: 'all');
@@ -94,7 +93,7 @@ class IpoCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         caption(l, p),
-        Text(val, style: Fonts.head(size: 15, color: p.tx)),
+        Text(val, style: Fonts.head(size: 14, color: p.tx)),
       ],
     );
     return Btn(
@@ -103,7 +102,7 @@ class IpoCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: p.surf,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line),
         ),
         child: Gap(14, [
@@ -119,7 +118,7 @@ class IpoCard extends StatelessWidget {
                       x.companyName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Fonts.head(size: 15, weight: FontWeight.w700, color: p.tx),
+                      style: Fonts.head(size: 14, weight: FontWeight.w600, color: p.tx),
                     ),
                     const SizedBox(height: 4),
                     SummaryBadges(v),
