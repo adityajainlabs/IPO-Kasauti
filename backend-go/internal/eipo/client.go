@@ -194,31 +194,46 @@ func (c *Client) doResp(ctx context.Context, method, rawURL, op string, header h
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return 0, nil, nil, &Error{Op: op, Msg: "context band (timeout?)", cause: ctx.Err()}
+			return 0, nil, nil, (&Error{Op: op, Msg: "context band (timeout?)", cause: ctx.Err()}).withTransport(ctx.Err())
 		}
 		return 0, nil, nil, networkError(op, err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
 	if err != nil {
-		return 0, nil, nil, networkError(op, err)
+		// Status mil chuka tha, body padhte waqt toota.
+		e := networkError(op, err)
+		e.HTTPStatus = resp.StatusCode
+		return 0, nil, nil, e
 	}
 	if len(data) > maxBodyBytes {
-		return 0, nil, nil, &Error{Op: op, Msg: "jawab bahut bada hai"}
+		return 0, nil, nil, &Error{Op: op, Msg: "jawab bahut bada hai", HTTPStatus: resp.StatusCode}
 	}
 	if resp.StatusCode == http.StatusTooManyRequests {
-		return 0, nil, nil, &Error{Op: op, Msg: "rate limit (HTTP 429)", Kind: ErrRateLimited}
+		return 0, nil, nil, (&Error{Op: op, Msg: "rate limit (HTTP 429)", Kind: ErrRateLimited}).withBody(resp.StatusCode, data)
 	}
 	return resp.StatusCode, resp.Header, data, nil
 }
 
-// networkError: sirf error ki kism. url.Error ke message me URL hota hai.
-func networkError(op string, err error) error {
+// networkError: Error() me sirf error ki kism (url.Error ke message me URL hota hai); type aur
+// message alag fields me (withTransport: URL hata kar, mask karke).
+func networkError(op string, err error) *Error {
 	var ue *url.Error
 	if errors.As(err, &ue) && ue.Err != nil {
 		err = ue.Err
 	}
-	return &Error{Op: op, Msg: fmt.Sprintf("network error (%T)", err)}
+	return (&Error{Op: op, Msg: fmt.Sprintf("network error (%T)", err)}).withTransport(err)
+}
+
+// scrub: bahar jaane se pehle error ke text fields se is client ke credentials aur token hatao
+// (NSE apne message me login id lauta sakta hai).
+func (c *Client) scrub(err error) error {
+	var e *Error
+	if errors.As(err, &e) {
+		e.Body, e.NSEReason, e.TransportMsg = c.redact(e.Body), c.redact(e.NSEReason), c.redact(e.TransportMsg)
+		e.Msg = c.redact(e.Msg)
+	}
+	return err
 }
 
 func decode[T any](op string, data []byte) (*T, error) {

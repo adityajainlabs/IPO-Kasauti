@@ -16,6 +16,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -46,12 +48,18 @@ type Error struct {
 	Msg  string
 	Kind error // ErrAuth, ErrRateLimited ya nil
 
-	// NSE jawab ki secret-free pehchaan (sirf log/event ke liye; Error() me nahi). Raw body kabhi nahi.
-	HTTPStatus int      // 0 = pata nahi / jawab nahi
+	// NSE jawab ki pehchaan (sirf log/event ke liye; Error() me nahi). Sab kuch mask hokar:
+	// PAN, UPI, naam, DP/BO id, token kabhi nahi (MaskBody, reasonText).
+	HTTPStatus int      // 0 = HTTP jawab mila hi nahi
 	BodyKind   string   // empty | object | array | html | text | bad-json
 	NSEStatus  string   // jawab ka "status" (chhota, saaf)
 	NSEReason  string   // jawab ka "reason" (reasonText: PII redact, 100 tak)
+	NSECode    string   // jawab ka reasonCode / errorCode / code
 	Keys       []string // top-level JSON keys ke sirf naam (sorted)
+	Body       string   // MaskBody(jawab), 4000 bytes tak
+	// Transport: HTTP jawab aane se pehle ki galti (dial, TLS, reset, timeout). URL kabhi nahi.
+	TransportType string // Go error type, jaise *net.OpError
+	TransportMsg  string // uska message (maskText, 200 tak)
 
 	local bool  // NSE tak request gayi hi nahi (client ne khud roka)
 	cause error // context jaisi wajah (errors.Is ke liye); message me nahi
@@ -59,11 +67,15 @@ type Error struct {
 
 func (e *Error) Error() string { return "eIPO " + e.Op + ": " + e.Msg }
 
+// diagOrder: LogFields ka kram.
+var diagOrder = []string{"nse_error", "not_sent", "http_status", "transport_type", "transport_error", "body_kind",
+	"nse_status", "nse_reason_code", "nse_reason", "response_keys", "body"}
+
 // LogFields: slog ke liye key/value. Kabhi password, token, PAN, UPI nahi.
 func (e *Error) LogFields() []any {
 	d := e.Diag()
 	f := []any{}
-	for _, k := range []string{"nse_error", "not_sent", "http_status", "body_kind", "nse_status", "nse_reason", "response_keys"} {
+	for _, k := range diagOrder {
 		if v, ok := d[k]; ok {
 			f = append(f, k, v)
 		}
@@ -77,48 +89,73 @@ func (e *Error) Diag() map[string]any {
 	if e.HTTPStatus != 0 {
 		d["http_status"] = e.HTTPStatus
 	}
-	if e.BodyKind != "" {
-		d["body_kind"] = e.BodyKind
-	}
-	if e.NSEStatus != "" {
-		d["nse_status"] = e.NSEStatus
-	}
-	if e.NSEReason != "" {
-		d["nse_reason"] = e.NSEReason
-	}
-	if len(e.Keys) > 0 {
-		d["response_keys"] = strings.Join(e.Keys, ",")
+	for k, v := range map[string]string{"transport_type": e.TransportType, "transport_error": e.TransportMsg,
+		"body_kind": e.BodyKind, "nse_status": e.NSEStatus, "nse_reason_code": e.NSECode, "nse_reason": e.NSEReason,
+		"response_keys": strings.Join(e.Keys, ","), "body": e.Body} {
+		if v != "" {
+			d[k] = v
+		}
 	}
 	return d
 }
 
-// withBody: HTTP status aur jawab ki pehchaan jodo (body khud kabhi nahi rakhte).
+// withBody: HTTP status aur jawab ki pehchaan + masked body jodo (raw body kabhi nahi).
 func (e *Error) withBody(status int, data []byte) *Error {
 	if status != 0 {
 		e.HTTPStatus = status
 	}
-	e.BodyKind, e.Keys, e.NSEStatus, e.NSEReason = describeBody(data)
+	e.BodyKind, e.Keys, e.NSEStatus, e.NSEReason, e.NSECode = describeBody(data)
+	e.Body = MaskBody(data)
 	return e
+}
+
+// withTransport: network/TLS/timeout jaisi galti ka type aur message (url.Error khol kar: URL nahi).
+func (e *Error) withTransport(err error) *Error {
+	var ue *url.Error
+	if errors.As(err, &ue) && ue.Err != nil {
+		err = ue.Err
+	}
+	if err != nil {
+		e.TransportType = fmt.Sprintf("%T", err)
+		e.TransportMsg = transportText(err)
+	}
+	return e
+}
+
+// transportPrefixes: Go ke apne network/TLS errors aise shuru hote hain; inme URL, body ya secret
+// nahi hota. Kisi aur (custom transport) ka message nahi rakhte, sirf type.
+var transportPrefixes = []string{"dial tcp", "read tcp", "write tcp", "net/http: ", "http: ", "http2: ", "tls: ",
+	"x509: ", "remote error: tls", "EOF", "unexpected EOF", "context deadline exceeded", "context canceled", "lookup ",
+	"proxyconnect tcp", "i/o timeout", "connection reset"}
+
+func transportText(err error) string {
+	msg := err.Error()
+	for _, p := range transportPrefixes {
+		if strings.HasPrefix(msg, p) {
+			return clip(maskText(msg), 200)
+		}
+	}
+	return ""
 }
 
 var safeKeyRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,39}$`)
 
-// describeBody: jawab ka prakaar, top-level keys ke naam, aur status/reason (saaf karke).
-func describeBody(data []byte) (kind string, keys []string, status, reason string) {
+// describeBody: jawab ka prakaar, top-level keys ke naam, aur status/reason/code (saaf karke).
+func describeBody(data []byte) (kind string, keys []string, status, reason, code string) {
 	t := bytes.TrimSpace(data)
 	switch {
 	case len(t) == 0:
-		return "empty", nil, "", ""
+		return "empty", nil, "", "", ""
 	case t[0] == '<':
-		return "html", nil, "", ""
+		return "html", nil, "", "", ""
 	case t[0] == '[':
-		return "array", nil, "", ""
+		return "array", nil, "", "", ""
 	case t[0] != '{':
-		return "text", nil, "", ""
+		return "text", nil, "", "", ""
 	}
 	var m map[string]json.RawMessage
 	if json.Unmarshal(t, &m) != nil {
-		return "bad-json", nil, "", ""
+		return "bad-json", nil, "", "", ""
 	}
 	for k := range m {
 		if len(keys) < 40 && safeKeyRe.MatchString(k) {
@@ -126,11 +163,13 @@ func describeBody(data []byte) (kind string, keys []string, status, reason strin
 		}
 	}
 	sort.Strings(keys)
-	status = reasonText(jsonScalar(m["status"]), "")
-	if r := []rune(status); len(r) > 20 {
-		status = string(r[:20])
+	short := func(s string) string { return clip(reasonText(s, ""), 20) }
+	for _, k := range []string{"reasonCode", "errorCode", "code"} {
+		if code = short(jsonScalar(m[k])); code != "" {
+			break
+		}
 	}
-	return "object", keys, status, reasonText(jsonScalar(m["reason"]), "")
+	return "object", keys, short(jsonScalar(m["status"])), reasonText(jsonScalar(m["reason"]), ""), code
 }
 
 // jsonScalar: string ya number ko text; baaki khaali.

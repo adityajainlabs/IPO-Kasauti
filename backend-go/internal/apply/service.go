@@ -58,6 +58,10 @@ type Service struct {
 	mu    sync.Mutex
 	tries map[string][]time.Time
 
+	// fetchErrSeen: application -> aakhri fetch-error event (wahi galti baar-baar na likhein).
+	fetchErrMu   sync.Mutex
+	fetchErrSeen map[string]fetchErrMark
+
 	holMu sync.Mutex
 	hol   nsecal.Holidays
 	holAt time.Time
@@ -322,11 +326,11 @@ func (s *Service) send(ctx context.Context, app *Application, req *eipo.AddReque
 		o = Outcome{Status: "failed", NSEReason: &reason}
 		d := nseDiag(err)
 		d["not_sent"] = eipo.NotSent(err)
-		s.event(bg, app.ID, "nse.add.rejected", 0, d)
+		s.event(bg, app.ID, "nse.add.rejected", nseHTTP(err), d)
 		s.log().WarnContext(bg, "eipo add rejected", append([]any{"application_id", app.ID}, nseErr(err)...)...)
 	default:
 		// Pata nahi: pending rehne do, fetch se pakka hoga. Dobara add KABHI nahi.
-		s.event(bg, app.ID, "nse.add.unknown", 0, nseDiag(err))
+		s.event(bg, app.ID, "nse.add.unknown", nseHTTP(err), nseDiag(err))
 		s.log().WarnContext(bg, "eipo add outcome unknown", append([]any{"application_id", app.ID}, nseErr(err)...)...)
 		if err := s.Store.Touch(bg, app.ID, now); err != nil {
 			s.log().ErrorContext(bg, "touch failed", "application_id", app.ID, "error_type", errType(err))
@@ -451,6 +455,7 @@ func (s *Service) reconcileCtx(ctx context.Context, app *Application, cancelable
 	noRecords := errors.Is(err, eipo.ErrNoRecords)
 	if err != nil && !noRecords {
 		s.log().WarnContext(bg, "eipo fetch failed", append([]any{"application_id", app.ID}, nseErr(err)...)...)
+		s.fetchErrorEvent(bg, app.ID, err)
 		return false
 	}
 	var t *eipo.Transaction
@@ -489,6 +494,34 @@ func (s *Service) reconcileCtx(ctx context.Context, app *Application, cancelable
 		return false
 	}
 	return true
+}
+
+// fetchErrEvery: ek application par wahi fetch galti itni der me ek hi event (poll har kuch second).
+const fetchErrEvery = 10 * time.Minute
+
+type fetchErrMark struct {
+	sig string
+	at  time.Time
+}
+
+// fetchErrorEvent: transactions/fetch ki galti application_events me (nse.fetch.error): HTTP status,
+// NSE status/reason/code, masked body ya transport error. Galti badle to turant, warna 10 min me ek.
+func (s *Service) fetchErrorEvent(ctx context.Context, appID string, err error) {
+	d := nseDiag(err)
+	sig := fmt.Sprint(d["nse_error"], d["http_status"], d["nse_reason_code"], d["nse_reason"], d["transport_type"], d["error_type"])
+	now := s.now()
+	s.fetchErrMu.Lock()
+	last, seen := s.fetchErrSeen[appID]
+	if seen && last.sig == sig && now.Sub(last.at) < fetchErrEvery {
+		s.fetchErrMu.Unlock()
+		return
+	}
+	if s.fetchErrSeen == nil || len(s.fetchErrSeen) > 5000 {
+		s.fetchErrSeen = map[string]fetchErrMark{} // seema: purane bhool jao
+	}
+	s.fetchErrSeen[appID] = fetchErrMark{sig: sig, at: now}
+	s.fetchErrMu.Unlock()
+	s.event(ctx, appID, "nse.fetch.error", nseHTTP(err), d)
 }
 
 func (s *Service) event(ctx context.Context, appID, kind string, status int, payload map[string]any) {

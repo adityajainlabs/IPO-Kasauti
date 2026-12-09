@@ -67,31 +67,56 @@ func TestQueueTickLogsNSEError(t *testing.T) {
 	}
 }
 
-// Add/fetch ki NSE galti: log aur nse.add.unknown event me pehchaan (HTTP, status, reason, keys),
-// par PAN/email kabhi nahi.
+// Add/fetch ki NSE galti: log aur events me pehchaan (HTTP status, NSE status/reason/code, masked
+// body), par PAN/email kabhi nahi. Fetch ki wahi galti 10 min me ek hi event.
 func TestUnknownAddAndFetchFailureAreDiagnosable(t *testing.T) {
-	nseErrBody := func(op string, code int) error {
-		e := &eipo.Error{Op: op, Msg: "HTTP 503", Kind: eipo.ErrUnknownOutcome, HTTPStatus: code,
-			BodyKind: "object", NSEStatus: "failed", NSEReason: "Service down", Keys: []string{"reason", "status"}}
-		return e
+	nseErrBody := func(op string, code int, reason string) error {
+		return &eipo.Error{Op: op, Msg: "HTTP " + reason, Kind: eipo.ErrUnknownOutcome, HTTPStatus: code,
+			BodyKind: "object", NSEStatus: "failed", NSEReason: reason, NSECode: "9999", Keys: []string{"reason", "status"},
+			Body: `{"pan":"****","reason":"` + reason + `","status":"failed"}`}
 	}
-	nse := &fakeNSE{addFn: func(*eipo.AddRequest) (*eipo.Transaction, error) { return nil, nseErrBody("add", 503) }}
+	nse := &fakeNSE{addFn: func(*eipo.AddRequest) (*eipo.Transaction, error) { return nil, nseErrBody("add", 503, "Service down") }}
 	s, st, logs := newService(t, nse)
 	r, err := s.Submit(context.Background(), alice, "key-00000009", body())
 	if err != nil || r.App.Status != "pending" {
 		t.Fatalf("%v %+v", err, r)
 	}
-	nse.fetchFn = func() ([]eipo.Transaction, error) { return nil, nseErrBody("fetch", 502) }
-	s.Now = func() time.Time { return openTime.Add(time.Minute) }
-	_, _ = s.Get(context.Background(), alice, r.App.ID)
+	fetchErr := nseErrBody("fetch", 502, "Bad gateway")
+	nse.fetchFn = func() ([]eipo.Transaction, error) { return nil, fetchErr }
+	count := func(kind string) int { return strings.Count(strings.Join(st.events, "\n"), kind+" {") }
+	at := func(d time.Duration) {
+		s.Now = func() time.Time { return openTime.Add(d) }
+		_, _ = s.Get(context.Background(), alice, r.App.ID)
+	}
+	at(1 * time.Minute)
+	at(2 * time.Minute) // wahi galti, 10 min ke andar: naya event nahi
+	if count("nse.fetch.error") != 1 || nse.fetches.Load() != 2 {
+		t.Fatalf("fetch.error events=%d fetches=%d", count("nse.fetch.error"), nse.fetches.Load())
+	}
+	fetchErr = &eipo.Error{Op: "fetch", Msg: "network error (*net.OpError)", TransportType: "*net.OpError", TransportMsg: "dial tcp: i/o timeout"}
+	at(3 * time.Minute) // galti badli: turant naya event
+	fetchErr = nseErrBody("fetch", 502, "Bad gateway")
+	at(4 * time.Minute)
+	at(15 * time.Minute) // wahi, par 10 min baad
+	if count("nse.fetch.error") != 4 {
+		t.Fatalf("fetch.error events=%d\n%s", count("nse.fetch.error"), strings.Join(st.events, "\n"))
+	}
 
 	events := strings.Join(st.events, "\n")
-	if !strings.Contains(events, `nse.add.unknown {`) || !strings.Contains(events, `"http_status":503`) ||
-		!strings.Contains(events, `"nse_reason":"Service down"`) || !strings.Contains(events, `"response_keys":"reason,status"`) {
-		t.Fatalf("event payload:\n%s", events)
+	for _, want := range []string{`nse.add.unknown {`, `"http_status":503`, `"nse_reason":"Service down"`, `"nse_reason_code":"9999"`,
+		`"response_keys":"reason,status"`, `"body":"{\"pan\":\"****\",\"reason\":\"Service down\"`,
+		`"transport_type":"*net.OpError"`, `"transport_error":"dial tcp: i/o timeout"`} {
+		if !strings.Contains(events, want) {
+			t.Fatalf("event me %s nahi:\n%s", want, events)
+		}
+	}
+	// http_status column: add 503; aakhri fetch 502 (transport wale par 0 = NULL).
+	if st.eventHTTP["nse.add.unknown"] != 503 || st.eventHTTP["nse.fetch.error"] != 502 {
+		t.Fatalf("http_status column: %v", st.eventHTTP)
 	}
 	out := logs.String()
-	for _, want := range []string{"eipo add outcome unknown", "eipo fetch failed", "http_status=503", "http_status=502", "nse_status=failed"} {
+	for _, want := range []string{"eipo add outcome unknown", "eipo fetch failed", "http_status=503", "http_status=502",
+		"nse_status=failed", "nse_reason_code=9999", "transport_type=*net.OpError", "body="} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("log me %q nahi:\n%s", want, out)
 		}

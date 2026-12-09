@@ -7,7 +7,8 @@ package eipo
 //   - transactions/add KABHI dobara nahi bheja jaata: na 401 par, na timeout par. Pakka jawab na
 //     mile to ErrUnknownOutcome; bulane wala transactions/fetch se pata kare.
 //   - NSE jawab me PAN, UPI, DP/BO id, naam wapas bhejta hai. Hamare types unhe padhte hi nahi,
-//     isliye woh kabhi log/DB tak nahi pahunchte. Raw body bhi nahi rakhte.
+//     isliye woh kabhi log/DB tak nahi pahunchte. Raw body nahi rakhte; galti par sirf MaskBody
+//     (investor values aur token "****") Error.Body me, taaki wajah pata chale.
 
 import (
 	"context"
@@ -218,6 +219,11 @@ func CleanReason(s string) string { return RedactPII(reasonText(s, "")) }
 //   - ErrRejected: NSE ne HTTP 4xx diya (403 = field type/length). Order nahi laga.
 //   - ErrUnknownOutcome: bheja gaya par pakka jawab nahi. transactions/fetch se pata karo.
 func (c *Client) AddTransaction(ctx context.Context, r *AddRequest) (*Transaction, error) {
+	t, err := c.addTransaction(ctx, r)
+	return t, c.scrub(err)
+}
+
+func (c *Client) addTransaction(ctx context.Context, r *AddRequest) (*Transaction, error) {
 	const op = "add"
 	if err := r.check(); err != nil {
 		return nil, err
@@ -237,7 +243,7 @@ func (c *Client) AddTransaction(ctx context.Context, r *AddRequest) (*Transactio
 	case NotSent(err):
 		return nil, err
 	case errors.Is(err, ErrRateLimited): // HTTP 429: NSE ne liya hi nahi
-		return nil, &Error{Op: op, Msg: "rate limit (HTTP 429)", Kind: ErrRejected}
+		return nil, recast(err, "rate limit (HTTP 429)", ErrRejected)
 	default:
 		return nil, unknown(err)
 	}
@@ -264,7 +270,19 @@ func unknown(err error) error {
 	if errors.As(err, &e) {
 		msg = e.Msg
 	}
-	return &Error{Op: "add", Msg: msg + "; dobara nahi bheja", Kind: ErrUnknownOutcome, cause: errors.Unwrap(err)}
+	return recast(err, msg+"; dobara nahi bheja", ErrUnknownOutcome)
+}
+
+// recast: add ki galti naye Msg/Kind ke saath; HTTP/transport/body ki pehchaan saath rehti hai.
+func recast(err error, msg string, kind error) *Error {
+	out := &Error{cause: errors.Unwrap(err)}
+	var e *Error
+	if errors.As(err, &e) {
+		c := *e
+		out = &c
+	}
+	out.Op, out.Msg, out.Kind = "add", msg, kind
+	return out
 }
 
 // markLocal: login wagairah ki galti: add request NSE tak nahi gayi.
@@ -287,6 +305,11 @@ type transactionsResponse struct {
 // FetchTransactions: POST transactions/fetch {symbol, applicationNumber}. NSE "No Records Found"
 // kahe = ErrNoRecords (khaali list nahi), taaki "nahi mili" aur "pata nahi" alag rahein.
 func (c *Client) FetchTransactions(ctx context.Context, symbol, applicationNumber string) ([]Transaction, error) {
+	rows, err := c.fetchTransactions(ctx, symbol, applicationNumber)
+	return rows, c.scrub(err)
+}
+
+func (c *Client) fetchTransactions(ctx context.Context, symbol, applicationNumber string) ([]Transaction, error) {
 	data, err := c.webCall(ctx, "fetch", http.MethodPost, "transactions/fetch",
 		map[string]string{"symbol": symbol, "applicationNumber": applicationNumber})
 	if err != nil {
@@ -299,8 +322,12 @@ func (c *Client) FetchTransactions(ctx context.Context, symbol, applicationNumbe
 	if !strings.EqualFold(string(r.Status), "success") && strings.HasPrefix(strings.ToLower(strings.TrimSpace(string(r.Reason))), "no record") {
 		return nil, ErrNoRecords
 	}
-	return rows[Transaction]("fetch", r.Status, r.Reason, r.Transactions)
-
+	out, err := rows[Transaction]("fetch", r.Status, r.Reason, r.Transactions)
+	var e *Error
+	if errors.As(err, &e) {
+		e.withBody(http.StatusOK, data) // NSE ne mana kiya / list na samjhi: poora (masked) jawab saath
+	}
+	return out, err
 }
 
 // Allotment: ek application ka nateeja. panNumber jaan-boojh kar nahi padha jaata.
@@ -317,13 +344,14 @@ func (c *Client) FetchAllotment(ctx context.Context, symbol, applicationNumber s
 	data, err := c.webCall(ctx, "allotment-fetch", http.MethodPost, "allotment/fetch",
 		map[string]string{"symbol": symbol, "applicationNumber": applicationNumber})
 	if err != nil {
-		return nil, err
+		return nil, c.scrub(err)
 	}
 	r, err := decode[transactionsResponse]("allotment-fetch", data)
 	if err != nil {
-		return nil, err
+		return nil, c.scrub(err)
 	}
-	return rows[Allotment]("allotment-fetch", r.Status, r.Reason, r.Transactions)
+	out, err := rows[Allotment]("allotment-fetch", r.Status, r.Reason, r.Transactions)
+	return out, c.scrub(err)
 }
 
 // AllotmentWindow: GET allotment/{from}/{to} (IST, dd-MM-yyyy HH:mm:ss). Is client se 15 min me

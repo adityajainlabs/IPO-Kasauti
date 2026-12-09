@@ -164,7 +164,13 @@ par dekhi jaati hai.
 - saaf: `pan_last4`, `pan_hmac` (keyed), `upi_masked` (`in***@okhdfc`).
 - `application_events`: request ka saar (symbol, ca_code, bids, amount) aur NSE jawab (status,
   reason codes, bid reference). Reason text `RedactPII` ke baad. Investor values kabhi nahi.
-- Logs: application id aur error type. PAN, UPI, token kabhi nahi.
+- NSE ki galti (`nse.add.unknown`, `nse.add.rejected`, `nse.fetch.error`, `nse.cancel.*`): column
+  `http_status` (NULL = HTTP jawab mila hi nahi) aur payload me `nse_error`, `not_sent`,
+  `nse_status`, `nse_reason_code`, `nse_reason`, `response_keys`, `body_kind`, `body`, aur transport
+  galti par `transport_type` / `transport_error`. `body` = `eipo.MaskBody`: keys ke naam rehte hain,
+  PAN, UPI, naam, DP/BO id, account, token ki values `"****"`, 4000 bytes tak. `nse.fetch.error`
+  ek application par wahi galti 10 min me ek baar.
+- Logs: application id aur wahi fields. PAN, UPI, token kabhi nahi.
 
 ### Cancel (`POST /applications/{id}/cancel`, `CANCEL_ENABLED`, default false)
 

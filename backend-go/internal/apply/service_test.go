@@ -32,10 +32,12 @@ type fakeStore struct {
 	pans   map[string][]byte
 	ipos   map[string]IPORef
 	events []string
-	blobs  [][]byte
-	enc    map[string][]byte
-	seq    int64
-	series []string // IPO ki series ke bache number (asli store ka ipo_settings.series_next)
+	// eventHTTP: kind -> aakhri http_status column.
+	eventHTTP map[string]int
+	blobs     [][]byte
+	enc       map[string][]byte
+	seq       int64
+	series    []string // IPO ki series ke bache number (asli store ka ipo_settings.series_next)
 	// hol: nse_holidays (nil = table khaali). holErr: DB galti.
 	hol    nsecal.Holidays
 	holErr error
@@ -224,11 +226,15 @@ func (f *fakeStore) List(_ context.Context, user string, _ int) ([]Application, 
 	return out, nil
 }
 
-func (f *fakeStore) AddEvent(_ context.Context, _ string, kind string, _ int, p map[string]any) error {
+func (f *fakeStore) AddEvent(_ context.Context, _ string, kind string, hs int, p map[string]any) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	b, _ := json.Marshal(p)
 	f.events = append(f.events, kind+" "+string(b))
+	if f.eventHTTP == nil {
+		f.eventHTTP = map[string]int{}
+	}
+	f.eventHTTP[kind] = hs
 	return nil
 }
 

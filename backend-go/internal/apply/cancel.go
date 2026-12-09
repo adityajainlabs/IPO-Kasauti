@@ -159,11 +159,11 @@ func (s *Service) Cancel(ctx context.Context, u auth.User, id string) (*CancelRe
 		_ = s.Store.SetCancelRequested(bg, app.ID, nil)
 		d := nseDiag(err)
 		d["not_sent"] = eipo.NotSent(err)
-		s.event(bg, app.ID, "nse.cancel.rejected", 0, d)
+		s.event(bg, app.ID, "nse.cancel.rejected", nseHTTP(err), d)
 		s.log().WarnContext(bg, "eipo cancel rejected", append([]any{"application_id", app.ID}, nseErr(err)...)...)
 		return nil, errCancel(http.StatusServiceUnavailable, "cancel_not_sent", "NSE could not take the cancel request. Try again.")
 	default:
-		s.event(bg, app.ID, "nse.cancel.unknown", 0, nseDiag(err))
+		s.event(bg, app.ID, "nse.cancel.unknown", nseHTTP(err), nseDiag(err))
 		s.log().WarnContext(bg, "eipo cancel outcome unknown", append([]any{"application_id", app.ID}, nseErr(err)...)...)
 	}
 	fresh, err := s.Store.Get(bg, u.ID, app.ID)

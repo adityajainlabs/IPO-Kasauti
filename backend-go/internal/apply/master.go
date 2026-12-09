@@ -146,3 +146,12 @@ func nseDiag(err error) map[string]any {
 	}
 	return map[string]any{"error_type": errType(err)}
 }
+
+// nseHTTP: NSE ka HTTP status (application_events.http_status). 0 = HTTP jawab mila hi nahi.
+func nseHTTP(err error) int {
+	var e *eipo.Error
+	if errors.As(err, &e) {
+		return e.HTTPStatus
+	}
+	return 0
+}
