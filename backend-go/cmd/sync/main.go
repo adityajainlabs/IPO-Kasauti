@@ -8,6 +8,9 @@
 // Login se pehle probe jaisi hifazat: target dikhana, "yes", aur 24 ghante me 2 failed login par
 // ruk jaana (.eipo_login_failures).
 //
+// CHETAVANI: production me sync ipo-api ke andar chalta hai (JOBS_ENABLED, docs/deploy.md §4.1).
+// ipo-api chalu ho to ise mat chalao: iska naya NSE login API ka session tod deta hai.
+//
 // Exit: 0 ok, 1 sync/DB error (doosra sync chal raha ho to bhi), 2 config/auth error (ya login
 // nahi kiya).
 package main

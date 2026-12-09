@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// SyncNames: LoadSync ke variables. API server (Load) inhe nahi padhta.
+// SyncNames: LoadSync ke variables. API (Load) SYNC_DATABASE_URL sirf JOBS_ENABLED=true par padhta hai.
 var SyncNames = []string{"SYNC_DATABASE_URL"}
 
 // SyncSettings: cmd/sync ka likhne wala database. Sirf cmd/sync padhe.

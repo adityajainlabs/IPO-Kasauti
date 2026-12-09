@@ -26,6 +26,20 @@ hata diya gaya hai. Ab sab `backend-go` me:
   `catwise`, chhuttiyan. `database.md` §10.
 * `cmd/eipo-probe`: jaanchne ka tool, database nahi chhoota; `--save` par JSON `eipo_samples/` me.
 * `cmd/allotment`: allotment window job.
+* `internal/jobs`: production me sync aur allotment **API process ke andar**, API ke hi eIPO client
+  se (`JOBS_ENABLED=true`, `docs/deploy.md` §4.1). `cmd/sync` / `cmd/allotment` sirf haath se.
+
+## Ek login ID = ek session
+
+NSE ek login ID par ek hi chalu session rakhta hai: naya login purane token ko bekaar kar deta hai.
+2026-12-09 ko pre-apply par 503 aur queue me "ipomaster refresh failed" aaya, jabki `ipo-sync`
+usi login se theek chal raha tha. Sabse sambhavit wajah: sync ke login API ka session todte rahe aur
+API apni login seema (6/ghanta) par atak gaya (sync rokne aur API restart par theek hua). Isliye:
+
+* Production me NSE se sirf `ipo-api` baat kare (`JOBS_ENABLED=true`, timers band).
+* **API chalu ho to `cmd/sync`, `cmd/allotment`, `cmd/eipo-probe` mat chalao** (server par bhi,
+  laptop se usi login ID par bhi). Zaroori ho to pehle `sudo systemctl stop ipo-api`, phir kaam,
+  phir `start`.
 
 ## Pehle UAT par jaancho
 
@@ -46,9 +60,10 @@ banao (PAN ya client data ho to nahi).
 
 * NSE credentials server ki env files me (`/etc/ipo-kasauti/*.env`, 600), git me kabhi nahi.
   Login IP: server ka fixed public IP NSE whitelist me.
-* Login fail par run band hoti hai, par timer agli baar phir chalega. NSE 5 galat password par
+* Login fail par run band hoti hai, par job agle slot par phir chalega. NSE 5 galat password par
   account lock karta hai; counter 2 fail par sab rok deta hai. Fail dikhe to usi din password
-  theek karo ya timers band karo (`systemctl disable --now ipo-sync.timer ipo-allotment.timer`).
+  theek karo ya `ipo-api` rok do (purane timers chalu hon to unhe bhi:
+  `systemctl disable --now ipo-sync.timer ipo-allotment.timer`).
 * Password 365 din me expire hota hai: tareekh calendar me likh lo.
 
 ## Aage

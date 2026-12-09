@@ -10,6 +10,9 @@
 // tak (pehli baar: sabse purani bina-nateeje submitted application se). DB pehle; NSE baad me.
 // Login se pehle sync jaisi hifazat (target, "yes", 24 ghante me 2 failed login par ruk jaana).
 //
+// CHETAVANI: production me allotment ipo-api ke andar chalta hai (JOBS_ENABLED, docs/deploy.md
+// §4.1). ipo-api chalu ho to ise mat chalao: iska naya NSE login API ka session tod deta hai.
+//
 // Exit: 0 ok (ya kuch karne ko nahi), 1 DB/NSE error, 2 config/auth error (ya login nahi kiya).
 package main
 

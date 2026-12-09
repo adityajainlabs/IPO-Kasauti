@@ -12,6 +12,7 @@ import (
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/db"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/jobs"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/logging"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/nseguard"
 )
@@ -73,6 +74,9 @@ func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 		a.nse = c
 		svc.NSE, svc.Masters = c, &apply.LiveMasters{Fetch: c}
 		a.stopReconcile = svc.StartReconciler(apply.ReconcileEvery)
+		if s.Jobs.Enabled {
+			a.stopJobs = startJobs(s, c, pool, logging.Named(root, "app.jobs"))
+		}
 
 		a.Log.Warn("APPLY_DRY_RUN=false: applications are sent to NSE eIPO", "eipo_env", s.Apply.EIPO.Env)
 	}
@@ -94,4 +98,18 @@ func (a *App) setupApply(s *config.Settings, root *slog.Logger) error {
 	a.Apply = svc
 	a.CanApply = func(u auth.User) bool { return svc.CanApply(u) }
 	return nil
+}
+
+// startJobs: sync aur allotment isi process me, API ke eIPO client (ek hi NSE session) se.
+// Purane ipo-sync/ipo-allotment timers band rakhein (docs/deploy.md).
+func startJobs(s *config.Settings, c *eipo.Client, pool *pgxpool.Pool, log *slog.Logger) (stop func()) {
+	nse := jobs.Session{C: c}
+	sync := &jobs.Sync{DatabaseURL: s.Jobs.SyncDatabaseURL, NSE: nse, Log: log}
+	allot := &jobs.Allotment{Store: apply.JobDB{Conn: pool}, NSE: nse, Log: log}
+	r := &jobs.Runner{Log: log, Jobs: []jobs.Job{
+		{Name: "sync", Schedule: jobs.SyncSchedule(), Timeout: 25 * time.Minute, Run: sync.Run},
+		{Name: "allotment", Schedule: jobs.AllotmentSchedule(), Timeout: 2 * time.Minute, Run: allot.Run},
+	}}
+	log.Info("JOBS_ENABLED=true: sync aur allotment API ke andar (ipo-sync/ipo-allotment timers band rakhein)")
+	return r.Start()
 }

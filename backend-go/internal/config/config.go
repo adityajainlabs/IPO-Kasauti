@@ -52,6 +52,7 @@ var Names = []string{
 	"APP_ENCRYPTION_KEY", "DATABASE_APP_URL", "CANCEL_ENABLED", "APPLY_IPOMASTER_FILE", "AUTH_DEV_TOKEN", "AUTH_DEV_EMAIL",
 	"EIPO_CALLBACK_PASSWORD", "ADMIN_EMAILS", "QUEUE_ENABLED", "QUEUE_BATCH", "QUEUE_TICK_MAX",
 	"AUTH_JWKS_URL", "AUTH_ISSUER", "AUTH_AUDIENCE", "ALLOWED_AUTH_PROVIDERS",
+	"JOBS_ENABLED", "SYNC_DATABASE_URL",
 }
 
 // RemovedNames: purane (phone OTP / SMS) variables. Inme se koi set ho to server start nahi hota,
@@ -108,6 +109,8 @@ type Settings struct {
 	// admin chalu ho tabhi; nil = dono band.
 	Admin    AdminSettings
 	AppDBURL *Secret
+	// Jobs: sync aur allotment API ke andar, API ke hi eIPO session se (JOBS_ENABLED).
+	Jobs JobsSettings
 }
 
 // AuthConfigured: JWT verification ke teeno values set hain.
@@ -245,6 +248,9 @@ func FromLookup(lookup Lookup) (*Settings, error) {
 		return nil, err
 	}
 	if err := s.loadAdmin(get); err != nil {
+		return nil, err
+	}
+	if err := s.loadJobs(get); err != nil {
 		return nil, err
 	}
 

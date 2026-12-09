@@ -2,10 +2,14 @@ package server
 
 import (
 	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestApplyDryRunWiringAndDevLogin(t *testing.T) {
@@ -131,5 +135,47 @@ func TestQueueSenderWiring(t *testing.T) {
 	}
 	if !strings.Contains(a.logs.String(), "QUEUE_ENABLED=true") {
 		t.Fatal(a.logs.String())
+	}
+}
+
+// JOBS_ENABLED: runner API ke hi eIPO client par; start par NSE ko koi call nahi (agla slot tak).
+func TestJobsWiringSharesClientNoNSEAtStart(t *testing.T) {
+	var hits atomic.Int32
+	nse := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusTeapot)
+	}))
+	defer nse.Close()
+	env := map[string]string{
+		"APP_ENV": "development", "APPLY_ENABLED": "true", "APPLY_DRY_RUN": "false",
+		"APPLY_ALLOWED_EMAILS": "dev@example.com", "APPLY_MAX_AMOUNT": "200000", "APPLICATION_NUMBER_PREFIX": "KAS",
+		"APP_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))),
+		"DATABASE_APP_URL":   "postgresql://ipo_app:not-a-real-password@127.0.0.1:1/postgres",
+		"NSE_MEMBER":         "M0001", "NSE_LOGIN_ID": "U0001", "NSE_PASSWORD": "Fake#Pass1", "EIPO_BASE_URL": nse.URL,
+		"JOBS_ENABLED":      "true",
+		"SYNC_DATABASE_URL": "postgresql://postgres:sync-fake-password@127.0.0.1:1/postgres",
+	}
+	a := newApp(t, env)
+	if a.stopJobs == nil || a.nse == nil {
+		t.Fatal("jobs not wired to the API's eIPO client")
+	}
+	time.Sleep(100 * time.Millisecond)
+	if hits.Load() != 0 {
+		t.Fatalf("start par NSE call: %d", hits.Load())
+	}
+	out := a.logs.String()
+	if !strings.Contains(out, "JOBS_ENABLED=true") || !strings.Contains(out, "job scheduled") {
+		t.Fatal(out)
+	}
+	for _, s := range []string{"Fake#Pass1", "sync-fake-password", "not-a-real-password"} {
+		if strings.Contains(out, s) {
+			t.Fatalf("log leaks %q", s)
+		}
+	}
+
+	// Jobs band: runner nahi.
+	env["JOBS_ENABLED"] = "false"
+	if b := newApp(t, env); b.stopJobs != nil {
+		t.Fatal("runner without JOBS_ENABLED")
 	}
 }

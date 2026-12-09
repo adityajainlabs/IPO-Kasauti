@@ -3,7 +3,6 @@ package config
 import (
 	"fmt"
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -83,8 +82,9 @@ func TestSyncInvalidURLNeverEchoed(t *testing.T) {
 }
 
 func TestAPISettingsIgnoreSyncURL(t *testing.T) {
+	// JOBS_ENABLED ke bina API ise nahi padhta (jobs_test.go: chalu par hi).
 	s := mustLoad(t, map[string]string{"SYNC_DATABASE_URL": "postgresql://postgres:" + secret + "@h/db"})
-	if s.DatabaseURL != nil || slices.Contains(Names, "SYNC_DATABASE_URL") {
+	if s.DatabaseURL != nil || s.Jobs.SyncDatabaseURL != nil {
 		t.Fatal("API ne SYNC_DATABASE_URL padha")
 	}
 }

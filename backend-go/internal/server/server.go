@@ -60,6 +60,8 @@ type App struct {
 	// stopReconcile: background reconcile loop (sirf live NSE). stopQueue: queue sender.
 	stopReconcile func()
 	stopQueue     func()
+	// stopJobs: sync/allotment runner (JOBS_ENABLED). Sabse pehle rukta hai.
+	stopJobs func()
 
 	Router chi.Router
 	// API is the root Huma API; V1 is the /api/v1 group that feature modules register on.
@@ -177,6 +179,9 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 
 // Close releases the database pools and the eIPO session (logout only if logged in).
 func (a *App) Close() {
+	if a.stopJobs != nil {
+		a.stopJobs()
+	}
 	if a.stopQueue != nil {
 		a.stopQueue() // pehle loops, phir DB/NSE
 	}

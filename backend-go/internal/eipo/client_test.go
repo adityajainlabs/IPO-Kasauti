@@ -686,3 +686,23 @@ func TestHolidaysNoRecordsAndFailure(t *testing.T) {
 		t.Fatal("500 must be an error")
 	}
 }
+
+func TestEnsureSessionReusesToken(t *testing.T) {
+	c, nse, _ := newClient(t, map[string]func(http.ResponseWriter, *http.Request, int){
+		"/v1/login":     loginOK("abc"),
+		"/v1/ipomaster": masterOK(map[string]any{"symbol": "TESTIPO"}),
+	})
+	ctx := context.Background()
+	if err := c.EnsureSession(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.IPOMaster(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.EnsureSession(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := nse.count("/v1/login"); n != 1 {
+		t.Fatalf("logins = %d, chalu session par naya login nahi chahiye", n)
+	}
+}

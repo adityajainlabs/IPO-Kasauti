@@ -262,5 +262,5 @@ echo
 echo "Ho gaya: ${DONE[*]:-kuch badalne ki zaroorat nahi thi}. current -> $(readlink "$OPT/current" 2>/dev/null || echo '(nahi)')"
 [ "$API_READY" -eq 1 ] || echo "Agla kadam: sudo nano $ETC/api.env bharo, phir: sudo systemctl start ipo-api"
 [ -f "$CERT" ] || echo "HTTPS: docs/deploy.md ka certbot step, phir install.sh dobara (HTTPS config lagegi)."
-echo "Timers band hain. Chalu karna ho (NSE login hoga): sudo systemctl enable --now ipo-sync.timer ipo-allotment.timer"
+echo "Timers band hain (rehne do). Sync/allotment: api.env me JOBS_ENABLED=true (docs/deploy.md 4.1), API ke hi NSE session se."
 echo "Jaanch: bash $OPT/current/deploy/smoke-test.sh http://127.0.0.1:$API_PORT"

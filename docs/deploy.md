@@ -14,7 +14,7 @@ aur 8082 par ek aur app (straddle) chal rahe hain. Isliye:
 | Binaries (release-wise) | `/opt/ipo-kasauti/releases/<version>/bin/`, chalu = symlink `/opt/ipo-kasauti/current` |
 | Env files (secrets) | `/etc/ipo-kasauti/api.env`, `sync.env`, `allotment.env` (dir 700, files 600, root) |
 | Login failure counter, probe samples | `/var/lib/ipo-kasauti/` (user `ipokasauti`) |
-| Services | `ipo-api.service`; `ipo-sync.timer`; `ipo-allotment.timer` |
+| Services | `ipo-api.service` (sync/allotment andar, `JOBS_ENABLED`, §4.1); purane `ipo-sync.timer`, `ipo-allotment.timer` band |
 | Nginx | `/etc/nginx/sites-available/ipolagao-api` + `sites-enabled` symlink |
 | Nginx ke purane backup | `/var/backups/ipo-kasauti/` |
 | Logs | `journalctl -u ipo-api` …; Nginx: `/var/log/nginx/ipolagao-api.access.log` (query string nahi) |
@@ -113,9 +113,10 @@ sudo chmod 600 /etc/ipo-kasauti/*.env      # agar kuch aur dikhe
 
 - Har service ko sirf uske secrets milte hain:
   - **api:** `DATABASE_URL` (ipo_api), `DATABASE_APP_URL` (ipo_app), Supabase `AUTH_*`, `ADMIN_EMAILS`,
-    `APP_ENCRYPTION_KEY`, apply switches, `QUEUE_*`, `NSE_*`, `EIPO_CALLBACK_PASSWORD`.
-  - **sync:** `SYNC_DATABASE_URL` + `NSE_*`.
-  - **allotment:** `DATABASE_APP_URL` + `NSE_*`.
+    `APP_ENCRYPTION_KEY`, apply switches, `QUEUE_*`, `NSE_*`, `EIPO_CALLBACK_PASSWORD`, aur
+    `JOBS_ENABLED` + `SYNC_DATABASE_URL` (sync/allotment API ke andar, §4.1).
+  - **sync:** `SYNC_DATABASE_URL` + `NSE_*` (sirf `bin/sync` haath se; API chalu ho to mat, §4.1).
+  - **allotment:** `DATABASE_APP_URL` + `NSE_*` (sirf `bin/allotment` haath se; wahi chetavani).
 - `AUTH_DEV_TOKEN` production me **kabhi nahi**. Server start hi nahi hoga.
 - Shuru me `APPLY_ENABLED=false` rakhein (go-live §5).
 - Env file me quotes ki zaroorat nahi (`KEY=value`). Password me `#` ya space ho to poori value
@@ -125,7 +126,7 @@ sudo chmod 600 /etc/ipo-kasauti/*.env      # agar kuch aur dikhe
 > diya gaya hai, par GitHub scheduled workflows sirf `main` branch se chalte hain. `main` me merge hone tak
 > (ya GitHub → Actions me us workflow ko "Disable" karne tak) woh production tables likhta rahega.
 > Ab ye `main` me merge ho chuka hai, isliye Python cron band hai. `install.sh` timers kabhi chalu nahi
-> karti; Go sync tabhi chalega jab aap §4 ka `enable` command chalayenge.
+> karti; Go sync API ke andar `JOBS_ENABLED=true` se chalta hai (§4.1).
 
 Env bharne ke baad API start karein (timers band hi rahenge):
 
@@ -254,22 +255,60 @@ journalctl -u ipo-sync --since today
 journalctl -u ipo-allotment --since today
 systemctl list-timers 'ipo-*'                    # agla/pichhla run
 systemctl status ipo-sync.service --no-pager     # aakhri run ka nateeja
-sudo systemctl start ipo-sync.service            # haath se ek run (NSE login hota hai!)
+sudo systemctl start ipo-sync.service            # haath se ek run (NSE login! JOBS_ENABLED=true par MAT, §4.1)
 sudo tail -f /var/log/nginx/ipolagao-api.access.log
 sudo tail -f /var/log/nginx/ipolagao-api.error.log
 ```
 
-**Timers chalu/band (haath se; `install.sh` kabhi nahi karti).** Chalu hote hi NSE login shuru hoga,
-isliye pehle `sync.env` / `allotment.env` bhari hon aur project owner ki haan ho:
+### 4.1 Sync aur allotment: API ke andar (`JOBS_ENABLED`, sifarish)
+
+NSE ek login ID par ek hi session rakhta hai. Alag `sync`/`allotment` program har run me naya login
+karte the aur API ka session tod dete the (2026-12-09: pre-apply par 503, queue "ipomaster refresh
+failed"). Isliye ab ye dono API process ke andar, API ke **usi eIPO client/session** se chalte hain:
+poore system me ek hi NSE login.
+
+`api.env` me (live apply zaroori: `APPLY_ENABLED=true`, `APPLY_DRY_RUN=false`):
+
+```sh
+JOBS_ENABLED=true
+SYNC_DATABASE_URL=...   # sync.env wali hi value (likhne wala role)
+```
+
+Badlav ka kram (har kadam par project owner ki haan; restart par ek NSE login hota hai):
+
+```sh
+sudo systemctl disable --now ipo-sync.timer ipo-allotment.timer   # pehle purane timers band
+systemctl list-timers 'ipo-*'                                      # dono gayab hon
+sudo nano /etc/ipo-kasauti/api.env                                 # JOBS_ENABLED + SYNC_DATABASE_URL
+sudo systemctl restart ipo-api
+journalctl -u ipo-api --since "5 min ago" | grep -E "JOBS_ENABLED|job scheduled"
+```
+
+Har run ka nateeja: `journalctl -u ipo-api | grep -E '"job (done|failed)"|sync:|allotment'`.
+Galti par `nse_error` (eIPO ka message, bina secret) ya `error` (DB ka varnan) dikhta hai.
+
+Schedule (IST, `Asia/Kolkata`), purane timers jaisa:
+- **sync:** Mon–Fri 09:00–17:30 har 30 min aur 18:00; roz 08:00 aur 20:00. `--skip-subscription` jaisa.
+- **allotment:** roz 19:30 aur 21:30. 15 min wala guard DB (`eipo_job_state`) me hai.
+
+Dono ek hi goroutine me, ek ke baad ek chalte hain. Ek lamba chale to doosra uske turant baad ek baar.
+Timers ke `Persistent=true` jaisa **catch-up nahi**: API band tha to chhoote run agle slot par hi.
+
+> **Chetavani:** `JOBS_ENABLED=true` ke saath `ipo-sync`/`ipo-allotment` timers, ya `bin/sync`,
+> `bin/allotment`, `bin/eipo-probe` haath se **mat chalao**. Har ek alag NSE login karta hai aur API
+> ka session tod deta hai. Haath se chalana zaroori ho to pehle `sudo systemctl stop ipo-api`, kaam ke
+> baad `start` (dono par NSE login).
+
+### 4.2 Purane timers (sirf jab `JOBS_ENABLED=false`)
+
+`install.sh` inhe kabhi chalu nahi karti. Chalu hote hi NSE login shuru hoga, aur API live ho to har
+run uska session todega, isliye `JOBS_ENABLED` hi istemaal karein. Phir bhi chahiye ho (project owner
+ki haan ke saath):
 
 ```sh
 sudo systemctl enable --now ipo-sync.timer ipo-allotment.timer
 sudo systemctl disable --now ipo-sync.timer ipo-allotment.timer   # band
 ```
-
-Schedule (IST, `Asia/Kolkata`):
-- **sync:** Mon–Fri 09:00–18:00 har 30 min, aur roz 08:00 aur 20:00. Args `--yes --skip-subscription`.
-- **allotment:** roz 19:30 aur 21:30.
 
 Dono `Persistent=true` hain: server band tha to chalu hote hi chhoota run ho jaata hai. Pichhla run chal
 raha ho to naya shuru nahi hota (oneshot service; sync ka DB lock bhi).
@@ -336,8 +375,9 @@ sudo -u ipokasauti sh -c 'cd /var/lib/ipo-kasauti && /opt/ipo-kasauti/current/bi
    - [ ] `sudo systemctl restart ipo-api`, `systemctl status ipo-api`, aur
          `journalctl -u ipo-api -b | grep 'apply sabke liye khula hai'` me WARNING line.
    - [ ] `deploy/smoke-test.sh https://api.ipolagao.com`; `/api/v1/me` bina token = 401.
-   - [ ] Timers: `sudo systemctl enable --now ipo-sync.timer ipo-allotment.timer`, phir
-         `systemctl list-timers 'ipo-*'`.
+   - [ ] Sync/allotment API ke andar (§4.1): `ipo-sync`/`ipo-allotment` timers **band**
+         (`systemctl list-timers 'ipo-*'` me nahi), `api.env` me `JOBS_ENABLED=true` + `SYNC_DATABASE_URL`,
+         restart ke baad `journalctl -u ipo-api -b | grep "job scheduled"` me do lines.
    - [ ] App me naye (team ke bahar ke) Google account se login: `/me` me `can_apply: true`, Apply screen khule.
 
    **Wapas band karna:** `APPLY_ALLOW_ALL=false` (allowlist wapas laagu) ya `APPLY_ENABLED=false` (sab band),
