@@ -247,11 +247,17 @@ class _Switch extends StatelessWidget {
   }
 }
 
-/// Login ke baad: masked email aur logout.
+/// Login ke baad: Google ka naam, photo, email aur logout.
 class _Account extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final s = App.of(context), p = s.pal, email = s.me.data?.emailMasked;
+    final s = App.of(context), p = s.pal, who = s.auth.profile;
+    final email = who?.email ?? s.me.data?.emailMasked;
+    final title = who?.name ?? email ?? s.l.signedInL;
+    final initial = Text(
+      (who?.name ?? email ?? 'U').substring(0, 1).toUpperCase(),
+      style: Fonts.body(size: 15, weight: FontWeight.w600, color: Pal.brand),
+    );
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -262,14 +268,15 @@ class _Account extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 52,
-            height: 52,
+            width: 44,
+            height: 44,
+            clipBehavior: Clip.antiAlias,
             decoration: const BoxDecoration(color: Pal.lav, shape: BoxShape.circle),
             alignment: Alignment.center,
-            child: Text(
-              (email ?? '?').substring(0, 1).toUpperCase(),
-              style: Fonts.body(size: 15, weight: FontWeight.w600, color: Pal.brand),
-            ),
+            // Photo na aaye (offline, link band) to naam ka pehla akshar.
+            child: who?.photoUrl == null
+                ? initial
+                : Image.network(who!.photoUrl!, width: 44, height: 44, fit: BoxFit.cover, errorBuilder: (_, _, _) => initial),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -277,17 +284,24 @@ class _Account extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  email ?? (s.me.loading ? s.l.loadingL : s.l.signedInL),
+                  title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Fonts.body(size: 14, weight: FontWeight.w600, color: Pal.onhero),
                 ),
-                Text(s.l.viaGoogle, style: Fonts.body(size: 12, color: Pal.heromut)),
+                Text(
+                  title == email || email == null ? s.l.viaGoogle : email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Fonts.body(size: 12, color: Pal.heromut),
+                ),
               ],
             ),
           ),
           Btn(
-            onTap: s.signOut,
+            onTap: () async {
+              if (await confirmDialog(context, s, s.l.logoutQ, s.l.logoutB, yes: s.l.logout, no: s.l.cancel)) await s.signOut();
+            },
             label: s.l.logout,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

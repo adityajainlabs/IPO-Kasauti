@@ -25,6 +25,15 @@ void main() {
     expect(PanRules.check(const SavedPan('b', 'Dev', 'ABCPE1234G', depository: 'CDSL', boId: '1234567890123456'), const []), isEmpty);
   });
 
+  test('saved UPI: optional, checked, round-trips and is not in toString', () {
+    const withUpi = SavedPan('u', 'Asha', 'ABCPE1234F', upi: 'asha@okhdfc');
+    expect(PanRules.check(withUpi, const []), isEmpty);
+    expect(PanRules.check(const SavedPan('u', 'Asha', 'ABCPE1234F', upi: 'not a upi'), const []), {'upi': 'invalid_upi'});
+    expect(SavedPan.fromJson(withUpi.toJson().cast()).upi, 'asha@okhdfc');
+    expect(SavedPan.fromJson(a.toJson().cast()).upi, isNull); // purana data bina upi ke
+    expect('$withUpi', isNot(contains('asha@okhdfc')));
+  });
+
   test('toString and masked never show the PAN', () {
     expect('$a', isNot(contains('ABCPE1234F')));
     expect(a.masked, 'XXXXXX234F');

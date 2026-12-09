@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 
 import '../api/errors.dart';
@@ -174,7 +175,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
       if (a.bids.isNotEmpty) (s.l.bidsL, bidsText(a, s)),
       if (a.amount != null) (s.l.amountL, rupees(a.amount)),
       if (a.panMasked != null) (s.l.panL, a.panMasked!),
-      if (a.upiMasked != null) (s.l.upiL, a.upiMasked!),
+      if ((a.upi ?? a.upiMasked) != null) (s.l.upiL, (a.upi ?? a.upiMasked)!),
       if (a.category != null) (s.l.categoryL, a.category!),
       if (a.queuedFor != null) (s.l.queuedForL, fd(a.queuedFor!, s.li)),
       if (a.nse.status != null) (s.l.nseStatus, a.nse.status!),
@@ -182,6 +183,9 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
         if (b.bidReferenceNumber != null) ('${s.l.bidRef} ${b.bidNo}', b.bidReferenceNumber!),
       if (a.createdAt != null) (s.l.appliedOn, fdTime(a.createdAt!)),
     ];
+
+    // In par tap = copy (merchant banker/support ko bhejne ke liye).
+    final copyable = {s.l.appNo, if (a.upi != null) s.l.upiL};
 
     final al = s.allotOf(a.id), result = al.data ?? a.allotment;
     final allotBox = !a.allotmentCheckable
@@ -286,6 +290,18 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
                           style: Fonts.body(weight: FontWeight.w600, color: p.tx),
                         ),
                       ),
+                      if (copyable.contains(l))
+                        Btn(
+                          label: '${s.l.copy} $l',
+                          onTap: () async {
+                            await Clipboard.setData(ClipboardData(text: v));
+                            s.toast(s.l.copied(l));
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 10, top: 1),
+                            child: Ico('copy', size: 16, color: p.acc),
+                          ),
+                        ),
                     ],
                   ),
                 ),

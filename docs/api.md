@@ -465,6 +465,7 @@ Jawab (`201` = NSE ne jawab de diya, `202` = abhi pakka nahi, ya queue me; neech
     "amount": 29400,
     "pan_masked": "XXXXXX234F",
     "upi_masked": "na***@okhdfc",
+    "upi": null,
     "nse": {
       "status": "success", "reason_code": 0, "reason": null,
       "dp_verification": "pending", "dp_ver_fail_code": null, "dp_ver_reason": null,
@@ -492,7 +493,9 @@ Jawab (`201` = NSE ne jawab de diya, `202` = abhi pakka nahi, ya queue me; neech
 | `failed` | NSE ne nahi li / NSE tak nahi gayi / queue se bhejne se pehle jaanch fail (`fail_code`) | `nse.reason` ya `fail_code` dikhaayein; naye `Idempotency-Key` se dobara apply ho sakta hai |
 | `cancelled` | user ne cancel kiya, NSE ne maana | "Cancelled" dikhaayein; naya apply ho sakta hai |
 
-`bid_reference_number` string hai (16 ank, JS number me na toote). PAN/UPI jawab me kabhi poore nahi.
+`bid_reference_number` string hai (16 ank, JS number me na toote). PAN jawab me kabhi poora nahi.
+`upi`: poora UPI ID sirf `GET /applications/{id}` me (apni application); list, apply aur cancel ke jawab
+me `null` (wahan `upi_masked` dikhaayein). Log aur events me UPI hamesha masked.
 
 Har application me teen aur fields: `queued_for` (`"2026-12-09"` ya `null`), `message` (sirf
 `queued` par) aur `fail_code` (`null`, ya queue se bhejne se pehle ki galti).

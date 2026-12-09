@@ -379,6 +379,25 @@ func (s *Service) Get(ctx context.Context, u auth.User, id string) (*Application
 	return app, nil
 }
 
+// upi: apni application ka poora UPI ID (investor_enc se). Na khule to nil: app masked dikhata hai.
+// Sirf jawab me jaata hai; log/event me kabhi nahi.
+func (s *Service) upi(ctx context.Context, u auth.User, app *Application) *string {
+	enc, err := s.Store.InvestorEnc(ctx, u.ID, app.ID)
+	if err != nil {
+		return nil
+	}
+	plain, err := s.Keys.Open(app.ID, enc)
+	if err != nil {
+		s.log().ErrorContext(ctx, "investor_enc open failed", "application_id", app.ID)
+		return nil
+	}
+	var inv Investor
+	if json.Unmarshal(plain, &inv) != nil || inv.UPI == "" {
+		return nil
+	}
+	return &inv.UPI
+}
+
 // List: apni aakhri 50.
 func (s *Service) List(ctx context.Context, u auth.User) ([]Application, error) {
 	if s == nil {

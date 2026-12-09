@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemNavigator, SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
@@ -15,6 +16,7 @@ import 'reminders/reminders.dart';
 import 'shell.dart';
 import 'state.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// Optional start state, e.g. `?theme=light&screen=analysis` on the web build,
 /// to open the same views as the prototype's artboards.
@@ -82,11 +84,31 @@ class IpoLagaoApp extends StatelessWidget {
             scaffoldBackgroundColor: p.bg,
             textSelectionTheme: TextSelectionThemeData(cursorColor: p.acc, selectionColor: p.tint),
           ),
-          home: Scaffold(
-            body: SafeArea(
-              // The prototype is a 390px phone; keep it phone-width on tablets and the web.
-              child: Center(
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 430), child: const Shell()),
+          // Phone ka bada font: 1.2x tak (layout na toote). Status/navigation bar theme ke rang me.
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: (p.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+              statusBarColor: const Color(0x00000000),
+              systemNavigationBarColor: p.bg,
+              systemNavigationBarIconBrightness: p.dark ? Brightness.light : Brightness.dark,
+            ),
+            child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: child!),
+          ),
+          home: Builder(
+            // Phone ka back: pehle app ke andar peechhe; home par ho to bahar jaane se pehle poochho.
+            builder: (context) => PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) async {
+                if (didPop || state.goBack()) return;
+                final l = state.l;
+                if (await confirmDialog(context, state, l.exitT, l.exitB, yes: l.exitLeave, no: l.exitStay)) await SystemNavigator.pop();
+              },
+              child: Scaffold(
+                body: SafeArea(
+                  // The prototype is a 390px phone; keep it phone-width on tablets and the web.
+                  child: Center(
+                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 430), child: const Shell()),
+                  ),
+                ),
               ),
             ),
           ),

@@ -27,11 +27,8 @@ void main() {
     expect(Me.fromJson({'user_id': 'u'}).isAdmin, isFalse);
   });
 
-  testWidgets('admin entry shows only for admins; series can be set, rejected and removed', (tester) async {
+  testWidgets('admin entry opens for an admin; series can be set, rejected and removed', (tester) async {
     final s = await pump(tester, AppState(cfg: real, auth: FakeAuth(signedIn: true), startScreen: 'profile'));
-    expect(find.text('Admin'), findsNothing); // /me aane se pehle nahi
-    await s.loadMe();
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Admin'));
     await tester.pumpAndSettle();
     expect(s.screen, 'admin');
@@ -57,6 +54,8 @@ void main() {
     await tester.tap(find.text('Change series').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove series'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
     expect(find.text('ABC0001 – ABC0100'), findsNothing);
     await tester.pump(const Duration(seconds: 3)); // toast ka timer

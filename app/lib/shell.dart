@@ -75,6 +75,7 @@ class Shell extends StatelessWidget {
                     backgroundColor: p.surf,
                     child: SingleChildScrollView(
                       controller: s.scroll,
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       physics: const AlwaysScrollableScrollPhysics(),
                       child: FadeIn(key: ValueKey(s.screen + (isDetail ? s.ipoId : '')), child: screen),
                     ),

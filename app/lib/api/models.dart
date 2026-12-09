@@ -412,6 +412,7 @@ class Application {
     this.amount,
     this.panMasked,
     this.upiMasked,
+    this.upi,
     this.nse = const NseStatus(),
     this.bids = const [],
     this.createdAt,
@@ -435,6 +436,7 @@ class Application {
     amount: _d(j['amount']),
     panMasked: _s(j['pan_masked']),
     upiMasked: _s(j['upi_masked']),
+    upi: _s(j['upi']),
     nse: NseStatus.fromJson(j['nse'] as Map<String, dynamic>?),
     bids: [for (final b in (j['bids'] as List?) ?? const []) Bid.fromJson(b as Map<String, dynamic>)],
     createdAt: _s(j['created_at']),
@@ -448,6 +450,9 @@ class Application {
 
   final String id, ipoId, status;
   final String? applicationNumber, symbol, category, caCode, panMasked, upiMasked;
+
+  /// Poora UPI ID: sirf ek application ke detail me aata hai (list me null).
+  final String? upi;
   final String? createdAt, updatedAt, queuedFor, message, failCode, cancelRequestedAt;
   final bool dryRun;
   final double? amount;
@@ -473,6 +478,7 @@ class Application {
     amount: amount,
     panMasked: panMasked,
     upiMasked: upiMasked,
+    upi: upi,
     nse: nse,
     bids: bids,
     createdAt: createdAt,

@@ -196,6 +196,9 @@ class AppState extends ChangeNotifier with DataState {
         if (auth.signedIn && me.data == null) unawaited(loadMe());
       case 'allot':
         if (auth.signedIn) unawaited(loadApps());
+      case 'profile':
+        // App pehle se login ke saath khula ho to auth ka event nahi aata: /me yahin lao.
+        if (auth.signedIn && me.data == null) unawaited(loadMe());
       case 'admin':
         if (auth.signedIn) unawaited(loadAdmin());
       case 'app':
@@ -210,6 +213,7 @@ class AppState extends ChangeNotifier with DataState {
     'calendar' => loadCal(calRange.$1, calRange.$2, force: true),
     'allot' => auth.signedIn ? loadApps() : Future.value(),
     'admin' => auth.signedIn ? loadAdmin() : Future.value(),
+    'profile' => auth.signedIn ? loadMe() : Future.value(),
     'app' => auth.signedIn ? loadApp(appId) : Future.value(),
     'detail' => Future.wait([loadIpo(ipoId, force: true), loadSub(ipoId, force: true)]),
     _ => Future.value(),
@@ -329,6 +333,23 @@ class AppState extends ChangeNotifier with DataState {
       _top();
     });
     _enter(s);
+  }
+
+  /// Android back: pichhli screen par. false = home par hain (bahar jaane se pehle poochho).
+  bool goBack() {
+    final to = switch (screen) {
+      'home' => null,
+      'detail' => back,
+      'apply' => 'detail',
+      'notifs' => nBack,
+      'pans' => pBack,
+      'admin' => 'profile',
+      'app' => 'allot',
+      _ => 'home',
+    };
+    if (to == null) return false;
+    go(to);
+    return true;
   }
 
   void openIpo(String id, [String? tab]) {
@@ -563,7 +584,6 @@ class AppState extends ChangeNotifier with DataState {
 
   void toast(String msg) {
     _toastTimer?.cancel();
-    draft?.dispose();
     set(() => toastMsg = msg);
     _toastTimer = Timer(const Duration(milliseconds: 2400), () => set(() => toastMsg = ''));
   }
@@ -611,6 +631,22 @@ class AppState extends ChangeNotifier with DataState {
   }
 
   /// Naya ya badla PAN. Galti ho to field → code (PanRules); sab theek to save karke khaali map.
+  /// Apply me bhare demat/UPI saved PAN se alag hon to wahi PAN naye details ke saath; warna null.
+  SavedPan? get draftPan {
+    final d = draft, old = pans.where((p) => p.id == d?.panId).firstOrNull;
+    if (d == null || old == null) return null;
+    final next = SavedPan(
+      old.id,
+      old.name,
+      old.pan,
+      depository: d.dep,
+      dpId: d.dep == 'NSDL' ? d.dp.text : null,
+      boId: d.bo.text,
+      upi: d.upi.text.trim(),
+    );
+    return jsonEncode(next.toJson()) == jsonEncode(old.toJson()) ? null : next;
+  }
+
   Future<Map<String, String>> putPan(SavedPan p) async {
     final errs = PanRules.check(p, pans);
     if (errs.isNotEmpty) return errs;

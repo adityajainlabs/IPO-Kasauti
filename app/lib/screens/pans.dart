@@ -23,10 +23,11 @@ class _PansScreenState extends State<PansScreen> {
   Map<String, String> errs = const {};
   bool saving = false;
   final name = TextEditingController(), pan = TextEditingController(), dp = TextEditingController(), bo = TextEditingController();
+  final upi = TextEditingController();
 
   @override
   void dispose() {
-    for (final c in [name, pan, dp, bo]) {
+    for (final c in [name, pan, dp, bo, upi]) {
       c.dispose();
     }
     super.dispose();
@@ -41,6 +42,7 @@ class _PansScreenState extends State<PansScreen> {
     dep = x?.depository ?? '';
     dp.text = x?.dpId ?? '';
     bo.text = x?.boId ?? '';
+    upi.text = x?.upi ?? '';
   });
 
   Future<void> save(AppState s) async {
@@ -52,6 +54,7 @@ class _PansScreenState extends State<PansScreen> {
       depository: dep.isEmpty ? null : dep,
       dpId: dep == 'NSDL' ? dp.text : null,
       boId: dep.isEmpty ? null : bo.text,
+      upi: upi.text.trim().isEmpty ? null : upi.text.trim(),
     );
     setState(() => saving = true);
     final e = await s.putPan(x);
@@ -71,6 +74,7 @@ class _PansScreenState extends State<PansScreen> {
     ('pan', _) => s.l.errPan,
     ('dp_id', _) => s.l.errDpId,
     ('bo_id', _) => dep == 'NSDL' ? s.l.errNsdlClient : s.l.errCdslBo,
+    ('upi', _) => s.l.fUpi,
     _ => null,
   };
 
@@ -112,7 +116,7 @@ class _PansScreenState extends State<PansScreen> {
                       style: Fonts.head(weight: FontWeight.w600, color: p.tx),
                     ),
                     Text(
-                      '${x.masked}${x.hasDemat ? ' · ${x.depository}' : ''}',
+                      '${x.masked}${x.hasDemat ? ' · ${x.depository}' : ''}${x.upi == null ? '' : ' · ${x.upi}'}',
                       style: Fonts.body(size: 12, weight: FontWeight.w500, spacing: 1.04, color: p.mut),
                     ),
                   ],
@@ -193,6 +197,15 @@ class _PansScreenState extends State<PansScreen> {
               formatters: [FilteringTextInputFormatter.digitsOnly],
               error: msg(s, 'bo_id'),
             ),
+          LabeledField(
+            label: s.l.upiOpt,
+            controller: upi,
+            hint: 'name@bank',
+            keyboard: TextInputType.emailAddress,
+            maxLength: 45,
+            help: s.l.upiSaveHint,
+            error: msg(s, 'upi'),
+          ),
           Row(
             children: [
               Expanded(

@@ -26,13 +26,18 @@ void main() {
     expect(find.textContaining('No account, no login'), findsNothing);
   });
 
-  testWidgets('signed in: masked email and log out', (tester) async {
+  testWidgets('already signed in at start: name and email show without a ?, then log out', (tester) async {
     final auth = FakeAuth(signedIn: true);
+    // App pehle se login ke saath khula: koi auth event nahi, phir bhi /me aata hai.
     final s = await pump(tester, AppState(cfg: real, auth: auth, startScreen: 'profile'));
-    await s.loadMe();
-    await tester.pumpAndSettle();
+    expect(find.text('Demo User'), findsOneWidget);
     expect(find.text('d***@example.com'), findsOneWidget);
+    expect(find.text('?'), findsNothing);
+    expect(find.text('D'), findsOneWidget); // photo nahi: naam ka pehla akshar
     await tester.tap(find.text('Log out'));
+    await tester.pumpAndSettle();
+    expect(auth.signedIn, true); // pehle poochhta hai
+    await tester.tap(find.text('Log out').last);
     await tester.pumpAndSettle();
     expect((auth.signedIn, s.me.data), (false, null));
     expect(find.text('Continue with Google'), findsOneWidget);

@@ -54,6 +54,7 @@ type ApplicationView struct {
 	Amount            float64       `json:"amount" doc:"Sabse badi bid ka amount (UPI block)"`
 	PANMasked         string        `json:"pan_masked"`
 	UPIMasked         string        `json:"upi_masked"`
+	UPI               *string       `json:"upi" nullable:"true" doc:"Poora UPI ID, sirf GET /applications/{id} me (apni application); baaki jagah null"`
 	NSE               NSEView       `json:"nse"`
 	CancelRequestedAt *time.Time    `json:"cancel_requested_at" nullable:"true" doc:"cancel NSE ko bheja gaya, jawab pakka hone tak"`
 	Allotment         AllotmentView `json:"allotment"`
@@ -201,7 +202,9 @@ func Register(g huma.API, svc func() *Service) {
 		if err != nil {
 			return nil, err
 		}
-		return &oneOutput{CacheControl: "private, no-store", Body: apierr.Envelope[ApplicationView]{Data: View(app)}}, nil
+		v := View(app)
+		v.UPI = svc().upi(ctx, u, app)
+		return &oneOutput{CacheControl: "private, no-store", Body: apierr.Envelope[ApplicationView]{Data: v}}, nil
 	})
 }
 

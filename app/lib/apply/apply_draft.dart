@@ -42,6 +42,7 @@ class ApplyDraft {
       dp.text = p.dpId ?? '';
       bo.text = p.boId ?? '';
     }
+    if (p.upi != null) upi.text = p.upi!;
   }
 
   static int minLots(IpoSummary x) {
@@ -62,7 +63,6 @@ class ApplyDraft {
   }
 
   static final _pan = RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$');
-  static final _upi = RegExp(r'^[A-Za-z0-9._-]{2,40}@[A-Za-z][A-Za-z0-9]{1,19}$');
   static final _nameOk = RegExp(r"^[A-Za-z][A-Za-z .']{0,49}$");
 
   /// Bhejne se pehle wahi jaanch jo backend karta hai (validate.go, investor.go).
@@ -92,7 +92,7 @@ class ApplyDraft {
     final boOk = dep == 'NSDL' ? PanRules.nsdlClient.hasMatch(bo.text) : PanRules.cdslBo.hasMatch(bo.text);
     if (!boOk) e['bo'] = 'invalid_client_ben_id';
     final u = upi.text.trim();
-    if (u.length > 45 || !_upi.hasMatch(u)) e['upi'] = 'invalid_upi';
+    if (u.length > 45 || !PanRules.upi.hasMatch(u)) e['upi'] = 'invalid_upi';
     return e;
   }
 

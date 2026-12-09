@@ -127,7 +127,10 @@ class _IpoSeriesState extends State<_IpoSeries> {
           LabeledField(label: s.l.seriesLast, controller: _last, hint: 'JBL121691001', maxLength: 16, mono: true, formatters: [UpperAlnum(16)]),
           if (_err != null) Text(_err!, style: Fonts.body(size: 12, color: p.neg)),
           CtaBtn(label: _busy ? s.l.loadingL : s.l.seriesSave, onTap: _busy ? null : () => _save(s)),
-          if (sr != null) Center(child: LinkBtn(s.l.seriesRemove, () => _busy ? null : _save(s, remove: true), color: p.neg)),
+          if (sr != null) Center(child: LinkBtn(s.l.seriesRemove, () async {
+            if (_busy || !await confirmDialog(context, s, s.l.seriesRemoveQ, s.l.seriesRemoveB, yes: s.l.remove, no: s.l.cancel)) return;
+            await _save(s, remove: true);
+          }, color: p.neg)),
         ],
       ]),
     );

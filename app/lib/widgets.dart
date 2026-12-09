@@ -23,6 +23,7 @@ const kIcons = {
   'down': 'M5 9l7 7 7-7',
   'ext': 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   'check': 'M5 12.5l4.5 4.5L19 7.5',
+  'copy': 'M9 9h10v10H9z M5 15V5h10',
   'x': 'M6 6l12 12M18 6L6 18',
   'minus': 'M6 12h12',
   'plus': 'M12 5v14M5 12h14',
@@ -1053,4 +1054,32 @@ class _GPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Haan/na ka chhota dialog (bahar jaana, logout, series hatana). true = haan.
+Future<bool> confirmDialog(BuildContext context, AppState s, String title, String body, {required String yes, required String no}) async {
+  final p = s.pal;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: p.surf,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: p.line),
+      ),
+      title: Text(title, style: Fonts.head(size: 16, color: p.tx)),
+      content: Text(body, style: Fonts.body(color: p.mut)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(no, style: Fonts.head(color: p.mut)),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(yes, style: Fonts.head(color: p.acc)),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
 }

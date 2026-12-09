@@ -80,6 +80,8 @@ class LabeledField extends StatelessWidget {
           autocorrect: false,
           enableSuggestions: false,
           keyboardType: keyboard,
+          textInputAction: TextInputAction.next,
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           inputFormatters: formatters,
           maxLength: maxLength,
           cursorColor: p.acc,

@@ -560,5 +560,20 @@
   "seriesSaved": "Series saved",
   "seriesRemoved": "Series removed",
   "errSeries": "Enter the first and last number, like JBL121690001 and JBL121691001: same letters, same length, at most 16 characters, last not smaller than first.",
-  "seriesKeep": "Changing the range does not change numbers already given to applications."
+  "seriesKeep": "Changing the range does not change numbers already given to applications.",
+  "exitT": "Leave IPOLagao?",
+  "exitB": "The app will close. Your applications and reminders stay as they are.",
+  "exitStay": "Stay",
+  "exitLeave": "Exit",
+  "upiOpt": "UPI ID (optional)",
+  "upiSaveHint": "Filled in for you when you apply with this PAN. Stays on this phone.",
+  "logoutQ": "Log out?",
+  "logoutB": "Your saved PANs stay on this phone. Sign in again to see your applications.",
+  "seriesRemoveQ": "Remove this series?",
+  "seriesRemoveB": "New applications for this IPO will go back to the default numbering.",
+  "copy": "Copy",
+  "copied": "{what} copied",
+  "@copied": {"placeholders": {"what": {"type": "String"}}},
+  "rememberFor": "Save this UPI and demat for {name}",
+  "@rememberFor": {"placeholders": {"name": {"type": "String"}}}
 }

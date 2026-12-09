@@ -199,7 +199,7 @@ class _Done extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = App.of(context), p = s.pal, a = r.application;
-    final queued = a.status == 'queued';
+    final queued = a.status == 'queued', keep = s.draftPan;
     return Box(
       padding: const EdgeInsets.all(20),
       child: Gap(12, [
@@ -212,6 +212,13 @@ class _Done extends StatelessWidget {
         if (a.applicationNumber != null) caption('${s.l.appNo}: ${a.applicationNumber}', p),
         if (r.replayed) caption(s.l.doneReplay, p),
         CtaBtn(label: s.l.viewApp, onTap: () => s.openApp(a.id)),
+        // Agli baar dobara na likhna pade.
+        if (keep != null)
+          Center(
+            child: LinkBtn(s.l.rememberFor(keep.name), () async {
+              if ((await s.putPan(keep)).isEmpty) s.toast(s.l.panSaved);
+            }),
+          ),
       ]),
     );
   }

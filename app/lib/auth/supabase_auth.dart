@@ -42,6 +42,20 @@ class SupabaseAuth extends ChangeNotifier implements AuthService {
   bool get signedIn => _client.currentSession != null;
 
   @override
+  AuthProfile? get profile {
+    final u = _client.currentSession?.user;
+    if (u == null) return null;
+    final m = u.userMetadata ?? const <String, dynamic>{};
+    String? text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+    final photo = text(m['avatar_url']) ?? text(m['picture']);
+    return AuthProfile(
+      name: text(m['full_name']) ?? text(m['name']),
+      email: text(u.email),
+      photoUrl: photo != null && photo.startsWith('https://') ? photo : null,
+    );
+  }
+
+  @override
   Future<String?> accessToken() async {
     final s = _client.currentSession;
     if (s == null) return null;

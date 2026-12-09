@@ -5,6 +5,9 @@ import 'package:flutter/foundation.dart';
 abstract class AuthService implements Listenable {
   bool get signedIn;
 
+  /// Google account ka naam, email aur photo (phone ke session se, server se nahi). Login nahi to null.
+  AuthProfile? get profile;
+
   /// Supabase session ka access token (Google ka nahi); login nahi to null.
   Future<String?> accessToken();
 
@@ -16,6 +19,11 @@ abstract class AuthService implements Listenable {
 
   /// Supabase aur Google dono se logout.
   Future<void> signOut();
+}
+
+class AuthProfile {
+  const AuthProfile({this.name, this.email, this.photoUrl});
+  final String? name, email, photoUrl;
 }
 
 class AuthCancelled implements Exception {
@@ -37,6 +45,9 @@ class FakeAuth extends ChangeNotifier implements AuthService {
 
   @override
   bool get signedIn => _in;
+
+  @override
+  AuthProfile? get profile => _in ? const AuthProfile(name: 'Demo User') : null;
 
   @override
   Future<String?> accessToken() async => _in ? 'demo-token' : null;
