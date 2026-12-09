@@ -16,11 +16,13 @@ type calBody struct {
 		Days []struct {
 			Date   string `json:"date"`
 			Events []struct {
-				Event       string `json:"event"`
-				IPOID       string `json:"ipo_id"`
-				Symbol      string `json:"symbol"`
-				CompanyName string `json:"company_name"`
-				Board       string `json:"board"`
+				Event       string  `json:"event"`
+				IPOID       string  `json:"ipo_id"`
+				Symbol      string  `json:"symbol"`
+				CompanyName string  `json:"company_name"`
+				Board       string  `json:"board"`
+				LogoURL     *string `json:"logo_url"`
+				Initials    string  `json:"initials"`
 			} `json:"events"`
 		} `json:"days"`
 	} `json:"data"`
@@ -74,7 +76,7 @@ func TestCalendarEventsAndOrder(t *testing.T) {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	e := b.Data.Days[0].Events[0]
-	if e.IPOID != id(1) || e.CompanyName != "Company 1 Ltd" || e.Board != "mainboard" {
+	if e.IPOID != id(1) || e.CompanyName != "Company 1 Ltd" || e.Board != "mainboard" || e.Initials != "C1" || e.LogoURL != nil {
 		t.Fatalf("%+v", e)
 	}
 	// Range ke bahar ke events nahi.

@@ -114,6 +114,8 @@ type IPOSummary struct {
 	ExpectedAllotmentDate *Date    `json:"expected_allotment_date" nullable:"true" doc:"allotment_date if known, else an ESTIMATE: close + 1 working day (SEBI T+3, NSE holidays). null if unknown"`
 	ExpectedListingDate   *Date    `json:"expected_listing_date" nullable:"true" doc:"listing_date if known, else an ESTIMATE: close + 3 working days. null if unknown"`
 	MinInvestment         *Decimal `json:"min_investment" nullable:"true" doc:"price_max * coalesce(min_bid_quantity, lot_size): the cheapest valid bid; null if unknown"`
+	LogoURL               *string  `json:"logo_url" nullable:"true" doc:"Company logo (PNG, JPG, WebP or SVG) on our storage; null = show initials instead"`
+	Initials              string   `json:"initials" doc:"1-2 capital letters from company_name (e.g. GV), for when logo_url is null"`
 }
 
 // IPODetail is GET /api/v1/ipos/{id}: every ipo_public column plus min_investment.
@@ -149,6 +151,8 @@ type IPODetail struct {
 	ExpectedAllotmentDate *Date     `json:"expected_allotment_date" nullable:"true" doc:"allotment_date if known, else an ESTIMATE: close + 1 working day (SEBI T+3, NSE holidays). null if unknown"`
 	ExpectedListingDate   *Date     `json:"expected_listing_date" nullable:"true" doc:"listing_date if known, else an ESTIMATE: close + 3 working days. null if unknown"`
 	MinInvestment         *Decimal  `json:"min_investment" nullable:"true" doc:"price_max * coalesce(min_bid_quantity, lot_size): the cheapest valid bid; null if unknown"`
+	LogoURL               *string   `json:"logo_url" nullable:"true" doc:"Company logo (PNG, JPG, WebP or SVG) on our storage; null = show initials instead"`
+	Initials              string    `json:"initials" doc:"1-2 capital letters from company_name (e.g. GV), for when logo_url is null"`
 }
 
 // SubscriptionRow is one category / sub-category from ipo_subscription_latest.

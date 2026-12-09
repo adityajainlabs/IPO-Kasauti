@@ -197,7 +197,9 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos?status=open,upcoming&limit=2"
         "min_investment": 14874.00,
         "registrar_name": "KFin Technologies",
         "expected_allotment_date": "2026-12-10",
-        "expected_listing_date": "2026-12-14"
+        "expected_listing_date": "2026-12-14",
+        "logo_url": "https://<ref>.supabase.co/storage/v1/object/public/ipo-logos/7c9e6679-7425-40de-944b-e07fc1f90ae7/3f2a9c1b7d4e.png",
+        "initials": "ST"
       },
       {
         "id": "a3f1b2c4-1d2e-4f50-8a9b-0c1d2e3f4a5b",
@@ -215,7 +217,9 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos?status=open,upcoming&limit=2"
         "min_investment": 256000,
         "registrar_name": "MAS Services",
         "expected_allotment_date": "2026-12-17",
-        "expected_listing_date": "2026-12-21"
+        "expected_listing_date": "2026-12-21",
+        "logo_url": null,
+        "initials": "NA"
       }
     ],
     "next_cursor": "eyJ2IjoxLCJyIjoxLCJrIjoyMDgwMCwiaSI6ImEzZjFi..."
@@ -235,6 +239,14 @@ min_investment = price_max × (min_bid_quantity, ya woh null ho to lot_size)
 
 `price_max` `null` ho, ya `min_bid_quantity` aur `lot_size` dono `null` hon, to
 `min_investment` bhi `null`. App ise khud na nikaale; yahi value dikhaaye.
+
+`logo_url` = company ka logo (PNG, JPG, WebP ya SVG, 500 KB tak), hamare Storage par. Admin ne logo na
+chadhaya ho to `null`; tab app `initials` dikhaye. Logo badle to URL bhi badalta hai, isliye URL ko
+jitna chahe cache karein. SVG bhi aa sakta hai: app me SVG na dikhe to bhi `initials` par aa jaayein.
+
+`initials` = `company_name` ke 1-2 bade akshar ("Saffron Tiles Ltd" → `ST`; ek hi shabd ho to uske pehle
+do, jaise "Zomato Limited" → `ZO`). Aakhir ke Limited / Ltd / Private / Pvt nahi gine jaate. Hamesha
+bhara aata hai. `/ipos`, `/ipos/{id}` aur `/calendar` ke har event me dono field hain.
 
 ### Agla page kaise laayein
 
@@ -297,7 +309,9 @@ curl -s "http://127.0.0.1:8000/api/v1/ipos/7c9e6679-7425-40de-944b-e07fc1f90ae7"
     "min_investment": 14874.00,
     "registrar_name": "KFin Technologies",
     "expected_allotment_date": "2026-12-10",
-    "expected_listing_date": "2026-12-14"
+    "expected_listing_date": "2026-12-14",
+    "logo_url": "https://<ref>.supabase.co/storage/v1/object/public/ipo-logos/7c9e6679-7425-40de-944b-e07fc1f90ae7/3f2a9c1b7d4e.png",
+    "initials": "ST"
   }
 }
 ```

@@ -34,15 +34,18 @@ type CalendarIPO struct {
 	CloseDate                      *Date
 	ExpectedAllotmentDate          *Date
 	ExpectedListingDate            *Date
+	LogoURL                        *string
 }
 
 // CalendarEvent: ek din ka ek event.
 type CalendarEvent struct {
-	Event       string `json:"event" enum:"open,close,expected_allotment,expected_listing" doc:"expected_* are estimates unless the real date is known (see the IPO detail)"`
-	IPOID       string `json:"ipo_id" format:"uuid"`
-	Symbol      string `json:"symbol"`
-	CompanyName string `json:"company_name"`
-	Board       string `json:"board" enum:"mainboard,sme"`
+	Event       string  `json:"event" enum:"open,close,expected_allotment,expected_listing" doc:"expected_* are estimates unless the real date is known (see the IPO detail)"`
+	IPOID       string  `json:"ipo_id" format:"uuid"`
+	Symbol      string  `json:"symbol"`
+	CompanyName string  `json:"company_name"`
+	Board       string  `json:"board" enum:"mainboard,sme"`
+	LogoURL     *string `json:"logo_url" nullable:"true" doc:"Company logo; null = show initials"`
+	Initials    string  `json:"initials" doc:"1-2 capital letters from company_name"`
 }
 
 // CalendarDay: sirf wahi din jinme koi event ho.
@@ -123,7 +126,7 @@ func BuildCalendar(from, to Date, ipos []CalendarIPO) Calendar {
 			return
 		}
 		byDay[d.String()] = append(byDay[d.String()], CalendarEvent{Event: event, IPOID: p.ID, Symbol: p.Symbol,
-			CompanyName: p.CompanyName, Board: p.Board})
+			CompanyName: p.CompanyName, Board: p.Board, LogoURL: p.LogoURL, Initials: Initials(p.CompanyName)})
 	}
 	for _, p := range ipos {
 		open := p.OpenDate

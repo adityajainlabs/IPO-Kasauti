@@ -28,6 +28,8 @@ type IPO struct {
 	Submitted   int64   // inme se NSE par submitted
 	Queued      int64   // asli, abhi queue me (bidding khulne par jaayengi)
 	Series      *Series // nil = series nahi
+	LogoURL     *string // ipo_settings.logo_url; nil = logo nahi
+	Website     *string // ipo_settings.company_website
 }
 
 // Series: merchant banker ki application number range, jaise JBL121690001..JBL121691001
@@ -86,6 +88,10 @@ type Store interface {
 	// SetSeries: nil = series hatao. Wahi range dobara = changed false (Next nahi chhedta). Nayi range me
 	// jo number pehle ban chuke unke baad se shuru (number kabhi dobara nahi). Lauta hua = ab ki series.
 	SetSeries(ctx context.Context, ipoID string, sr *Series, by string) (cur *Series, changed bool, err error)
+	// SetLogo: Storage me rakhe logo ka public URL. Audit row DB trigger likhta hai.
+	SetLogo(ctx context.Context, ipoID, logoURL, by string) (changed bool, err error)
+	// SetWebsite: nil = hatao.
+	SetWebsite(ctx context.Context, ipoID string, site *string, by string) (changed bool, err error)
 	Audit(ctx context.Context, limit int) ([]AuditEntry, error)
 }
 
@@ -109,7 +115,8 @@ func (s *PGStore) ListIPOs(ctx context.Context, limit int) ([]IPO, error) {
 	rows, err := s.Pool.Query(ctx, `select p.id::text, coalesce(p.company_name, ''), p.symbol, coalesce(p.status, ''),
 		to_char(p.open_date, 'YYYY-MM-DD'), to_char(p.close_date, 'YYYY-MM-DD'), st.application_number_prefix,
 		coalesce(a.real, 0), coalesce(a.submitted, 0), coalesce(a.queued, 0),
-		st.series_prefix, st.series_width, st.series_start, st.series_end, st.series_next
+		st.series_prefix, st.series_width, st.series_start, st.series_end, st.series_next,
+		st.logo_url, st.company_website
 		from public.ipo_public p
 		left join public.ipo_settings st on st.ipo_id = p.id
 		left join (select ipo_id, count(*) filter (where not dry_run) as real,
@@ -127,7 +134,7 @@ func (s *PGStore) ListIPOs(ctx context.Context, limit int) ([]IPO, error) {
 		var sw *int16
 		var ss, se, sn *int64
 		err := r.Scan(&i.ID, &i.CompanyName, &i.Symbol, &i.Status, &i.OpenDate, &i.CloseDate, &i.Override,
-			&i.Real, &i.Submitted, &i.Queued, &sp, &sw, &ss, &se, &sn)
+			&i.Real, &i.Submitted, &i.Queued, &sp, &sw, &ss, &se, &sn, &i.LogoURL, &i.Website)
 		if sp != nil && sw != nil && ss != nil && se != nil && sn != nil {
 			i.Series = &Series{Prefix: *sp, Width: int(*sw), Start: *ss, End: *se, Next: *sn}
 		}
@@ -261,4 +268,46 @@ func samePrefix(a, b *string) bool {
 		return a == nil && b == nil
 	}
 	return *a == *b
+}
+
+func (s *PGStore) SetLogo(ctx context.Context, ipoID, logoURL, by string) (bool, error) {
+	return s.setText(ctx, "logo_url", ipoID, &logoURL, by)
+}
+
+func (s *PGStore) SetWebsite(ctx context.Context, ipoID string, site *string, by string) (bool, error) {
+	return s.setText(ctx, "company_website", ipoID, site, by)
+}
+
+// setText: ipo_settings ka ek text column (naam sirf upar ke do, kabhi input se nahi). Wahi value = false.
+func (s *PGStore) setText(ctx context.Context, column, ipoID string, val *string, by string) (bool, error) {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback(context.WithoutCancel(ctx)) //nolint:errcheck // commit ke baad no-op
+
+	var exists bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from public.ipo_public where id = $1)`, ipoID).Scan(&exists); err != nil {
+		return false, err
+	}
+	if !exists {
+		return false, ErrNotFound
+	}
+	var cur *string
+	err = tx.QueryRow(ctx, `select `+column+` from public.ipo_settings where ipo_id = $1 for update`, ipoID).Scan(&cur)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	if samePrefix(cur, val) {
+		return false, nil
+	}
+	_, err = tx.Exec(ctx, `insert into public.ipo_settings (ipo_id, `+column+`, updated_by) values ($1, $2, $3)
+		on conflict (ipo_id) do update set `+column+` = excluded.`+column+`, updated_by = excluded.updated_by`,
+		ipoID, val, by)
+	if err != nil {
+		return false, err
+	}
+	return true, tx.Commit(ctx)
 }

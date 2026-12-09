@@ -128,6 +128,7 @@ func Register(v1 huma.API, repo func() Repository) {
 		}
 		for i := range page.Items {
 			page.Items[i].MinInvestment = MinInvestment(page.Items[i].PriceMax, page.Items[i].MinBidQuantity, page.Items[i].LotSize)
+			page.Items[i].Initials = Initials(page.Items[i].CompanyName)
 		}
 		return &listOutput{CacheControl: CacheList, Body: apierr.Envelope[ListPage]{Data: page}}, nil
 	})
@@ -149,6 +150,7 @@ func Register(v1 huma.API, repo func() Repository) {
 			return nil, mapErr(err)
 		}
 		d.MinInvestment = MinInvestment(d.PriceMax, d.MinBidQuantity, d.LotSize)
+		d.Initials = Initials(d.CompanyName)
 		return &detailOutput{CacheControl: CacheDetail, Body: apierr.Envelope[IPODetail]{Data: *d}}, nil
 	})
 

@@ -179,7 +179,7 @@ badhkar, aata hai. Wahi number NSE ko `applicationNumber` me aur har bid ke `rem
 ## 7. Admin dashboard (React, `admin/`)
 
 Browser ka dashboard: `admin/` (Vite + React + TypeScript). Login Google se (Supabase), phir `/me` ka
-`is_admin` dekhta hai. Chaar page: Applications (sab users ki), Users, IPOs & series, Audit log.
+`is_admin` dekhta hai. Chaar page: Applications (sab users ki), Users, IPOs (logo, website, series), Audit log.
 
 ### `GET /api/v1/admin/applications?ipo_id=&user_id=&status=&q=&limit=50&offset=0`
 
@@ -231,3 +231,49 @@ aur teeno `VITE_*` build variables. Saath me:
 
 Local me Google login ke bina: backend `APP_ENV=development` + `AUTH_DEV_TOKEN`, aur `.env.local` me
 `VITE_DEV_TOKEN` (sirf `npm run dev` me padha jaata hai, production build me nahi).
+
+## 8. Logo aur company website
+
+Migration: `supabase/migrations/20261216000000_ipo_logo.sql` (**pehle migration, phir naya server**:
+naya server `ipo_public.logo_url` padhta hai). Yahi migration Storage ka public bucket `ipo-logos`
+banati hai (500 KB, sirf PNG/JPG/WebP/SVG). Bucket par koi policy nahi: file sirf yeh API chadha sakti
+hai, backend ki Storage S3 key se (`STORAGE_*`, `docs/deploy.md` §1.6).
+
+### `PUT /api/v1/admin/ipos/{id}/logo`
+
+Body = file ke bytes (multipart nahi). `Content-Type` = `image/png`, `image/jpeg`, `image/webp` ya
+`image/svg+xml`.
+
+```sh
+curl -X PUT "$API/api/v1/admin/ipos/$IPO/logo" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: image/png" --data-binary @logo.png
+```
+
+```json
+{"data": {"ipo_id": "…", "logo_url": "https://<ref>.supabase.co/storage/v1/object/public/ipo-logos/<ipo_id>/<hash>.png", "changed": true}}
+```
+
+| Status | Code | Kab |
+|---|---|---|
+| 413 | `payload_too_large` | 500 KB se badi |
+| 415 | `unsupported_media_type` | `Content-Type` chaar me se nahi |
+| 422 | `validation_error` (`invalid_image`) | file us kism ki nahi, ya SVG me script / event handler / `foreignObject` |
+| 404 | `not_found` | IPO `ipo_public` me nahi |
+| 503 | `logo_storage_not_configured` | `STORAGE_*` set nahi |
+| 503 | `logo_storage_unavailable` | Storage ne file nahi li; dobara koshish |
+
+- File ka naam `<ipo_id>/<content hash>.<ext>`: naya logo = naya URL, isliye app ka purana cache apne aap
+  bekaar. Purani file Storage me rehti hai (Dashboard se hata sakte hain).
+- Logo hatane ka endpoint nahi hai; galat logo ho to sahi wala dobara chadhayein.
+- Public API me `logo_url` (aur `initials`, jo logo na hone par app dikhaata hai): `docs/api.md` §1.
+
+### `PUT /api/v1/admin/ipos/{id}/website`
+
+Body `{"company_website": "https://www.example.com"}` ya `{"company_website": null}` (hatao). Sirf
+`https://`, 200 akshar tak; galat = `422` (`invalid_website`). Yeh sirf admin ke liye hai, public API me
+nahi jaati. `GET /api/v1/admin/ipos` ki har row me `logo_url` aur `company_website` dono aate hain.
+
+### Audit
+
+`admin_audit_log` me `ipo.logo.insert | update` aur `ipo.website.insert | update`, purani aur nayi
+value ke saath (DB trigger, usi transaction me). Table Editor se badlein to `admin_email` = `db:<role>`.

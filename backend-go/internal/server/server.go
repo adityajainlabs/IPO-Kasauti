@@ -23,6 +23,7 @@ import (
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/db"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/ipos"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/logging"
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/storage"
 )
 
 // APIV1Prefix is where every versioned route lives.
@@ -126,6 +127,15 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 			DefaultPrefix: s.Apply.NumberPrefix, Log: logging.Named(root, "app.admin")}
 		if a.Apply != nil {
 			a.Admin.Actions = a.Apply
+		}
+		if s.Storage.Enabled() {
+			logos, err := storage.New(s.Storage, nil)
+			if err != nil {
+				return nil, err
+			}
+			a.Admin.Logos = logos
+		} else {
+			appLog.Warn("STORAGE_* is not set: admin logo upload will return 503")
 		}
 	}
 

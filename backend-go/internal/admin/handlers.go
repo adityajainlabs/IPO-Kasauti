@@ -31,6 +31,7 @@ type Service struct {
 	Store         Store
 	Actions       AppActions // nil = apply band (refresh/cancel 503)
 	DefaultPrefix string
+	Logos         LogoStore // nil = STORAGE_* nahi (logo upload 503)
 	Log           *slog.Logger
 }
 
@@ -61,6 +62,8 @@ type IPOView struct {
 	SubmittedApplications   int64       `json:"submitted_applications" doc:"Inme se NSE par submitted"`
 	QueuedApplications      int64       `json:"queued_applications" doc:"Asli, abhi queue me (bidding khulne par jaayengi)"`
 	Series                  *SeriesView `json:"series" doc:"Application number series; null = series nahi (prefix + sequence)"`
+	LogoURL                 *string     `json:"logo_url" nullable:"true" doc:"Storage ka public URL; null = logo nahi"`
+	CompanyWebsite          *string     `json:"company_website" nullable:"true"`
 }
 
 // SeriesView: IPO ki number series ka haal.
@@ -206,6 +209,7 @@ func Register(protected huma.API, svc func() *Service, isAdmin func(email string
 	}
 
 	registerApplications(g, service)
+	registerBranding(g, service)
 
 	huma.Register(g, huma.Operation{
 		OperationID: "admin-list-ipos", Method: http.MethodGet, Path: "/ipos",
@@ -229,7 +233,7 @@ func Register(protected huma.API, svc func() *Service, isAdmin func(email string
 				OpenDate: i.OpenDate, CloseDate: i.CloseDate, ApplicationNumberPrefix: i.Override,
 				DefaultPrefix: s.defaultPrefix(), EffectivePrefix: s.effective(i.Override),
 				RealApplications: i.Real, SubmittedApplications: i.Submitted, QueuedApplications: i.Queued,
-				Series: seriesView(i.Series)})
+				Series: seriesView(i.Series), LogoURL: i.LogoURL, CompanyWebsite: i.Website})
 		}
 		return &listIPOsOutput{CacheControl: noStore, Body: apierr.Envelope[[]IPOView]{Data: views}}, nil
 	})

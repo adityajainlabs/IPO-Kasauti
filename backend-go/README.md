@@ -68,7 +68,7 @@ Full client docs: `../docs/api.md`. OpenAPI: `/openapi.json`.
 
 - `GET /api/v1/ipos` – `status` (comma list, default `open,upcoming,closed`), `board`,
   `limit` (1–100, default 20), `cursor`. Opaque keyset cursor tied to the filters.
-- `GET /api/v1/ipos/{id}` – every `ipo_public` column plus `min_investment`
+- `GET /api/v1/ipos/{id}` – every `ipo_public` column (with `logo_url`) plus `min_investment` and `initials`
   (`price_max * coalesce(min_bid_quantity, lot_size)`).
 - `GET /api/v1/ipos/{id}/subscription` – `ipo_subscription_latest`; 404 if the IPO is not in
   `ipo_public`, 200 with an empty list if it has no data yet.

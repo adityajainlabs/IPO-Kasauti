@@ -53,6 +53,8 @@ var Names = []string{
 	"EIPO_CALLBACK_PASSWORD", "ADMIN_EMAILS", "QUEUE_ENABLED", "QUEUE_BATCH", "QUEUE_TICK_MAX",
 	"AUTH_JWKS_URL", "AUTH_ISSUER", "AUTH_AUDIENCE", "ALLOWED_AUTH_PROVIDERS",
 	"JOBS_ENABLED", "SYNC_DATABASE_URL", "JOBS_SYNC_AT", "JOBS_ALLOTMENT_AT",
+	"STORAGE_S3_ENDPOINT", "STORAGE_S3_REGION", "STORAGE_S3_ACCESS_KEY_ID", "STORAGE_S3_SECRET_ACCESS_KEY",
+	"STORAGE_PUBLIC_BASE_URL",
 }
 
 // RemovedNames: purane (phone OTP / SMS) variables. Inme se koi set ho to server start nahi hota,
@@ -111,6 +113,8 @@ type Settings struct {
 	AppDBURL *Secret
 	// Jobs: sync aur allotment API ke andar, API ke hi eIPO session se (JOBS_ENABLED).
 	Jobs JobsSettings
+	// Storage: Supabase Storage ki S3 key (STORAGE_*), admin ke logo upload ke liye. Set na ho to upload 503.
+	Storage StorageSettings
 }
 
 // AuthConfigured: JWT verification ke teeno values set hain.
@@ -251,6 +255,9 @@ func FromLookup(lookup Lookup) (*Settings, error) {
 		return nil, err
 	}
 	if err := s.loadJobs(get); err != nil {
+		return nil, err
+	}
+	if err := s.loadStorage(get); err != nil {
 		return nil, err
 	}
 

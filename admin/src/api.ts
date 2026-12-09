@@ -31,7 +31,8 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+/** file: body me file ke bytes jaate hain (JSON nahi), Content-Type = file ki kism. */
+export async function api<T>(path: string, init?: { method?: string; body?: unknown; file?: File }): Promise<T> {
   const token = devToken ?? (await supabase?.auth.getSession())?.data.session?.access_token
   let res: Response
   try {
@@ -39,9 +40,9 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
       method: init?.method ?? 'GET',
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(init?.file ? { 'Content-Type': init.file.type } : init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
-      body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+      body: init?.file ?? (init?.body !== undefined ? JSON.stringify(init.body) : undefined),
     })
   } catch {
     throw new ApiError(0, 'network', 'Could not reach the server. Check your connection and try again.')
@@ -72,6 +73,8 @@ export type Ipo = {
   submitted_applications: number
   queued_applications: number
   series: Series | null
+  logo_url: string | null
+  company_website: string | null
 }
 
 export type App = {

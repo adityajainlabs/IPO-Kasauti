@@ -83,7 +83,7 @@ const (
 const listSQL = `
 select id::text, company_name, symbol, board, status, price_min::text, price_max::text, lot_size,
        open_date, close_date, issue_size_shares, min_bid_quantity, registrar_name,
-       expected_allotment_date, expected_listing_date
+       expected_allotment_date, expected_listing_date, logo_url
 from (select *, ` + rankSQL + ` as srank, ` + keySQL + ` as skey from public.ipo_public) p
 where status = any($1::text[])
   and ($2::text is null or board = $2::text)
@@ -98,12 +98,13 @@ select id::text, company_name, symbol, isin, board, issue_type, status,
        issue_size_shares, fresh_issue_shares, ofs_shares, fresh_issue_amount::text, ofs_amount::text,
        pricing_method, open_date, close_date, allotment_date, listing_date,
        registrar, lead_managers, rhp_url, updated_at, min_bid_quantity, registrar_name,
-       expected_allotment_date, expected_listing_date
+       expected_allotment_date, expected_listing_date, logo_url
 from public.ipo_public
 where id = $1::uuid`
 
 const calendarSQL = `
-select id::text, symbol, company_name, board, open_date, close_date, expected_allotment_date, expected_listing_date
+select id::text, symbol, company_name, board, open_date, close_date, expected_allotment_date, expected_listing_date,
+       logo_url
 from public.ipo_public
 where open_date between $1::date and $2::date
    or close_date between $1::date and $2::date
@@ -152,7 +153,7 @@ func (r *PGRepository) List(ctx context.Context, p ListParams) ([]IPOSummary, er
 		)
 		if err := rows.Scan(&it.ID, &it.CompanyName, &it.Symbol, &it.Board, &it.Status,
 			&priceMin, &priceMax, &it.LotSize, &openDate, &closeDt, &it.IssueSizeShares, &it.MinBidQuantity, &it.RegistrarName,
-			&expAllot, &expList); err != nil {
+			&expAllot, &expList, &it.LogoURL); err != nil {
 			return nil, r.fail(ctx, "list", err)
 		}
 		it.PriceMin, it.PriceMax = decimal(priceMin), decimal(priceMax)
@@ -185,7 +186,7 @@ func (r *PGRepository) Get(ctx context.Context, id string) (*IPODetail, error) {
 		&d.IssueSizeShares, &d.FreshIssueShares, &d.OFSShares, &freshAmount, &ofsAmount,
 		&d.PricingMethod, &openDate, &closeDt, &allotDt, &listDt,
 		&d.Registrar, &d.LeadManagers, &d.RHPURL, &d.UpdatedAt, &d.MinBidQuantity, &d.RegistrarName,
-		&expAllot, &expList)
+		&expAllot, &expList, &d.LogoURL)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -295,7 +296,7 @@ func (r *PGRepository) Calendar(ctx context.Context, from, to Date) ([]CalendarI
 			p                              CalendarIPO
 			open, closeDt, allotDt, listDt pgtype.Date
 		)
-		if err := rows.Scan(&p.ID, &p.Symbol, &p.CompanyName, &p.Board, &open, &closeDt, &allotDt, &listDt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Symbol, &p.CompanyName, &p.Board, &open, &closeDt, &allotDt, &listDt, &p.LogoURL); err != nil {
 			return nil, r.fail(ctx, "calendar", err)
 		}
 		if d := date(open); d != nil {

@@ -24,6 +24,7 @@ type fakeAdminStore struct {
 	calls      int
 	lastBy     string
 	series     *admin.Series
+	logo, site *string
 }
 
 func (f *fakeAdminStore) SetSeries(_ context.Context, id string, sr *admin.Series, _ string) (*admin.Series, bool, error) {
@@ -53,6 +54,7 @@ func (f *fakeAdminStore) ListIPOs(_ context.Context, limit int) ([]admin.IPO, er
 		i.Override = s.Prefix
 	}
 	i.Series = f.series
+	i.LogoURL, i.Website = f.logo, f.site
 	return []admin.IPO{i}[:min(limit, 1)], nil
 }
 

@@ -37,7 +37,7 @@ func summary(d ipos.IPODetail) ipos.IPOSummary {
 	return ipos.IPOSummary{ID: d.ID, CompanyName: d.CompanyName, Symbol: d.Symbol, Board: d.Board,
 		Status: d.Status, PriceMin: d.PriceMin, PriceMax: d.PriceMax, LotSize: d.LotSize, MinBidQuantity: d.MinBidQuantity,
 		OpenDate: d.OpenDate, CloseDate: d.CloseDate, IssueSizeShares: d.IssueSizeShares, RegistrarName: d.RegistrarName,
-		ExpectedAllotmentDate: d.ExpectedAllotmentDate, ExpectedListingDate: d.ExpectedListingDate}
+		ExpectedAllotmentDate: d.ExpectedAllotmentDate, ExpectedListingDate: d.ExpectedListingDate, LogoURL: d.LogoURL}
 }
 
 // List mirrors the SQL: filter, order by (rank, key, id), keyset after the cursor, limit.
@@ -93,7 +93,7 @@ func (f *fakeRepo) Calendar(_ context.Context, from, to ipos.Date) ([]ipos.Calen
 		if in(&open) || in(d.CloseDate) || in(d.ExpectedAllotmentDate) || in(d.ExpectedListingDate) {
 			out = append(out, ipos.CalendarIPO{ID: d.ID, Symbol: d.Symbol, CompanyName: d.CompanyName, Board: d.Board,
 				OpenDate: d.OpenDate, CloseDate: d.CloseDate, ExpectedAllotmentDate: d.ExpectedAllotmentDate,
-				ExpectedListingDate: d.ExpectedListingDate})
+				ExpectedListingDate: d.ExpectedListingDate, LogoURL: d.LogoURL})
 		}
 	}
 	return out, nil
@@ -158,6 +158,7 @@ func fixtures() *fakeRepo {
 	items[3].MinBidQuantity = &minBid
 	items[3].Registrar, items[3].RegistrarName = strPtr("KARVY"), strPtr("KFin Technologies")
 	items[3].ExpectedAllotmentDate, items[3].ExpectedListingDate = dp(8), dp(10)
+	items[3].LogoURL = strPtr(testLogo)
 	items[1].Registrar, items[1].RegistrarName = strPtr("NEWREG"), strPtr("NEWREG") // mapping nahi: code hi
 	return &fakeRepo{items: items, subs: map[string][]ipos.SubscriptionRow{
 		id(2): {
@@ -168,6 +169,8 @@ func fixtures() *fakeRepo {
 }
 
 func strPtr(s string) *string { return &s }
+
+const testLogo = "https://cdn.example.com/storage/v1/object/public/ipo-logos/x/abc.png"
 
 // ---- app ----
 
@@ -281,8 +284,8 @@ func TestListItemShape(t *testing.T) {
 	}
 	got, _ := json.Marshal(b.Data.Items[0])
 	want := `{"board":"sme","close_date":"2026-12-07","company_name":"Company 4 Ltd",` +
-		`"expected_allotment_date":"2026-12-08","expected_listing_date":"2026-12-10","id":"` + id(4) + `",` +
-		`"issue_size_shares":4000000,"lot_size":104,"min_bid_quantity":208,"min_investment":20904,"open_date":"2026-12-05",` +
+		`"expected_allotment_date":"2026-12-08","expected_listing_date":"2026-12-10","id":"` + id(4) + `","initials":"C4",` +
+		`"issue_size_shares":4000000,"logo_url":"` + testLogo + `","lot_size":104,"min_bid_quantity":208,"min_investment":20904,"open_date":"2026-12-05",` +
 		`"price_max":100.5,"price_min":95,"registrar_name":"KFin Technologies","status":"open","symbol":"CO4"}`
 	if string(got) != want {
 		t.Fatalf("item\n got %s\nwant %s", got, want)
@@ -427,13 +430,17 @@ func TestDetail(t *testing.T) {
 		"fresh_issue_shares", "ofs_shares", "fresh_issue_amount", "ofs_amount", "pricing_method",
 		"open_date", "close_date", "allotment_date", "listing_date", "registrar", "lead_managers",
 		"rhp_url", "updated_at", "min_bid_quantity", "min_investment", "registrar_name",
-		"expected_allotment_date", "expected_listing_date"} {
+		"expected_allotment_date", "expected_listing_date", "logo_url", "initials"} {
 		if _, ok := b.Data[k]; !ok {
 			t.Fatalf("missing %q in %s", k, rec.Body)
 		}
 	}
-	if len(b.Data) != 31 {
-		t.Fatalf("want 31 fields, got %d", len(b.Data))
+	if len(b.Data) != 33 {
+		t.Fatalf("want 33 fields, got %d", len(b.Data))
+	}
+	// Logo nahi: logo_url null (field maujood), app initials dikhaye.
+	if b.Data["logo_url"] != nil || b.Data["initials"] != "C2" {
+		t.Fatalf("logo %v initials %v", b.Data["logo_url"], b.Data["initials"])
 	}
 	if b.Data["expected_allotment_date"] != nil || b.Data["expected_listing_date"] != nil {
 		t.Fatal("expected dates must be null when unknown")

@@ -114,9 +114,18 @@ sudo chmod 600 /etc/ipo-kasauti/*.env      # agar kuch aur dikhe
 - Har service ko sirf uske secrets milte hain:
   - **api:** `DATABASE_URL` (ipo_api), `DATABASE_APP_URL` (ipo_app), Supabase `AUTH_*`, `ADMIN_EMAILS`,
     `APP_ENCRYPTION_KEY`, apply switches, `QUEUE_*`, `NSE_*`, `EIPO_CALLBACK_PASSWORD`, aur
-    `JOBS_ENABLED` + `SYNC_DATABASE_URL` (sync/allotment API ke andar, §4.1).
+    `JOBS_ENABLED` + `SYNC_DATABASE_URL` (sync/allotment API ke andar, §4.1), aur admin ke logo upload
+    ke liye paanch `STORAGE_*` (neeche).
   - **sync:** `SYNC_DATABASE_URL` + `NSE_*` (sirf `bin/sync` haath se; API chalu ho to mat, §4.1).
   - **allotment:** `DATABASE_APP_URL` + `NSE_*` (sirf `bin/allotment` haath se; wahi chetavani).
+- **Logo upload (`STORAGE_*`):** Supabase Dashboard → Storage → S3 → "New access key". Yeh key sirf
+  Storage tak pahunchti hai; service-role/secret key `api.env` me **kabhi nahi**.
+  - `STORAGE_S3_ENDPOINT=https://<project_ref>.storage.supabase.co/storage/v1/s3`
+  - `STORAGE_S3_REGION` = Storage settings me likha region (jaise `ap-south-1`)
+  - `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` = nayi key (secret ek hi baar dikhta hai)
+  - `STORAGE_PUBLIC_BASE_URL=https://<project_ref>.supabase.co/storage/v1/object/public`
+  - Paanchon saath, ya paanchon khaali (tab sirf logo upload 503 deta hai). Pehle migration
+    `20261216000000_ipo_logo.sql` chalayein (bucket `ipo-logos` wahi banati hai), phir naya server.
 - `AUTH_DEV_TOKEN` production me **kabhi nahi**. Server start hi nahi hoga.
 - Shuru me `APPLY_ENABLED=false` rakhein (go-live §5).
 - Env file me quotes ki zaroorat nahi (`KEY=value`). Password me `#` ya space ho to poori value

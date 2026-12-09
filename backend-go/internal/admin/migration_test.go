@@ -142,3 +142,86 @@ func TestParseSeries(t *testing.T) {
 		}
 	}
 }
+
+func TestLogoMigrationText(t *testing.T) {
+	sql := sqlText(t, "../../../supabase/migrations/20261216000000_ipo_logo.sql")
+	for _, w := range []string{
+		"add column logo_url text check (logo_url ~ '^https://[^[:space:]]+$' and char_length(logo_url) <= 200)",
+		"add column company_website text check (company_website ~ '^https://[^[:space:]]+$' and char_length(company_website) <= 200)",
+		"'ipo.prefix.' || lower(tg_op)", "'ipo.series.' || lower(tg_op)",
+		"'ipo.logo.' || lower(tg_op), v_ipo, v_old_logo, v_new_logo",
+		"'ipo.website.' || lower(tg_op), v_ipo, v_old_site, v_new_site",
+		"security invoker set search_path = ''",
+		// View: purane 30 column, logo_url aakhir me, wahi filter.
+		"create or replace view public.ipo_public with (security_invoker = false, security_barrier = true) as select i.id, i.company_name,",
+		"coalesce(i.listing_date, i.est_listing_date) as expected_listing_date, st.logo_url from public.ipos i " +
+			"left join public.registrars r on r.code = upper(btrim(i.registrar)) " +
+			"left join public.ipo_settings st on st.ipo_id = i.id where not i.needs_review;",
+		"'expected_allotment_date', 'expected_listing_date', 'logo_url'];",
+		"values ('ipo-logos', 'ipo-logos', true, 512000, array['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'])",
+		"raise exception 'ipo_api can touch public.ipos'",
+		"has_table_privilege('ipo_api', 'public.ipo_settings', 'select,insert,update,delete')",
+		"storage.objects par ipo-logos ki policy hai",
+		"values ('20261216000000', 'ipo_logo') on conflict do nothing",
+		"commit;",
+	} {
+		if !strings.Contains(sql, w) {
+			t.Fatalf("migration me nahi: %s", w)
+		}
+	}
+	// Na koi naya grant, na policy (bucket me likhna sirf S3 key se), na company_website view me.
+	for _, bad := range []string{"grant ", "create policy", "security definer", "drop ", "delete from", "st.company_website"} {
+		if strings.Contains(sql, bad) {
+			t.Fatalf("migration me nahi hona chahiye: %q", bad)
+		}
+	}
+
+	rb := sqlText(t, "../../../supabase/scripts/rollback_20261216000000_ipo_logo.sql")
+	at := 0
+	for _, w := range []string{
+		"current_setting('ipo_kasauti.drop_ipo_logo', true)",
+		"drop view public.ipo_subscription_latest;",
+		"drop view public.ipo_public;",
+		"as expected_listing_date from public.ipos i left join public.registrars r on r.code = upper(btrim(i.registrar)) where not i.needs_review;",
+		"revoke all on public.ipo_public from public, anon, authenticated, service_role;",
+		"grant select on public.ipo_public to ipo_api, service_role;",
+		"grant select on public.ipo_public to ipo_app;",
+		"grant select on public.ipo_subscription_latest to ipo_api, service_role;",
+		"drop column logo_url, drop column company_website;",
+		"delete from supabase_migrations.schema_migrations where version = '20261216000000';",
+		"commit;",
+	} {
+		i := strings.Index(rb[at:], w)
+		if i < 0 {
+			t.Fatalf("rollback me (is kram me) nahi: %s", w)
+		}
+		at += i + len(w)
+	}
+	for _, bad := range []string{"cascade", "ipo.logo.", "storage.", "to anon", "to authenticated"} {
+		if strings.Contains(rb, bad) {
+			t.Fatalf("rollback me nahi hona chahiye: %q", bad)
+		}
+	}
+}
+
+func TestLogoKindAndWebsite(t *testing.T) {
+	if mt, ext, ok := LogoKind("image/PNG; x=1", []byte("\x89PNG\r\n\x1a\nxx")); !ok || mt != "image/png" || ext != "png" {
+		t.Fatal(mt, ext, ok)
+	}
+	if _, _, ok := LogoKind("image/png", []byte("GIF89a")); ok {
+		t.Fatal("gif png maana gaya")
+	}
+	// Aam SVG ke attribute (font-family, version) galti se na rukein.
+	ok := []byte(`<svg version="1.1" xmlns="http://www.w3.org/2000/svg"><text font-family="a" conversion="x">Button = on</text></svg>`)
+	if _, _, good := LogoKind("image/svg+xml", ok); !good {
+		t.Fatal("saaf SVG ruk gaya")
+	}
+	if s, good := NormaliseWebsite("https://Example.co.in"); !good || s != "https://example.co.in" {
+		t.Fatal(s, good)
+	}
+	for _, bad := range []string{"", "ftp://example.com", "https://", "https://.com", "//example.com", "https://example.com/a b"} {
+		if _, good := NormaliseWebsite(bad); good {
+			t.Fatalf("%q maana gaya", bad)
+		}
+	}
+}
