@@ -79,7 +79,7 @@ func (s *Service) Allotment(ctx context.Context, u auth.User, id string) (*Allot
 		defer cancel()
 		rows, err := s.NSE.FetchAllotment(fctx, app.Symbol, app.Number)
 		if err != nil {
-			s.log().WarnContext(bg, "eipo allotment fetch failed", "application_id", app.ID, "error_type", errType(err))
+			s.log().WarnContext(bg, "eipo allotment fetch failed", append([]any{"application_id", app.ID}, nseErr(err)...)...)
 			return nil, apierr.ServiceUnavailable("Allotment could not be checked right now. Try again later.", nil)
 		}
 		for i := range rows {

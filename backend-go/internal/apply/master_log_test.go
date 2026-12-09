@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
 )
@@ -63,5 +64,41 @@ func TestQueueTickLogsNSEError(t *testing.T) {
 	}
 	if out := logs.String(); !strings.Contains(out, "queue: ipomaster refresh failed") || !strings.Contains(out, "eIPO ipomaster: HTTP 503") {
 		t.Fatalf("NSE error not logged:\n%s", out)
+	}
+}
+
+// Add/fetch ki NSE galti: log aur nse.add.unknown event me pehchaan (HTTP, status, reason, keys),
+// par PAN/email kabhi nahi.
+func TestUnknownAddAndFetchFailureAreDiagnosable(t *testing.T) {
+	nseErrBody := func(op string, code int) error {
+		e := &eipo.Error{Op: op, Msg: "HTTP 503", Kind: eipo.ErrUnknownOutcome, HTTPStatus: code,
+			BodyKind: "object", NSEStatus: "failed", NSEReason: "Service down", Keys: []string{"reason", "status"}}
+		return e
+	}
+	nse := &fakeNSE{addFn: func(*eipo.AddRequest) (*eipo.Transaction, error) { return nil, nseErrBody("add", 503) }}
+	s, st, logs := newService(t, nse)
+	r, err := s.Submit(context.Background(), alice, "key-00000009", body())
+	if err != nil || r.App.Status != "pending" {
+		t.Fatalf("%v %+v", err, r)
+	}
+	nse.fetchFn = func() ([]eipo.Transaction, error) { return nil, nseErrBody("fetch", 502) }
+	s.Now = func() time.Time { return openTime.Add(time.Minute) }
+	_, _ = s.Get(context.Background(), alice, r.App.ID)
+
+	events := strings.Join(st.events, "\n")
+	if !strings.Contains(events, `nse.add.unknown {`) || !strings.Contains(events, `"http_status":503`) ||
+		!strings.Contains(events, `"nse_reason":"Service down"`) || !strings.Contains(events, `"response_keys":"reason,status"`) {
+		t.Fatalf("event payload:\n%s", events)
+	}
+	out := logs.String()
+	for _, want := range []string{"eipo add outcome unknown", "eipo fetch failed", "http_status=503", "http_status=502", "nse_status=failed"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("log me %q nahi:\n%s", want, out)
+		}
+	}
+	for _, leak := range []string{"ABCPE1234F", alice.Email} {
+		if strings.Contains(out, leak) || strings.Contains(events, leak) {
+			t.Fatalf("leak %q", leak)
+		}
 	}
 }

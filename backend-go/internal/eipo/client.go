@@ -224,7 +224,7 @@ func networkError(op string, err error) error {
 func decode[T any](op string, data []byte) (*T, error) {
 	var v T
 	if err := json.Unmarshal(data, &v); err != nil {
-		return nil, &Error{Op: op, Msg: "jawab JSON object nahi tha"}
+		return nil, (&Error{Op: op, Msg: "jawab JSON object nahi tha"}).withBody(0, data)
 	}
 	return &v, nil
 }
@@ -235,14 +235,15 @@ func rows[T any](op string, status, reason Text, raw json.RawMessage) ([]T, erro
 		if strings.HasPrefix(strings.ToLower(string(reason)), "no record") {
 			return []T{}, nil
 		}
-		return nil, &Error{Op: op, Msg: fmt.Sprintf("status=%q %s", string(status), reasonText(string(reason), "kaaran nahi bataya"))}
+		return nil, &Error{Op: op, Msg: fmt.Sprintf("status=%q %s", string(status), reasonText(string(reason), "kaaran nahi bataya")),
+			NSEStatus: reasonText(string(status), ""), NSEReason: reasonText(string(reason), "")}
 	}
 	out := []T{}
 	if t := bytes.TrimSpace(raw); len(t) == 0 || bytes.Equal(t, []byte("null")) {
 		return out, nil
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, &Error{Op: op, Msg: "list samajh nahi aayi"}
+		return nil, (&Error{Op: op, Msg: "list samajh nahi aayi"}).withBody(0, raw)
 	}
 	return out, nil
 }
@@ -421,10 +422,10 @@ func (c *Client) webCall(ctx context.Context, op, method, path string, body any)
 			if attempt == 0 {
 				continue
 			}
-			return nil, &Error{Op: op, Msg: "HTTP 401 (naye login ke baad bhi)"}
+			return nil, (&Error{Op: op, Msg: "HTTP 401 (naye login ke baad bhi)"}).withBody(status, data)
 		}
 		if status >= 300 {
-			return nil, &Error{Op: op, Msg: fmt.Sprintf("HTTP %d", status)}
+			return nil, (&Error{Op: op, Msg: fmt.Sprintf("HTTP %d", status)}).withBody(status, data)
 		}
 		return data, nil
 	}

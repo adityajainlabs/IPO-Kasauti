@@ -320,11 +320,14 @@ func (s *Service) send(ctx context.Context, app *Application, req *eipo.AddReque
 			reason = "NSE tak nahi pahunchi"
 		}
 		o = Outcome{Status: "failed", NSEReason: &reason}
-		s.event(bg, app.ID, "nse.add.rejected", 0, map[string]any{"not_sent": eipo.NotSent(err)})
+		d := nseDiag(err)
+		d["not_sent"] = eipo.NotSent(err)
+		s.event(bg, app.ID, "nse.add.rejected", 0, d)
+		s.log().WarnContext(bg, "eipo add rejected", append([]any{"application_id", app.ID}, nseErr(err)...)...)
 	default:
 		// Pata nahi: pending rehne do, fetch se pakka hoga. Dobara add KABHI nahi.
-		s.event(bg, app.ID, "nse.add.unknown", 0, map[string]any{})
-		s.log().WarnContext(bg, "eipo add outcome unknown", "application_id", app.ID)
+		s.event(bg, app.ID, "nse.add.unknown", 0, nseDiag(err))
+		s.log().WarnContext(bg, "eipo add outcome unknown", append([]any{"application_id", app.ID}, nseErr(err)...)...)
 		if err := s.Store.Touch(bg, app.ID, now); err != nil {
 			s.log().ErrorContext(bg, "touch failed", "application_id", app.ID, "error_type", errType(err))
 		}
@@ -447,7 +450,7 @@ func (s *Service) reconcileCtx(ctx context.Context, app *Application, cancelable
 	// samajh na aane wala jawab = pata nahi: pending rehti hai, agli baar phir dekhenge.
 	noRecords := errors.Is(err, eipo.ErrNoRecords)
 	if err != nil && !noRecords {
-		s.log().WarnContext(bg, "eipo fetch failed", "application_id", app.ID, "error_type", errType(err))
+		s.log().WarnContext(bg, "eipo fetch failed", append([]any{"application_id", app.ID}, nseErr(err)...)...)
 		return false
 	}
 	var t *eipo.Transaction

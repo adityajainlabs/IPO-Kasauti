@@ -245,15 +245,15 @@ func (c *Client) AddTransaction(ctx context.Context, r *AddRequest) (*Transactio
 	case status == http.StatusUnauthorized:
 		// Session gaya: token hatao (agli call naya login), par add dobara NAHI.
 		c.dropToken(tok)
-		return nil, &Error{Op: op, Msg: "HTTP 401 (session); dobara nahi bheja", Kind: ErrUnknownOutcome}
+		return nil, (&Error{Op: op, Msg: "HTTP 401 (session); dobara nahi bheja", Kind: ErrUnknownOutcome}).withBody(status, data)
 	case status >= 500 || status < 200:
-		return nil, &Error{Op: op, Msg: fmt.Sprintf("HTTP %d", status), Kind: ErrUnknownOutcome}
+		return nil, (&Error{Op: op, Msg: fmt.Sprintf("HTTP %d", status), Kind: ErrUnknownOutcome}).withBody(status, data)
 	case status >= 300:
-		return nil, &Error{Op: op, Msg: fmt.Sprintf("HTTP %d", status), Kind: ErrRejected}
+		return nil, (&Error{Op: op, Msg: fmt.Sprintf("HTTP %d", status), Kind: ErrRejected}).withBody(status, data)
 	}
 	t, err := decode[Transaction](op, data)
 	if err != nil || t.Status == "" {
-		return nil, &Error{Op: op, Msg: "jawab samajh nahi aaya", Kind: ErrUnknownOutcome}
+		return nil, (&Error{Op: op, Msg: "jawab samajh nahi aaya", Kind: ErrUnknownOutcome}).withBody(status, data)
 	}
 	return t, nil
 }

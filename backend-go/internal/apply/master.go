@@ -111,7 +111,7 @@ func (l *LiveMasters) Get(ctx context.Context, symbol string) (*eipo.IPOMaster, 
 func nseErr(err error) []any {
 	var e *eipo.Error
 	if errors.As(err, &e) {
-		return []any{"nse_error", e.Error(), "not_sent", eipo.NotSent(err)}
+		return e.LogFields()
 	}
 	var inner error = err
 	if u, ok := err.(interface{ Unwrap() []error }); ok && errors.Is(err, ErrMasterUnavailable) {
@@ -136,4 +136,13 @@ func (l *LiveMasters) Refresh(ctx context.Context) error {
 	l.mu.Unlock()
 	_, err := l.Get(ctx, "")
 	return err
+}
+
+// nseDiag: event payload ke liye wahi jaankari (nseErr jaisa niyam: anjaan error ka sirf type).
+func nseDiag(err error) map[string]any {
+	var e *eipo.Error
+	if errors.As(err, &e) {
+		return e.Diag()
+	}
+	return map[string]any{"error_type": errType(err)}
 }
