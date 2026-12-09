@@ -260,7 +260,7 @@ func (c *Client) addTransaction(ctx context.Context, r *AddRequest) (*Transactio
 	if emptyOK(status, data) {
 		// Session gira: token hatao (agli call naya login kare). add dobara nahi bhejte: nateeja pakka nahi.
 		c.dropToken(tok)
-		return nil, &Error{Op: op, Msg: "khaali jawab (session); dobara nahi bheja", Kind: ErrUnknownOutcome}
+		return nil, (&Error{Op: op, Msg: "khaali jawab (session); dobara nahi bheja", Kind: ErrUnknownOutcome}).withBody(status, data)
 	}
 	t, err := decode[Transaction](op, data)
 	if err != nil || t.Status == "" {

@@ -468,6 +468,10 @@ func TestAddEmptyOKIsUnknownAndDropsSession(t *testing.T) {
 	if !errors.Is(err, ErrUnknownOutcome) || nse.count("/v1/transactions/add") != 1 {
 		t.Fatalf("err=%v add=%d", err, nse.count("/v1/transactions/add"))
 	}
+	// Event/log me dikhe ki HTTP 200 aaya tha aur body khaali thi.
+	if e, _ := diagOf(t, err); e.HTTPStatus != 200 || e.BodyKind != "empty" {
+		t.Fatalf("%+v", e)
+	}
 	if _, err := c.FetchTransactions(context.Background(), "GUJVICTORY", "KAS000000000123"); !errors.Is(err, ErrNoRecords) || nse.count("/v1/login") != 2 {
 		t.Fatalf("err=%v logins=%d", err, nse.count("/v1/login"))
 	}

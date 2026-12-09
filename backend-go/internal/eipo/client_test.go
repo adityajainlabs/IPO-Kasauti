@@ -731,4 +731,7 @@ func TestEmptyOKReloginsOnce(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "khaali jawab") || nse.count("/v1/ipomaster") != 2 {
 		t.Fatalf("err=%v master=%d", err, nse.count("/v1/ipomaster"))
 	}
+	if e, _ := diagOf(t, err); e.HTTPStatus != 200 || e.BodyKind != "empty" {
+		t.Fatalf("%+v", e)
+	}
 }

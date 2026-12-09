@@ -444,7 +444,7 @@ func (c *Client) webCall(ctx context.Context, op, method, path string, body any)
 				continue
 			}
 			if empty {
-				return nil, &Error{Op: op, Msg: "khaali jawab (naye login ke baad bhi)"}
+				return nil, (&Error{Op: op, Msg: "khaali jawab (naye login ke baad bhi)"}).withBody(status, data)
 			}
 			return nil, (&Error{Op: op, Msg: "HTTP 401 (naye login ke baad bhi)"}).withBody(status, data)
 		}
