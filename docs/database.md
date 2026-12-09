@@ -646,3 +646,23 @@ The app now applies with every saved PAN at once, one application per PAN.
 - Rollback: `supabase/scripts/rollback_20261216000000_applications_many_pans_per_user.sql` (fails while
   any user has two active applications in one IPO).
 - Run against a local Postgres 18 only. DB test: `TestIntegrationStoreLifecycle`.
+
+## 20. IPO logo and company website (`20261216000100`)
+
+Admin-uploaded company logos (`docs/admin.md` §8).
+
+- `ipo_settings` gets `logo_url` and `company_website` (nullable, `https://`, at most 200 characters so
+  they fit the audit log's value columns).
+- `ipo_settings_audit` now also writes `ipo.logo.*` and `ipo.website.*` rows.
+- `ipo_public` is redefined with a `left join` on `ipo_settings` and one new last column, `logo_url`
+  (31 columns). It is still an owner-rights view, so `ipo_api` gets nothing on `ipo_settings` (the DO
+  block checks this). `company_website` is not in the view.
+- Creates the public Storage bucket `ipo-logos` (500 KB, PNG/JPG/WebP/SVG). No `storage.objects` policy:
+  only the backend's Storage S3 key (`STORAGE_*`) can write, which means only the admin API.
+- No new table, role, grant or policy.
+- Apply before deploying the server: `GET /ipos` selects `logo_url`.
+- Rollback: `supabase/scripts/rollback_20261216000100_ipo_logo.sql` (deploy the old server first;
+  refuses while a logo or website is set unless `set ipo_kasauti.drop_ipo_logo = 'yes';`; the bucket
+  and its files stay, remove them in the dashboard).
+- Run against a local Postgres 18 only (stand-in `storage.buckets`; migration, rollback, re-apply), not
+  against Supabase. Static test: `TestLogoMigrationText`. DB test: `TestIntegrationLogoAndWebsite`.

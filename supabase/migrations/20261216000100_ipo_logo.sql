@@ -9,7 +9,7 @@
 --
 -- Audit: logo ya website badle to admin_audit_log me 'ipo.logo.*' / 'ipo.website.*' row (trigger).
 -- Requires 20261214000000 (ipo_settings series) aur 20261210000100 (ipo_public 30 columns).
--- Re-runnable nahi. Rollback: supabase/scripts/rollback_20261216000000_ipo_logo.sql
+-- Re-runnable nahi. Rollback: supabase/scripts/rollback_20261216000100_ipo_logo.sql
 begin;
 
 do $$
@@ -221,7 +221,7 @@ do $$
 begin
     if to_regclass('supabase_migrations.schema_migrations') is not null then
         insert into supabase_migrations.schema_migrations (version, name)
-        values ('20261216000000', 'ipo_logo')
+        values ('20261216000100', 'ipo_logo')
         on conflict do nothing;
     else
         raise notice 'supabase_migrations.schema_migrations nahi mili: version darj nahi kiya';

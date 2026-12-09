@@ -144,7 +144,7 @@ func TestParseSeries(t *testing.T) {
 }
 
 func TestLogoMigrationText(t *testing.T) {
-	sql := sqlText(t, "../../../supabase/migrations/20261216000000_ipo_logo.sql")
+	sql := sqlText(t, "../../../supabase/migrations/20261216000100_ipo_logo.sql")
 	for _, w := range []string{
 		"add column logo_url text check (logo_url ~ '^https://[^[:space:]]+$' and char_length(logo_url) <= 200)",
 		"add column company_website text check (company_website ~ '^https://[^[:space:]]+$' and char_length(company_website) <= 200)",
@@ -162,7 +162,7 @@ func TestLogoMigrationText(t *testing.T) {
 		"raise exception 'ipo_api can touch public.ipos'",
 		"has_table_privilege('ipo_api', 'public.ipo_settings', 'select,insert,update,delete')",
 		"storage.objects par ipo-logos ki policy hai",
-		"values ('20261216000000', 'ipo_logo') on conflict do nothing",
+		"values ('20261216000100', 'ipo_logo') on conflict do nothing",
 		"commit;",
 	} {
 		if !strings.Contains(sql, w) {
@@ -176,7 +176,7 @@ func TestLogoMigrationText(t *testing.T) {
 		}
 	}
 
-	rb := sqlText(t, "../../../supabase/scripts/rollback_20261216000000_ipo_logo.sql")
+	rb := sqlText(t, "../../../supabase/scripts/rollback_20261216000100_ipo_logo.sql")
 	at := 0
 	for _, w := range []string{
 		"current_setting('ipo_kasauti.drop_ipo_logo', true)",
@@ -188,7 +188,7 @@ func TestLogoMigrationText(t *testing.T) {
 		"grant select on public.ipo_public to ipo_app;",
 		"grant select on public.ipo_subscription_latest to ipo_api, service_role;",
 		"drop column logo_url, drop column company_website;",
-		"delete from supabase_migrations.schema_migrations where version = '20261216000000';",
+		"delete from supabase_migrations.schema_migrations where version = '20261216000100';",
 		"commit;",
 	} {
 		i := strings.Index(rb[at:], w)

@@ -234,7 +234,7 @@ Local me Google login ke bina: backend `APP_ENV=development` + `AUTH_DEV_TOKEN`,
 
 ## 8. Logo aur company website
 
-Migration: `supabase/migrations/20261216000000_ipo_logo.sql` (**pehle migration, phir naya server**:
+Migration: `supabase/migrations/20261216000100_ipo_logo.sql` (**pehle migration, phir naya server**:
 naya server `ipo_public.logo_url` padhta hai). Yahi migration Storage ka public bucket `ipo-logos`
 banati hai (500 KB, sirf PNG/JPG/WebP/SVG). Bucket par koi policy nahi: file sirf yeh API chadha sakti
 hai, backend ki Storage S3 key se (`STORAGE_*`, `docs/deploy.md` §1.6).

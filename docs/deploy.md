@@ -125,7 +125,7 @@ sudo chmod 600 /etc/ipo-kasauti/*.env      # agar kuch aur dikhe
   - `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` = nayi key (secret ek hi baar dikhta hai)
   - `STORAGE_PUBLIC_BASE_URL=https://<project_ref>.supabase.co/storage/v1/object/public`
   - Paanchon saath, ya paanchon khaali (tab sirf logo upload 503 deta hai). Pehle migration
-    `20261216000000_ipo_logo.sql` chalayein (bucket `ipo-logos` wahi banati hai), phir naya server.
+    `20261216000100_ipo_logo.sql` chalayein (bucket `ipo-logos` wahi banati hai), phir naya server.
 - `AUTH_DEV_TOKEN` production me **kabhi nahi**. Server start hi nahi hoga.
 - Shuru me `APPLY_ENABLED=false` rakhein (go-live §5).
 - Env file me quotes ki zaroorat nahi (`KEY=value`). Password me `#` ya space ho to poori value

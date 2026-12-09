@@ -1,4 +1,4 @@
--- Rollback for supabase/migrations/20261216000000_ipo_logo.sql. Haath se chalao.
+-- Rollback for supabase/migrations/20261216000100_ipo_logo.sql. Haath se chalao.
 --
 -- Pehle purana server deploy karo (naya server ipo_public.logo_url padhta hai). logo_url aur
 -- company_website mit jaate hain. Bucket 'ipo-logos' aur uski files yahan NAHI hatti (Supabase SQL
@@ -154,7 +154,7 @@ begin
     end if;
 
     if to_regclass('supabase_migrations.schema_migrations') is not null then
-        delete from supabase_migrations.schema_migrations where version = '20261216000000';
+        delete from supabase_migrations.schema_migrations where version = '20261216000100';
     end if;
 end $$;
 

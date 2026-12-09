@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	// LogoBucket: Storage ka public bucket (migration 20261216000000).
+	// LogoBucket: Storage ka public bucket (migration 20261216000100).
 	LogoBucket = "ipo-logos"
 	// MaxLogoBytes: 500 KB (bucket ki file_size_limit bhi yahi).
 	MaxLogoBytes = 500 * 1024
