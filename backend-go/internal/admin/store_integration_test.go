@@ -190,3 +190,59 @@ func TestIntegrationSeries(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+// Applications: filter, ginti, masked PAN, bids aur events; investor_enc kabhi bahar nahi.
+func TestIntegrationApplications(t *testing.T) {
+	st, super := integration(t)
+	ctx := context.Background()
+	const id = "55555555-5555-4555-8555-555555555555"
+	clean := func() {
+		super.Exec(ctx, `delete from public.application_events where application_id = $1`, id) //nolint:errcheck
+		super.Exec(ctx, `delete from public.application_bids where application_id = $1`, id)   //nolint:errcheck
+		super.Exec(ctx, `delete from public.applications where id = $1`, id)                   //nolint:errcheck
+	}
+	clean()
+	t.Cleanup(clean)
+	if _, err := super.Exec(ctx, `insert into public.applications (id, user_id, ipo_id, symbol, application_number, ca_code,
+		status, amount, idempotency_key, request_hash, investor_enc, pan_last4, pan_hmac, upi_masked)
+		values ($1, 'cccccccc-0000-4000-8000-000000000009', $2, 'ADMTEST', 'ZZADM00000000001', 'RETAIL', 'submitted', 14896,
+		'key-admin-0001', decode(repeat('00', 32), 'hex'), decode(repeat('00', 40), 'hex'), '234F',
+		decode(repeat('01', 32), 'hex'), 'in***@okhdfc')`, id, itIPO); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := super.Exec(ctx, `insert into public.application_bids (application_id, bid_no, quantity, at_cut_off, amount,
+		bid_reference_number, remark) values ($1, 1, 98, true, 14896, 1234567890123456, 'ZZADM00000000001')`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := super.Exec(ctx, `insert into public.application_events (application_id, kind, http_status, payload)
+		values ($1, 'apply.sent', 200, '{"symbol":"ADMTEST"}')`, id); err != nil {
+		t.Fatal(err)
+	}
+
+	apps, total, counts, err := st.ListApplications(ctx, AppFilter{IPOID: itIPO, Query: "adm0000", Limit: 10})
+	if err != nil || total != 1 || len(apps) != 1 || counts["submitted"] != 1 {
+		t.Fatal(err, total, len(apps), counts)
+	}
+	a := apps[0]
+	if a.ApplicationNumber != "ZZADM00000000001" || a.PANMasked != "XXXXXX234F" || a.CompanyName != "Admin Test" ||
+		a.Amount != 14896 || a.Quantity == nil || *a.Quantity != 98 {
+		t.Fatalf("%+v", a)
+	}
+	// Status filter list ko chhanta hai, ginti ko nahi.
+	apps, total, counts, err = st.ListApplications(ctx, AppFilter{IPOID: itIPO, Status: "failed", Limit: 10})
+	if err != nil || total != 0 || len(apps) != 0 || counts["submitted"] != 1 {
+		t.Fatal(err, total, len(apps), counts)
+	}
+	if apps, _, _, err = st.ListApplications(ctx, AppFilter{Query: "234f", Limit: 10, Offset: 0}); err != nil || len(apps) < 1 {
+		t.Fatal("PAN last 4 search", err, len(apps))
+	}
+
+	d, err := st.GetApplication(ctx, id)
+	if err != nil || len(d.Bids) != 1 || len(d.Events) != 1 || *d.Bids[0].BidReferenceNumber != "1234567890123456" ||
+		d.Events[0].Payload["symbol"] != "ADMTEST" {
+		t.Fatalf("%v %+v", err, d)
+	}
+	if _, err := st.GetApplication(ctx, itIPO); !errors.Is(err, ErrNotFound) {
+		t.Fatal("missing:", err)
+	}
+}

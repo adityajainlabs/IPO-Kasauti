@@ -228,7 +228,7 @@ func TestCORSAllowsOnlyConfiguredOrigins(t *testing.T) {
 	if allowed.Code != 200 || allowed.Header().Get("Access-Control-Allow-Origin") != "https://app.example.com" {
 		t.Fatalf("allowed preflight: %d %v", allowed.Code, allowed.Header())
 	}
-	if allowed.Header().Get("Access-Control-Allow-Methods") != "GET" || allowed.Header().Get("Access-Control-Max-Age") != "600" {
+	if allowed.Header().Get("Access-Control-Allow-Methods") != "GET, PUT" || allowed.Header().Get("Access-Control-Max-Age") != "600" {
 		t.Fatalf("preflight headers %v", allowed.Header())
 	}
 
@@ -246,12 +246,21 @@ func TestCORSAllowsOnlyConfiguredOrigins(t *testing.T) {
 		t.Fatalf("DELETE preflight: %d", badMethod.Code)
 	}
 
+	// Admin dashboard: Bearer token ke saath PUT.
+	put := a.do(t, "OPTIONS", "/health", map[string]string{
+		"Origin": "https://app.example.com", "Access-Control-Request-Method": "PUT",
+		"Access-Control-Request-Headers": "authorization, content-type",
+	})
+	if put.Code != 200 {
+		t.Fatalf("PUT + authorization preflight: %d", put.Code)
+	}
+
 	badHeader := a.do(t, "OPTIONS", "/health", map[string]string{
 		"Origin": "https://app.example.com", "Access-Control-Request-Method": "GET",
-		"Access-Control-Request-Headers": "x-request-id, authorization",
+		"Access-Control-Request-Headers": "x-request-id, cookie",
 	})
 	if badHeader.Code != 400 {
-		t.Fatalf("authorization header preflight: %d", badHeader.Code)
+		t.Fatalf("cookie header preflight: %d", badHeader.Code)
 	}
 
 	simple := a.do(t, "GET", "/health", map[string]string{"Origin": "https://app.example.com"})

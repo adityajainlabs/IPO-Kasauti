@@ -1,0 +1,118 @@
+import { useState } from 'react'
+import { api, ApiError, type Ipo } from './api'
+import { Badge, ErrorBox, Page, num } from './ui'
+
+export function Ipos({ ipos, error, loading, reload, showApps }: {
+  ipos: Ipo[]; error?: string; loading: boolean; reload: () => void; showApps: (ipoId: string) => void
+}) {
+  const [edit, setEdit] = useState<Ipo | null>(null)
+  return (
+    <Page title="IPOs and number series" actions={<button onClick={reload} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</button>}>
+      <p className="sub lead">
+        Set the application number range the merchant banker gave for each IPO. Every new application takes the next
+        number, and the same number goes to NSE as the application number and in the bid remark.
+      </p>
+      {error && <ErrorBox message={error} onRetry={reload} />}
+      <div className="card tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>IPO</th><th>Status</th><th>Bidding</th><th className="r">Applications</th><th className="r">Submitted</th>
+              <th className="r">Queued</th><th>Number series</th><th className="r">Used</th><th>Next number</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {ipos.map((i) => (
+              <tr key={i.id} className="static">
+                <td>{i.company_name}<div className="sub">{i.symbol ?? 'No symbol yet'}</div></td>
+                <td><Badge value={i.status} /></td>
+                <td className="nowrap">{i.open_date ?? '—'} to {i.close_date ?? '—'}</td>
+                <td className="r"><button className="link" onClick={() => showApps(i.id)}>{num(i.real_applications)}</button></td>
+                <td className="r">{num(i.submitted_applications)}</td>
+                <td className="r">{num(i.queued_applications)}</td>
+                <td className="mono">
+                  {i.series ? `${i.series.start} – ${i.series.end}` : <span className="sub">None · prefix {i.effective_prefix ?? '—'}</span>}
+                </td>
+                <td className="r">
+                  {i.series && (
+                    <>
+                      {num(i.series.used)} / {num(i.series.total)}
+                      <div className="bar"><span style={{ width: `${Math.min(100, (100 * i.series.used) / i.series.total)}%` }} /></div>
+                    </>
+                  )}
+                </td>
+                <td className="mono">{i.series ? i.series.next ?? <Badge value="failed" label="used up" /> : '—'}</td>
+                <td className="r"><button onClick={() => setEdit(i)}>{i.series ? 'Change' : 'Set series'}</button></td>
+              </tr>
+            ))}
+            {ipos.length === 0 && <tr className="empty"><td colSpan={10}>{loading ? 'Loading…' : 'No IPOs yet.'}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {edit && <Numbering ipo={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload() }} />}
+    </Page>
+  )
+}
+
+/** Ek IPO ki series aur prefix badalne ka dialog. */
+function Numbering({ ipo, onClose, onSaved }: { ipo: Ipo; onClose: () => void; onSaved: () => void }) {
+  const [start, setStart] = useState(ipo.series?.start ?? '')
+  const [end, setEnd] = useState(ipo.series?.end ?? '')
+  const [prefix, setPrefix] = useState(ipo.application_number_prefix ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const clean = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16)
+
+  async function run(what: 'series' | 'remove' | 'prefix') {
+    if (what === 'remove' && !confirm(`Remove the number series for ${ipo.company_name}? New applications go back to the prefix numbering.`)) return
+    setBusy(true)
+    setError('')
+    try {
+      if (what === 'prefix') {
+        await api(`/admin/ipos/${ipo.id}/settings`, { method: 'PUT', body: { application_number_prefix: prefix || null } })
+      } else {
+        const body = what === 'remove' ? { start: null, end: null } : { start, end }
+        await api(`/admin/ipos/${ipo.id}/series`, { method: 'PUT', body })
+      }
+      onSaved()
+    } catch (e) {
+      const invalid = e instanceof ApiError && e.status === 422
+      setError(
+        !invalid ? (e as Error).message
+          : what === 'prefix' ? 'A prefix is 1 to 4 capital letters, like KAS.'
+          : 'Use the same letters and the same number of digits in both, at most 16 characters, with the last number not below the first. Example: JBL121690001 and JBL121691001.',
+      )
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="overlay center" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Application numbering">
+        <h2>{ipo.company_name}</h2>
+        <p className="sub">Changes apply to new applications only. Numbers already given out never change.</p>
+        {error && <ErrorBox message={error} />}
+        <h3>Number series</h3>
+        <div className="row">
+          <label>First number<input className="mono" value={start} onChange={(e) => setStart(clean(e.target.value))} placeholder="JBL121690001" /></label>
+          <label>Last number<input className="mono" value={end} onChange={(e) => setEnd(clean(e.target.value))} placeholder="JBL121691001" /></label>
+        </div>
+        <div className="row">
+          <button className="primary" disabled={busy || !start || !end} onClick={() => run('series')}>Save series</button>
+          {ipo.series && <button className="danger" disabled={busy} onClick={() => run('remove')}>Remove series</button>}
+        </div>
+        <h3>Prefix (used when there is no series, or it runs out)</h3>
+        <div className="row">
+          <label>Prefix
+            <input className="mono" value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4))}
+              placeholder={ipo.effective_prefix ?? 'Default'} />
+          </label>
+          <button disabled={busy || prefix === (ipo.application_number_prefix ?? '')} onClick={() => run('prefix')}>
+            {prefix ? 'Save prefix' : 'Use default prefix'}
+          </button>
+        </div>
+        <div className="row end"><button onClick={onClose}>Close</button></div>
+      </div>
+    </div>
+  )
+}

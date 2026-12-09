@@ -175,3 +175,39 @@ badhkar, aata hai. Wahi number NSE ko `applicationNumber` me aur har bid ke `rem
 - Audit: `admin_audit_log` me `ipo.series.insert | update`, value `START-END` (`null` = series nahi).
   Number allot hona audit me nahi aata.
 - App: Profile → Admin (sirf `/me` ka `is_admin: true` ho tab dikhta hai).
+
+## 7. Admin dashboard (React, `admin/`)
+
+Browser ka dashboard: `admin/` (Vite + React + TypeScript). Login Google se (Supabase), phir `/me` ka
+`is_admin` dekhta hai. Teen page: Applications (sab users ki), IPOs & series, Audit log.
+
+### `GET /api/v1/admin/applications?ipo_id=&status=&q=&limit=50&offset=0`
+
+Sab applications, naye pehle. `q` = application number ka hissa, symbol, ya PAN ke aakhri 4 (A-Z 0-9, 16 tak).
+Jawab: `{items, total, counts}`; `counts` har status ki ginti hai (status filter ke bina, tabs ke liye).
+PAN/UPI sirf masked: admin ko bhi poora PAN/UPI/naam nahi milta (`investor_enc` nahi khulta).
+
+### `GET /api/v1/admin/applications/{id}`
+
+Ek application, uski `bids` (NSE bid reference, remark) aur `events` (aakhri 100, naye pehle).
+
+### Chalana aur deploy
+
+```bash
+cd admin
+cp .env.example .env.local   # VITE_API_BASE, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+npm install
+npm run dev                  # http://localhost:5173
+npm run build                # dist/ (static files)
+```
+
+Deploy (Cloudflare Pages ya koi bhi static host): root `admin`, build `npm run build`, output `dist`,
+aur teeno `VITE_*` build variables. Saath me:
+
+- API server par `CORS_ALLOW_ORIGINS=https://admin.ipolagao.com` (CORS ab `GET, PUT` aur `Authorization`
+  header deta hai; cookies nahi).
+- Supabase → Authentication → URL Configuration → Redirect URLs me `https://admin.ipolagao.com`.
+- Admin ka email `ADMIN_EMAILS` me.
+
+Local me Google login ke bina: backend `APP_ENV=development` + `AUTH_DEV_TOKEN`, aur `.env.local` me
+`VITE_DEV_TOKEN` (sirf `npm run dev` me padha jaata hai, production build me nahi).

@@ -7,12 +7,13 @@ import (
 )
 
 // CORS for browser clients only (Flutter web, an admin page); native apps do not use it.
-// It mirrors the previous Starlette setup: GET only, no credentials, X-Request-ID exposed,
-// preflight cached for 600s, and a disallowed preflight answered with 400.
+// No credentials (cookies): login is a Bearer token, so Authorization is allowed. PUT is for the
+// admin dashboard (series, prefix). X-Request-ID exposed, preflight cached for 600s, and a
+// disallowed preflight answered with 400.
 
 var (
-	corsAllowMethods = []string{"GET"}
-	corsAllowHeaders = []string{"Accept", "Accept-Language", "Content-Type", RequestIDHeader}
+	corsAllowMethods = []string{"GET", "PUT"}
+	corsAllowHeaders = []string{"Accept", "Accept-Language", "Authorization", "Content-Type", RequestIDHeader}
 )
 
 const corsMaxAge = "600"

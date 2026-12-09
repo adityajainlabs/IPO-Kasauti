@@ -17,12 +17,13 @@ const adminIPO = "11111111-1111-4111-8111-111111111111"
 
 // fakeAdminStore: DB trigger jaisa audit (prefix badle tabhi row).
 type fakeAdminStore struct {
-	mu       sync.Mutex
-	settings map[string]*admin.Settings
-	audit    []admin.AuditEntry
-	calls    int
-	lastBy   string
-	series   *admin.Series
+	lastFilter admin.AppFilter
+	mu         sync.Mutex
+	settings   map[string]*admin.Settings
+	audit      []admin.AuditEntry
+	calls      int
+	lastBy     string
+	series     *admin.Series
 }
 
 func (f *fakeAdminStore) SetSeries(_ context.Context, id string, sr *admin.Series, _ string) (*admin.Series, bool, error) {
@@ -316,5 +317,55 @@ func TestAdminSeries(t *testing.T) {
 	}
 	if rec = a.send(t, "PUT", "/api/v1/admin/ipos/99999999-9999-4999-8999-999999999999/series", `{"start":"A1","end":"A2"}`); rec.Code != 404 {
 		t.Fatal(rec.Code)
+	}
+}
+
+func (f *fakeAdminStore) ListApplications(_ context.Context, flt admin.AppFilter) ([]admin.App, int64, map[string]int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lastFilter = flt
+	return []admin.App{{ID: adminAppID, ApplicationNumber: "JBL121690001", Status: "submitted", PANMasked: "XXXXXX234F",
+		UPIMasked: "in***@okhdfc"}}, 1, map[string]int64{"submitted": 1}, nil
+}
+
+func (f *fakeAdminStore) GetApplication(_ context.Context, id string) (*admin.AppDetail, error) {
+	if id != adminAppID {
+		return nil, admin.ErrNotFound
+	}
+	ref := "1234567890123456"
+	return &admin.AppDetail{App: admin.App{ID: id, ApplicationNumber: "JBL121690001", Status: "submitted"},
+		Bids:   []admin.AppBid{{BidNo: 1, Quantity: 98, AtCutOff: true, BidReferenceNumber: &ref}},
+		Events: []admin.AppEvent{{ID: 1, Kind: "apply.sent", Payload: map[string]any{"symbol": "X"}}}}, nil
+}
+
+const adminAppID = "44444444-4444-4444-8444-444444444444"
+
+func TestAdminApplications(t *testing.T) {
+	a, st := adminApp(t, "dev@example.com", "dev@example.com")
+	rec := a.send(t, "GET", "/api/v1/admin/applications?ipo_id="+adminIPO+"&status=submitted&q=jbl12&limit=10&offset=20", "")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"application_number":"JBL121690001"`) ||
+		!strings.Contains(rec.Body.String(), `"counts":{"submitted":1}`) || !strings.Contains(rec.Body.String(), `"total":1`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if got := st.lastFilter; got != (admin.AppFilter{IPOID: adminIPO, Status: "submitted", Query: "jbl12", Limit: 10, Offset: 20}) {
+		t.Fatalf("filter %+v", got)
+	}
+	for _, bad := range []string{"ipo_id=nope", "status=done", "q=a%25b", "limit=500"} {
+		if rec := a.send(t, "GET", "/api/v1/admin/applications?"+bad, ""); rec.Code != 422 {
+			t.Fatalf("%s: %d %s", bad, rec.Code, rec.Body)
+		}
+	}
+	rec = a.send(t, "GET", "/api/v1/admin/applications/"+adminAppID, "")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"bid_reference_number":"1234567890123456"`) ||
+		!strings.Contains(rec.Body.String(), `"kind":"apply.sent"`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := a.send(t, "GET", "/api/v1/admin/applications/"+adminIPO, ""); rec.Code != 404 {
+		t.Fatalf("missing: %d", rec.Code)
+	}
+	// Admin nahi: 403.
+	other, _ := adminApp(t, "dev@example.com", "boss@gmail.com")
+	if rec := other.send(t, "GET", "/api/v1/admin/applications", ""); rec.Code != 403 {
+		t.Fatalf("non-admin: %d", rec.Code)
 	}
 }

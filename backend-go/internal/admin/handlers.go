@@ -204,6 +204,8 @@ func Register(protected huma.API, svc func() *Service, isAdmin func(email string
 		return s, nil
 	}
 
+	registerApplications(g, service)
+
 	huma.Register(g, huma.Operation{
 		OperationID: "admin-list-ipos", Method: http.MethodGet, Path: "/ipos",
 		Summary: "IPOs with application number prefix and application counts",
