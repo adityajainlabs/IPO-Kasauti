@@ -188,7 +188,7 @@ func (f *fakeStore) PendingForReconcile(_ context.Context, now time.Time, limit 
 	defer f.mu.Unlock()
 	var list []*Application
 	for _, a := range f.apps {
-		if !f.ipoClosed[a.IPOID] && reconcileDue(a.Status, a.DryRun, a.UPIPaymentStatus, sentOrCreated(a), a.NSECheckedAt, now) {
+		if !f.ipoClosed[a.IPOID] && reconcileDue(a.Status, a.DryRun, a.UPIPaymentStatus, sentOrCreated(a), a.NSECheckedAt, a.CancelRequestedAt, now) {
 			list = append(list, a)
 		}
 	}
@@ -214,6 +214,17 @@ func (f *fakeStore) PendingForReconcile(_ context.Context, now time.Time, limit 
 		out = append(out, PendingRef{ID: a.ID, UserID: a.UserID})
 	}
 	return out, nil
+}
+
+func (f *fakeStore) SavePayStatus(_ context.Context, id string, status int32, blocked *int64, at time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a := f.apps[id]
+	a.UPIPaymentStatus, a.NSECheckedAt = &status, &at
+	if blocked != nil {
+		a.UPIAmtBlockedPaise = blocked
+	}
+	return nil
 }
 
 func (f *fakeStore) Touch(_ context.Context, id string, at time.Time) error {

@@ -421,6 +421,9 @@ func (s *Service) reconcile(ctx context.Context, app *Application) bool {
 // reconcileCtx: cancelable = background loop (shutdown par fetch ruk jaaye); request wale
 // reconcile me client ke jaane par bhi fetch poora hota hai.
 func (s *Service) reconcileCtx(ctx context.Context, app *Application, cancelable bool) bool {
+	if app.Status == "cancelled" {
+		return s.reconcileRelease(ctx, app, cancelable)
+	}
 	if app.DryRun || (app.Status != "pending" && app.Status != "submitted") {
 		return false
 	}
@@ -487,6 +490,55 @@ func (s *Service) reconcileCtx(ctx context.Context, app *Application, cancelable
 	}
 	if err := s.Store.SaveOutcome(bg, app.ID, o, now); err != nil {
 		s.log().ErrorContext(bg, "save outcome failed", "application_id", app.ID, "error_type", errType(err))
+		return false
+	}
+	return true
+}
+
+// reconcileRelease: NSE par cancel hui application ka UPI haal (block chhoota = 110). Sirf payment ka
+// haal badalta hai; status "cancelled" aur bids waise hi. true = haal badla.
+func (s *Service) reconcileRelease(ctx context.Context, app *Application, cancelable bool) bool {
+	if app.DryRun || app.CancelRequestedAt == nil {
+		return false
+	}
+	now := s.now()
+	if app.NSECheckedAt != nil && now.Sub(*app.NSECheckedAt) < recheckEvery {
+		return false
+	}
+	bg := context.WithoutCancel(ctx)
+	fparent := bg
+	if cancelable {
+		fparent = ctx
+	}
+	fctx, cancel := context.WithTimeout(fparent, fetchTimeout)
+	defer cancel()
+	rows, err := s.NSE.FetchTransactions(fctx, app.Symbol, app.Number)
+	if err != nil && !errors.Is(err, eipo.ErrNoRecords) {
+		s.log().WarnContext(bg, "eipo fetch failed", append([]any{"application_id", app.ID}, nseErr(err)...)...)
+		s.fetchErrorEvent(bg, app.ID, err)
+		return false
+	}
+	var t *eipo.Transaction
+	for i := range rows {
+		if string(rows[i].ApplicationNumber) == app.Number {
+			t = &rows[i]
+		}
+	}
+	var flag *int32
+	if t != nil {
+		flag = int32Of(t.UPIPaymentStatusFlag)
+	}
+	if flag == nil || (app.UPIPaymentStatus != nil && *flag == *app.UPIPaymentStatus) {
+		_ = s.Store.Touch(bg, app.ID, now) // kuch nahi badla: agli baari releaseEvery baad
+		return false
+	}
+	var blocked *int64
+	if p, ok := numberPaise(t.UPIAmtBlocked); ok {
+		blocked = &p
+	}
+	s.event(bg, app.ID, "nse.fetch.response", 200, transactionEvent(t))
+	if err := s.Store.SavePayStatus(bg, app.ID, *flag, blocked, now); err != nil {
+		s.log().ErrorContext(bg, "save pay status failed", "application_id", app.ID, "error_type", errType(err))
 		return false
 	}
 	return true

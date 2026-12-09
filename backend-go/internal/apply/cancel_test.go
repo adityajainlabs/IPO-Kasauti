@@ -202,3 +202,99 @@ func TestRefreshForFetchesNow(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// NSE par cancel hui application: reconciler har 20 min UPI haal dekhta hai jab tak block chhoote
+// (110) ya 2 din beet jaayein. Status "cancelled" hi rehta hai; API me payment_state "released".
+func TestCancelledWatchedUntilReleased(t *testing.T) {
+	nse := &fakeNSE{addFn: success}
+	s, st, app := submitted(t, nse)
+	flag := int32(100)
+	tx := func() ([]eipo.Transaction, error) {
+		return []eipo.Transaction{{ApplicationNumber: eipo.Text(app.Number), Status: "success",
+			UPIPaymentStatusFlag: eipo.NewNumber(float64(flag)), UPIAmtBlocked: eipo.NewNumber(0),
+			Bids: []eipo.Bid{{ActivityType: "cancel", Status: "success", BidReferenceNumber: eipo.NewNumber(2026120900000011)}}}}, nil
+	}
+	nse.fetchFn = tx
+	if r, err := s.Cancel(context.Background(), alice, app.ID); err != nil || r.App.Status != "cancelled" {
+		t.Fatal(err)
+	}
+	base := nse.fetches.Load() // cancel ke baad ka verify fetch
+	at := func(d time.Duration) *Application {
+		t.Helper()
+		s.Now = func() time.Time { return openTime.Add(d) }
+		if _, _, err := s.ReconcileTick(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		a, err := s.Get(context.Background(), alice, app.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	state := func(a *Application) string {
+		if v := View(a); v.NSE.PaymentState != nil {
+			return *v.NSE.PaymentState
+		}
+		return ""
+	}
+	// 10 min: abhi baari nahi. 20 min: fetch, 100 (blocked). 30 min: baari nahi.
+	if a := at(10 * time.Minute); nse.fetches.Load() != base || a.Status != "cancelled" {
+		t.Fatalf("10m: fetches %d", nse.fetches.Load()-base)
+	}
+	if a := at(20 * time.Minute); nse.fetches.Load() != base+1 || state(a) != PayBlocked || a.Status != "cancelled" {
+		t.Fatalf("20m: fetches %d state %q", nse.fetches.Load()-base, state(a))
+	}
+	if at(30 * time.Minute); nse.fetches.Load() != base+1 {
+		t.Fatal("30m: har 20 min se zyada fetch")
+	}
+	// 40 min: NSE 110 deta hai -> released, status cancelled, bids waise hi; uske baad fetch band.
+	flag = 110
+	a := at(40 * time.Minute)
+	if nse.fetches.Load() != base+2 || state(a) != PayReleased || a.Status != "cancelled" {
+		t.Fatalf("40m: fetches %d state %q status %s", nse.fetches.Load()-base, state(a), a.Status)
+	}
+	if at(3 * time.Hour); nse.fetches.Load() != base+2 {
+		t.Fatal("released ke baad bhi fetch")
+	}
+
+	// 2 din ki seema: 110 kabhi na aaye to 48h ke baad fetch band.
+	st.mu.Lock()
+	blocked := int32(100)
+	st.apps[app.ID].UPIPaymentStatus = &blocked
+	st.mu.Unlock()
+	flag = 100
+	if at(47 * time.Hour); nse.fetches.Load() != base+3 {
+		t.Fatal("47h: fetch hona tha")
+	}
+	if at(49 * time.Hour); nse.fetches.Load() != base+3 {
+		t.Fatal("49h: 2 din ke baad fetch")
+	}
+}
+
+// releaseDue ke niyam: queue me cancel (NSE nahi gayi), mandate fail, dry run = kabhi nahi.
+func TestReleaseDueRules(t *testing.T) {
+	now := openTime.Add(time.Hour)
+	req, old := openTime, openTime.Add(-30*time.Minute)
+	p := func(v int32) *int32 { return &v }
+	for name, c := range map[string]struct {
+		dry  bool
+		upi  *int32
+		req  *time.Time
+		want bool
+	}{
+		"blocked":         {false, p(100), &req, true},
+		"mandate pending": {false, nil, &req, true},
+		"released":        {false, p(110), &req, false},
+		"mandate failed":  {false, p(31), &req, false},
+		"queue cancel":    {false, p(100), nil, false},
+		"dry run":         {true, p(100), &req, false},
+	} {
+		if got := reconcileDue("cancelled", c.dry, c.upi, openTime, &old, c.req, now); got != c.want {
+			t.Errorf("%s: got %v", name, got)
+		}
+	}
+	recent := now.Add(-5 * time.Minute)
+	if reconcileDue("cancelled", false, p(100), openTime, &recent, &req, now) {
+		t.Error("5 min pehle dekha tha: abhi nahi")
+	}
+}

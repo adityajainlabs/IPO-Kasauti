@@ -41,9 +41,30 @@ const (
 	reconcileGraceDays  = 1
 )
 
+// NSE par cancel hui application: block chhootne (110) tak har releaseEvery, cancel ke
+// releaseWatchFor baad tak. Mandate fail tha to block hua hi nahi: dekhna nahi.
+const (
+	releaseEvery    = 20 * time.Minute
+	releaseWatchFor = 48 * time.Hour
+)
+
+// releaseDue: cancelled application ka "paisa chhoota ya nahi" fetch abhi banta hai?
+func releaseDue(upi *int32, cancelReq, checked *time.Time, now time.Time) bool {
+	if cancelReq == nil || now.Sub(*cancelReq) > releaseWatchFor {
+		return false // queue me cancel hui (NSE gayi hi nahi) ya 2 din beet gaye
+	}
+	if st := PaymentState(upi); st == PayReleased || st == PayFailed {
+		return false
+	}
+	return checked == nil || now.Sub(*checked) >= releaseEvery
+}
+
 // reconcileDue: kya is application ka NSE fetch abhi banta hai? PGStore.PendingForReconcile ki SQL
-// yahi niyam likhti hai (IPO band hone wali shart wahan join se).
-func reconcileDue(status string, dryRun bool, upi *int32, sent time.Time, checked *time.Time, now time.Time) bool {
+// yahi niyam likhti hai (IPO band hone wali shart wahan join se; cancelled par wo shart nahi).
+func reconcileDue(status string, dryRun bool, upi *int32, sent time.Time, checked, cancelReq *time.Time, now time.Time) bool {
+	if !dryRun && status == "cancelled" {
+		return releaseDue(upi, cancelReq, checked, now)
+	}
 	if dryRun || (status != "pending" && status != "submitted") {
 		return false
 	}

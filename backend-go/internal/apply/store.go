@@ -153,6 +153,8 @@ type Store interface {
 	// PendingForReconcile: saare users ki asli (dry run nahi) pending applications, since ke baad
 	// bani, purani pehle, zyada se zyada limit.
 	PendingForReconcile(ctx context.Context, now time.Time, limit int) ([]PendingRef, error)
+	// SavePayStatus: sirf UPI payment ka haal aur nse_checked_at (status/bids nahi chhuta).
+	SavePayStatus(ctx context.Context, id string, status int32, blockedPaise *int64, checkedAt time.Time) error
 	// Holidays: nse_holidays ki IPO chhuttiyan. Table khaali = nil (chhuttiyan pata nahi).
 	Holidays(ctx context.Context) (nsecal.Holidays, error)
 	// CancelQueued: sirf status queued ho to cancelled. false = queued nahi (jaise sender le gaya).
@@ -484,6 +486,16 @@ func (s *PGStore) SaveOutcome(ctx context.Context, id string, o Outcome, checked
 	return tx.Commit(ctx)
 }
 
+// SavePayStatus: sirf UPI ka haal + nse_checked_at (cancelled application ka block chhootna).
+func (s *PGStore) SavePayStatus(ctx context.Context, id string, status int32, blockedPaise *int64, checkedAt time.Time) error {
+	ctx, cancel := s.ctx(ctx)
+	defer cancel()
+	_, err := s.Pool.Exec(ctx, `update public.applications set upi_payment_status = $2,
+		upi_amt_blocked = coalesce($3::bigint / 100.0, upi_amt_blocked), nse_checked_at = $4, updated_at = now()
+		where id = $1`, id, status, blockedPaise, checkedAt)
+	return err
+}
+
 func (s *PGStore) Touch(ctx context.Context, id string, checkedAt time.Time) error {
 	ctx, cancel := s.ctx(ctx)
 	defer cancel()
@@ -585,14 +597,18 @@ func (s *PGStore) PendingForReconcile(ctx context.Context, now time.Time, limit 
 	// IPO band hone ke reconcileGraceDays din baad tak (IST tareekh); sabse purani jaanch pehle.
 	rows, err := s.Pool.Query(ctx, `select a.id::text, a.user_id from public.applications a
 		left join public.ipo_public p on p.id = a.ipo_id
-		where a.status in ('pending', 'submitted') and not a.dry_run
+		where not a.dry_run and ((a.status in ('pending', 'submitted')
 		  and not (a.status = 'submitted' and a.upi_payment_status in (100, 110, 1, 11, 12, 13, 21, 22, 31))
 		  and (p.close_date is null or p.close_date >= ($1::timestamptz at time zone 'Asia/Kolkata')::date - $3::int)
 		  and (a.nse_checked_at is null or a.nse_checked_at <= $1::timestamptz - case
 		        when coalesce(a.sent_at, a.created_at) >= $1::timestamptz - make_interval(secs => $4)
-		        then make_interval(secs => $5) else make_interval(secs => $6) end)
+		        then make_interval(secs => $5) else make_interval(secs => $6) end))
+		 or (a.status = 'cancelled' and a.cancel_requested_at >= $1::timestamptz - make_interval(secs => $7)
+		  and (a.upi_payment_status is null or a.upi_payment_status not in (110, 1, 11, 12, 13, 21, 22, 31))
+		  and (a.nse_checked_at is null or a.nse_checked_at <= $1::timestamptz - make_interval(secs => $8))))
 		order by a.nse_checked_at nulls first, coalesce(a.sent_at, a.created_at), a.id limit $2`,
-		now, limit, reconcileGraceDays, reconcileFresh.Seconds(), reconcileFreshEvery.Seconds(), reconcileSlowEvery.Seconds())
+		now, limit, reconcileGraceDays, reconcileFresh.Seconds(), reconcileFreshEvery.Seconds(), reconcileSlowEvery.Seconds(),
+		releaseWatchFor.Seconds(), releaseEvery.Seconds())
 	if err != nil {
 		return nil, err
 	}
