@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -257,5 +259,93 @@ func TestAllotmentJob(t *testing.T) {
 	a.Store = &fakeJobStore{claimOK: true, open: &open, lastRun: &recent}
 	if err := a.Run(context.Background()); err != nil || w.calls != 1 {
 		t.Fatalf("recent: err=%v calls=%d", err, w.calls)
+	}
+}
+
+// Env wala schedule: sync 09:00/18:00, allotment 09:00/20:00, roz (Sat/Sun bhi). Khaali = default.
+func TestDailyScheduleFromEnv(t *testing.T) {
+	syncS := Daily([]config.JobTime{{Hour: 9}, {Hour: 18}}, SyncSchedule())
+	allotS := Daily([]config.JobTime{{Hour: 9}, {Hour: 20}}, AllotmentSchedule())
+	if syncS.String() != "09:00,18:00" || allotS.String() != "09:00,20:00" {
+		t.Fatalf("%s / %s", syncS, allotS)
+	}
+	for _, c := range []struct {
+		s           Schedule
+		after, want string
+	}{
+		{syncS, "2026-12-11 08:59", "2026-12-11 09:00"},
+		{syncS, "2026-12-11 09:00", "2026-12-11 18:00"}, // 09:30 wala purana slot nahi
+		{syncS, "2026-12-11 18:00", "2026-12-12 09:00"}, // Saturday bhi
+		{allotS, "2026-12-12 09:00", "2026-12-12 20:00"},
+		{allotS, "2026-12-12 20:00", "2026-12-13 09:00"},
+	} {
+		if got := c.s.Next(ist(c.after)); !got.Equal(ist(c.want)) {
+			t.Errorf("after %s: got %s, want %s", c.after, got.In(eipo.IST).Format("2006-01-02 15:04"), c.want)
+		}
+	}
+	if got := Daily(nil, AllotmentSchedule()).String(); got != "19:30,21:30" {
+		t.Fatalf("default: %s", got)
+	}
+}
+
+// Dono jobs 09:00 par: ek ke baad ek, usi client se, NSE login EK hi baar.
+func TestSameSlotOneLogin(t *testing.T) {
+	var logins, masters atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/login"):
+			logins.Add(1)
+			_, _ = w.Write([]byte(`{"status":"success","token":"tok-1","currentTime":"11-12-2026 09:00:00"}`))
+		default:
+			masters.Add(1)
+			_, _ = w.Write([]byte(`{"status":"success","data":[]}`))
+		}
+	}))
+	defer srv.Close()
+	cfg, err := config.EIPOFromLookup(func(name string) (string, bool) {
+		v, ok := map[string]string{"EIPO_ENV": "uat", "NSE_MEMBER": "M0001", "NSE_LOGIN_ID": "U0001",
+			"NSE_PASSWORD": "not-a-real-password"}[name]
+		return v, ok
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.BaseURL = srv.URL + "/eipo"
+	c, err := eipo.New(cfg, eipo.WithMinInterval(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	nse := Session{C: c}
+
+	clock := &fakeTime{t: ist("2026-12-11 08:50")}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var got []string
+	var running atomic.Int32
+	job := func(name string, last bool) func(context.Context) error {
+		return func(ctx context.Context) error {
+			if running.Add(1) != 1 {
+				t.Error("do jobs saath chale")
+			}
+			defer running.Add(-1)
+			got = append(got, name+"@"+clock.t.In(eipo.IST).Format("15:04"))
+			if err := nse.Login(ctx); err != nil { // dono job shuru me Login bulate hain
+				t.Errorf("%s login: %v", name, err)
+			}
+			if last {
+				cancel()
+			}
+			return nil
+		}
+	}
+	at9 := []config.JobTime{{Hour: 9}}
+	r := &Runner{Now: clock.Now, Sleep: clock.Sleep, Jobs: []Job{
+		{Name: "sync", Schedule: Daily(at9, nil), Run: job("sync", false)},
+		{Name: "allotment", Schedule: Daily(at9, nil), Run: job("allotment", true)},
+	}}
+	r.Loop(ctx)
+	if strings.Join(got, " ") != "sync@09:00 allotment@09:00" || logins.Load() != 1 {
+		t.Fatalf("got %v, logins %d", got, logins.Load())
 	}
 }

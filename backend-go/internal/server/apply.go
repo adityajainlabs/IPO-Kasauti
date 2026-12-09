@@ -108,10 +108,14 @@ func startJobs(s *config.Settings, c *eipo.Client, pool *pgxpool.Pool, log *slog
 	nse := jobs.Session{C: c}
 	sync := &jobs.Sync{DatabaseURL: s.Jobs.SyncDatabaseURL, NSE: nse, Log: log}
 	allot := &jobs.Allotment{Store: apply.JobDB{Conn: pool}, NSE: nse, Log: log}
+	// Schedule: env (JOBS_SYNC_AT / JOBS_ALLOTMENT_AT, IST) ho to wahi, warna code ka default.
+	syncAt := jobs.Daily(s.Jobs.SyncAt, jobs.SyncSchedule())
+	allotAt := jobs.Daily(s.Jobs.AllotmentAt, jobs.AllotmentSchedule())
 	r := &jobs.Runner{Log: log, Jobs: []jobs.Job{
-		{Name: "sync", Schedule: jobs.SyncSchedule(), Timeout: 25 * time.Minute, Run: sync.Run},
-		{Name: "allotment", Schedule: jobs.AllotmentSchedule(), Timeout: 2 * time.Minute, Run: allot.Run},
+		{Name: "sync", Schedule: syncAt, Timeout: 25 * time.Minute, Run: sync.Run},
+		{Name: "allotment", Schedule: allotAt, Timeout: 2 * time.Minute, Run: allot.Run},
 	}}
-	log.Info("JOBS_ENABLED=true: sync aur allotment API ke andar (ipo-sync/ipo-allotment timers band rakhein)")
+	log.Info("JOBS_ENABLED=true: sync aur allotment API ke andar (ipo-sync/ipo-allotment timers band rakhein)",
+		"sync_at_ist", syncAt.String(), "allotment_at_ist", allotAt.String())
 	return r.Start()
 }

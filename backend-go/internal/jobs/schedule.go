@@ -4,9 +4,12 @@
 package jobs
 
 import (
+	"fmt"
 	"sort"
+	"strings"
 	"time"
 
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/config"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
 )
 
@@ -57,4 +60,29 @@ func SyncSchedule() Schedule {
 // AllotmentSchedule: purane ipo-allotment.timer jaisa. Roz 19:30 aur 21:30 IST.
 func AllotmentSchedule() Schedule {
 	return Schedule{{Hour: 19, Min: 30}, {Hour: 21, Min: 30}}
+}
+
+// Daily: env (JOBS_SYNC_AT / JOBS_ALLOTMENT_AT) ke waqt, roz IST. Khaali = def (code ka default).
+func Daily(at []config.JobTime, def Schedule) Schedule {
+	if len(at) == 0 {
+		return def
+	}
+	s := make(Schedule, 0, len(at))
+	for _, t := range at {
+		s = append(s, Slot{Hour: t.Hour, Min: t.Min})
+	}
+	return s
+}
+
+// String: log ke liye, "09:00,18:00" (Mon-Fri wale slot ke aage "wd").
+func (s Schedule) String() string {
+	parts := make([]string, 0, len(s))
+	for _, sl := range s {
+		p := fmt.Sprintf("%02d:%02d", sl.Hour, sl.Min)
+		if sl.Weekdays {
+			p += "wd"
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, ",")
 }

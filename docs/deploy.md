@@ -287,7 +287,11 @@ journalctl -u ipo-api --since "5 min ago" | grep -E "JOBS_ENABLED|job scheduled"
 Har run ka nateeja: `journalctl -u ipo-api | grep -E '"job (done|failed)"|sync:|allotment'`.
 Galti par `nse_error` (eIPO ka message, bina secret) ya `error` (DB ka varnan) dikhta hai.
 
-Schedule (IST, `Asia/Kolkata`), purane timers jaisa:
+Schedule env se (`api.env`, IST, roz, phir restart): `JOBS_SYNC_AT=09:00,18:00`, `JOBS_ALLOTMENT_AT=09:00,20:00`.
+Dono ek hi waqt par hon to bhi ek ke baad ek, usi session se (login ek hi). Reconciler (har 2 min) aur
+queue sender apne alag loop me hain; ye env unhe nahi chhuta. Galat value = API start nahi hoti.
+
+Env khaali ho to default (IST, `Asia/Kolkata`), purane timers jaisa:
 - **sync:** Mon–Fri 09:00–17:30 har 30 min aur 18:00; roz 08:00 aur 20:00. `--skip-subscription` jaisa.
 - **allotment:** roz 19:30 aur 21:30. 15 min wala guard DB (`eipo_job_state`) me hai.
 

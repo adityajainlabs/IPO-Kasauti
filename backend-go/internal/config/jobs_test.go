@@ -58,3 +58,26 @@ func TestJobsRequirements(t *testing.T) {
 		})
 	}
 }
+
+func TestJobsScheduleFromEnv(t *testing.T) {
+	env := liveEnv(t)
+	env["JOBS_ENABLED"] = "true"
+	env["SYNC_DATABASE_URL"] = "postgresql://postgres:" + secret + "@db.example.com:5432/postgres"
+	// Khaali = default (nil).
+	if s := mustLoad(t, env); s.Jobs.SyncAt != nil || s.Jobs.AllotmentAt != nil {
+		t.Fatalf("%+v", s.Jobs)
+	}
+	env["JOBS_SYNC_AT"], env["JOBS_ALLOTMENT_AT"] = " 18:00, 09:00 ,09:00", "09:00,20:00"
+	s := mustLoad(t, env)
+	if len(s.Jobs.SyncAt) != 2 || s.Jobs.SyncAt[0] != (JobTime{9, 0}) || s.Jobs.SyncAt[1] != (JobTime{18, 0}) ||
+		len(s.Jobs.AllotmentAt) != 2 || s.Jobs.AllotmentAt[1] != (JobTime{20, 0}) {
+		t.Fatalf("%+v", s.Jobs)
+	}
+	for _, bad := range []string{"9:00", "24:00", "09:60", "09:00;18:00", "nine", "09:00,"} {
+		for _, name := range []string{"JOBS_SYNC_AT", "JOBS_ALLOTMENT_AT"} {
+			e := liveEnv(t)
+			e[name] = bad // jobs band hon tab bhi galat schedule = start nahi
+			mustFail(t, e, name+" must be")
+		}
+	}
+}
