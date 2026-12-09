@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -90,7 +91,8 @@ func (l *LiveMasters) Get(ctx context.Context, symbol string) (*eipo.IPOMaster, 
 	if l.rows == nil || now().Sub(l.at) >= ttl {
 		list, err := l.Fetch.IPOMaster(ctx)
 		if err != nil {
-			return nil, ErrMasterUnavailable
+			// Asli wajah saath rahe (log ke liye, nseErr dekho); errors.Is dono par chalta hai.
+			return nil, fmt.Errorf("%w: %w", ErrMasterUnavailable, err)
 		}
 		rows := make(map[string]eipo.IPOMaster, len(list))
 		for _, m := range list {
@@ -102,6 +104,24 @@ func (l *LiveMasters) Get(ctx context.Context, symbol string) (*eipo.IPOMaster, 
 		return &m, nil
 	}
 	return nil, nil
+}
+
+// nseErr: NSE galti ke log fields. Sirf *eipo.Error ka text (usme kabhi password/token/URL nahi);
+// koi aur error ho to sirf uska type, text nahi.
+func nseErr(err error) []any {
+	var e *eipo.Error
+	if errors.As(err, &e) {
+		return []any{"nse_error", e.Error(), "not_sent", eipo.NotSent(err)}
+	}
+	var inner error = err
+	if u, ok := err.(interface{ Unwrap() []error }); ok && errors.Is(err, ErrMasterUnavailable) {
+		for _, x := range u.Unwrap() {
+			if x != ErrMasterUnavailable {
+				inner = x
+			}
+		}
+	}
+	return []any{"error_type", errType(inner)}
 }
 
 // Refresher: Masters jo cache tod kar NSE se taaza la sake (queue sender, tick me ek baar).

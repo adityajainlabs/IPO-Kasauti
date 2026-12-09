@@ -97,6 +97,7 @@ func (s *Service) Cancel(ctx context.Context, u auth.User, id string) (*CancelRe
 
 	m, err := s.Masters.Get(ctx, app.Symbol)
 	if err != nil {
+		s.log().WarnContext(ctx, "cancel: ipomaster unavailable", nseErr(err)...)
 		return nil, apierr.ServiceUnavailable("NSE IPO data is unavailable right now. Try again shortly.", nil)
 	}
 	if m == nil {

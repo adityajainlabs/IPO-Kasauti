@@ -183,6 +183,7 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 	}
 	m, err := s.Masters.Get(ctx, ipo.Symbol)
 	if err != nil {
+		s.log().WarnContext(ctx, "apply: ipomaster unavailable", nseErr(err)...)
 		return nil, apierr.ServiceUnavailable("NSE IPO data is unavailable right now. Try again shortly.", nil)
 	}
 	if m == nil || ipo.Symbol == "" {

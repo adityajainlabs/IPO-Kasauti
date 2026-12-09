@@ -99,7 +99,7 @@ func (s *Service) QueueTick(ctx context.Context) (st QueueStats, err error) {
 	}
 	if r, ok := s.Masters.(Refresher); ok {
 		if err := r.Refresh(ctx); err != nil {
-			s.log().WarnContext(ctx, "queue: ipomaster refresh failed, nothing sent", "error_type", errType(err))
+			s.log().WarnContext(ctx, "queue: ipomaster refresh failed, nothing sent", nseErr(err)...)
 			return st, nil
 		}
 	}
@@ -143,6 +143,7 @@ func (s *Service) sendQueued(ctx context.Context, r QueuedRef, h nsecal.Holidays
 	}
 	m, err := s.Masters.Get(ctx, app.Symbol)
 	if err != nil {
+		s.log().WarnContext(ctx, "queue: ipomaster unavailable, waiting", append([]any{"application_id", app.ID}, nseErr(err)...)...)
 		return queueWaiting
 	}
 	if m == nil {
