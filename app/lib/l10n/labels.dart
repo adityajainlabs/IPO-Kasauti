@@ -12,7 +12,23 @@ extension Labels on AppLocalizations {
     'pending' => apPending,
     'failed' => apFailed,
     'cancelled' => apCancelled,
-    _ => st,
+    'rejected' => apRejected,
+    _ => apProcessing, // naya status jo is app ko nahi pata
+  };
+
+  /// Demat (DP) jaanch: pending | success | failed.
+  String dpStatus(String st) => switch (st) {
+    'success' => dpOk,
+    'failed' => dpFailed,
+    _ => dpPending,
+  };
+
+  /// UPI payment: mandate_pending | blocked | failed | released.
+  String payStatus(String st) => switch (st) {
+    'blocked' => payBlocked,
+    'failed' => payFailed,
+    'released' => payReleased,
+    _ => payWaiting,
   };
 
   String status(String st) => switch (st) {

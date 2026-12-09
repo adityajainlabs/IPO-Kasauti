@@ -471,10 +471,13 @@ class Application {
   /// Server allow kare tab: queued hamesha, submitted bidding ke samay (warna server 403/409/422 batata hai).
   bool get cancellable => status == 'queued' || status == 'submitted';
 
-  /// Jo user ko dikhana hai: submitted ke andar UPI payment ka haal bhi.
-  /// blocked = 'applied' (mandate approve, paisa block), failed / released alag.
+  /// Jo user ko dikhana hai: submitted ke andar demat jaanch aur UPI payment ka haal bhi.
+  /// Demat jaanch fail = 'rejected'; blocked = 'applied' (mandate approve, paisa block);
+  /// payment failed / released alag. Anjaan status jaisa aaya waisa (label 'Processing' dikhata hai).
   String get shownStatus => status != 'submitted'
       ? status
+      : nse.dpVerification == 'failed'
+      ? 'rejected'
       : switch (nse.paymentState) {
           'blocked' => 'applied',
           'failed' => 'payment_failed',

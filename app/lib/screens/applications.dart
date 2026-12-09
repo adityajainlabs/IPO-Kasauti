@@ -15,7 +15,7 @@ import 'login.dart';
 /// Status ka badge rang.
 (Color, Color) appColors(String st, Pal p) => switch (st) {
   'applied' => (p.posbg, p.pos),
-  'failed' || 'payment_failed' => (p.negbg, p.neg),
+  'failed' || 'payment_failed' || 'rejected' => (p.negbg, p.neg),
   'cancelled' || 'payment_released' => (p.surf2, p.mut),
   _ => (p.tint, p.acc),
 };
@@ -31,7 +31,8 @@ String appHint(Application a, AppState s) => switch (a.shownStatus) {
   'pending' => s.l.apPendingB,
   'failed' => '${a.nse.reason ?? a.message ?? s.l.apFailedB0} ${s.l.apAgain}',
   'cancelled' => s.l.apCancelledB,
-  _ => a.message ?? '',
+  'rejected' => '${s.l.apRejectedB}${a.nse.dpVerReason == null ? '' : ' ${a.nse.dpVerReason}'}',
+  _ => a.message ?? s.l.apProcessingB,
 };
 
 String bidsText(Application a, AppState s) =>
@@ -182,6 +183,8 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
       if (a.category != null) (s.l.categoryL, a.category!),
       if (a.queuedFor != null) (s.l.queuedForL, fd(a.queuedFor!, s.li)),
       if (a.nse.status != null) (s.l.nseStatus, a.nse.status!),
+      if (a.nse.dpVerification != null) (s.l.dpL, s.l.dpStatus(a.nse.dpVerification!)),
+      if (a.nse.paymentState != null) (s.l.payL, s.l.payStatus(a.nse.paymentState!)),
       for (final b in a.bids)
         if (b.bidReferenceNumber != null) ('${s.l.bidRef} ${b.bidNo}', b.bidReferenceNumber!),
       if (a.createdAt != null) (s.l.appliedOn, fdTime(a.createdAt!)),

@@ -91,6 +91,11 @@ void main() {
     expect((blocked.cancellable, blocked.allotmentCheckable), (true, true));
     expect(withNse({'payment_state': 'failed'}).shownStatus, 'payment_failed');
     expect(withNse({'payment_state': 'released'}).shownStatus, 'payment_released');
+    // Demat jaanch fail: rejected (payment block hua ho tab bhi).
+    expect(withNse({'payment_state': 'blocked', 'dp_verification': 'failed'}).shownStatus, 'rejected');
+    // Anjaan payment_state / status: crash nahi.
+    expect(withNse({'payment_state': 'something_new'}).shownStatus, 'submitted');
+    expect(withNse({}, status: 'brand_new_status').shownStatus, 'brand_new_status');
     // Sirf submitted par: baaki status jaise ke taise.
     expect(withNse({'payment_state': 'blocked'}, status: 'pending').shownStatus, 'pending');
   });
