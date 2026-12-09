@@ -47,18 +47,64 @@ func (s *Service) dbErr(ctx context.Context, op string, err error) error {
 
 // IPOView: GET /admin/ipos ki ek row.
 type IPOView struct {
-	ID                      string  `json:"id" format:"uuid"`
-	CompanyName             string  `json:"company_name"`
-	Symbol                  *string `json:"symbol" nullable:"true"`
-	Status                  string  `json:"status"`
-	OpenDate                *string `json:"open_date" nullable:"true" doc:"YYYY-MM-DD"`
-	CloseDate               *string `json:"close_date" nullable:"true" doc:"YYYY-MM-DD"`
-	ApplicationNumberPrefix *string `json:"application_number_prefix" nullable:"true" doc:"Is IPO ka override; null = default"`
-	DefaultPrefix           *string `json:"default_prefix" nullable:"true" doc:"APPLICATION_NUMBER_PREFIX; null = set nahi"`
-	EffectivePrefix         *string `json:"effective_prefix" nullable:"true" doc:"Nayi applications par yahi lagega"`
-	RealApplications        int64   `json:"real_applications" doc:"Asli (dry run nahi) applications"`
-	SubmittedApplications   int64   `json:"submitted_applications" doc:"Inme se NSE par submitted"`
-	QueuedApplications      int64   `json:"queued_applications" doc:"Asli, abhi queue me (bidding khulne par jaayengi)"`
+	ID                      string      `json:"id" format:"uuid"`
+	CompanyName             string      `json:"company_name"`
+	Symbol                  *string     `json:"symbol" nullable:"true"`
+	Status                  string      `json:"status"`
+	OpenDate                *string     `json:"open_date" nullable:"true" doc:"YYYY-MM-DD"`
+	CloseDate               *string     `json:"close_date" nullable:"true" doc:"YYYY-MM-DD"`
+	ApplicationNumberPrefix *string     `json:"application_number_prefix" nullable:"true" doc:"Is IPO ka override; null = default"`
+	DefaultPrefix           *string     `json:"default_prefix" nullable:"true" doc:"APPLICATION_NUMBER_PREFIX; null = set nahi"`
+	EffectivePrefix         *string     `json:"effective_prefix" nullable:"true" doc:"Nayi applications par yahi lagega"`
+	RealApplications        int64       `json:"real_applications" doc:"Asli (dry run nahi) applications"`
+	SubmittedApplications   int64       `json:"submitted_applications" doc:"Inme se NSE par submitted"`
+	QueuedApplications      int64       `json:"queued_applications" doc:"Asli, abhi queue me (bidding khulne par jaayengi)"`
+	Series                  *SeriesView `json:"series" doc:"Application number series; null = series nahi (prefix + sequence)"`
+}
+
+// SeriesView: IPO ki number series ka haal.
+type SeriesView struct {
+	Start     string  `json:"start" doc:"Pehla number, jaise JBL121690001"`
+	End       string  `json:"end" doc:"Aakhri number, jaise JBL121691001"`
+	Next      *string `json:"next" nullable:"true" doc:"Agli application ka number; null = series khatam"`
+	Total     int64   `json:"total"`
+	Used      int64   `json:"used" doc:"Jitne number ja chuke"`
+	Remaining int64   `json:"remaining"`
+}
+
+func seriesView(s *Series) *SeriesView {
+	if s == nil {
+		return nil
+	}
+	v := &SeriesView{Start: s.Number(s.Start), End: s.Number(s.End), Total: s.End - s.Start + 1,
+		Used: s.Next - s.Start, Remaining: s.End - s.Next + 1}
+	if s.Next <= s.End {
+		n := s.Number(s.Next)
+		v.Next = &n
+	}
+	return v
+}
+
+type seriesBody struct {
+	Start *string `json:"start" required:"true" nullable:"true" doc:"Pehla number (jaise JBL121690001), ya null = series hatao"`
+	End   *string `json:"end" required:"true" nullable:"true" doc:"Aakhri number (jaise JBL121691001), ya null"`
+}
+
+type putSeriesInput struct {
+	ID   string `path:"id" doc:"IPO id (ipo_public)"`
+	Body seriesBody
+}
+
+// SeriesResult: PUT /admin/ipos/{id}/series ka jawab.
+type SeriesResult struct {
+	IPOID   string      `json:"ipo_id" format:"uuid"`
+	Series  *SeriesView `json:"series" doc:"null = series nahi"`
+	Changed bool        `json:"changed" doc:"false = pehle se yahi tha, kuch nahi badla"`
+}
+
+type seriesOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         apierr.Envelope[SeriesResult]
 }
 
 // SettingsView: PUT /admin/ipos/{id}/settings ka jawab.
@@ -179,7 +225,8 @@ func Register(protected huma.API, svc func() *Service, isAdmin func(email string
 			views = append(views, IPOView{ID: i.ID, CompanyName: i.CompanyName, Symbol: i.Symbol, Status: i.Status,
 				OpenDate: i.OpenDate, CloseDate: i.CloseDate, ApplicationNumberPrefix: i.Override,
 				DefaultPrefix: s.defaultPrefix(), EffectivePrefix: s.effective(i.Override),
-				RealApplications: i.Real, SubmittedApplications: i.Submitted, QueuedApplications: i.Queued})
+				RealApplications: i.Real, SubmittedApplications: i.Submitted, QueuedApplications: i.Queued,
+				Series: seriesView(i.Series)})
 		}
 		return &listIPOsOutput{CacheControl: noStore, Body: apierr.Envelope[[]IPOView]{Data: views}}, nil
 	})
@@ -219,6 +266,50 @@ func Register(protected huma.API, svc func() *Service, isAdmin func(email string
 		v := SettingsView{IPOID: id, ApplicationNumberPrefix: st.Prefix, DefaultPrefix: s.defaultPrefix(),
 			EffectivePrefix: s.effective(st.Prefix), Changed: changed, UpdatedAt: st.UpdatedAt, UpdatedBy: st.UpdatedBy}
 		return &settingsOutput{CacheControl: noStore, Body: apierr.Envelope[SettingsView]{Data: v}}, nil
+	})
+
+	huma.Register(g, huma.Operation{
+		OperationID: "admin-put-ipo-series", Method: http.MethodPut, Path: "/ipos/{id}/series",
+		Summary: "Set (or clear) an IPO's application number series",
+		Description: "Merchant banker ki range. Asli applications ka number yahin se aata hai aur wahi bid ke " +
+			"remark me jaata hai. Purani applications nahi badalti; khatam hone par prefix + sequence.",
+		MaxBodyBytes: 1024,
+		Errors:       []int{http.StatusNotFound, http.StatusUnprocessableEntity},
+	}, func(ctx context.Context, in *putSeriesInput) (*seriesOutput, error) {
+		s, err := service()
+		if err != nil {
+			return nil, err
+		}
+		id := strings.ToLower(strings.TrimSpace(in.ID))
+		if !uuidRe.MatchString(id) {
+			return nil, apierr.NotFound("IPO not found.")
+		}
+		var sr *Series
+		if in.Body.Start != nil || in.Body.End != nil {
+			var p Series
+			ok := in.Body.Start != nil && in.Body.End != nil
+			if ok {
+				p, ok = ParseSeries(strings.TrimSpace(*in.Body.Start), strings.TrimSpace(*in.Body.End))
+			}
+			if !ok {
+				return nil, apierr.New(http.StatusUnprocessableEntity, "validation_error", "The request is invalid.",
+					[]apply.FieldError{{Field: "series", Code: "invalid_series"}})
+			}
+			sr = &p
+		}
+		u, _ := auth.FromContext(ctx)
+		cur, changed, err := s.Store.SetSeries(ctx, id, sr, u.Email)
+		if errors.Is(err, ErrNotFound) {
+			return nil, apierr.NotFound("IPO not found.")
+		}
+		if err != nil {
+			return nil, s.dbErr(ctx, "set series", err)
+		}
+		if changed {
+			s.log().InfoContext(ctx, "ipo series changed", "ipo_id", id, "admin", auth.MaskEmail(u.Email), "cleared", sr == nil)
+		}
+		return &seriesOutput{CacheControl: noStore, Body: apierr.Envelope[SeriesResult]{
+			Data: SeriesResult{IPOID: id, Series: seriesView(cur), Changed: changed}}}, nil
 	})
 
 	huma.Register(g, huma.Operation{

@@ -178,7 +178,8 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 	if ipo.Prefix != nil {
 		prefix = *ipo.Prefix
 	}
-	if !ValidPrefix(prefix) {
+	series := ipo.Series && !s.DryRun // dry run series ke number kharch nahi karta
+	if !series && !ValidPrefix(prefix) {
 		return nil, s.numberErr(ctx, ipo.ID, prefix)
 	}
 	m, err := s.Masters.Get(ctx, ipo.Symbol)
@@ -211,7 +212,7 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 		ID: id, UserID: u.ID, IPOID: ipo.ID, Symbol: plan.Symbol, CaCode: plan.CaCode, AmountPaise: plan.AmountPaise,
 		IdemKey: key, RequestHash: hash, InvestorEnc: enc, PANLast4: body.Investor.PAN[6:],
 		PANHMAC: s.Keys.PANHash(body.Investor.PAN), UPIMasked: maskUPI(body.Investor.UPI), DryRun: s.DryRun,
-		Prefix: prefix, Bids: plan.Bids,
+		Prefix: prefix, Series: series, Bids: plan.Bids,
 		Event: map[string]any{"symbol": plan.Symbol, "ca_code": plan.CaCode, "amount": paiseRupees(plan.AmountPaise),
 			"bids": planEvent(plan.Bids), "dry_run": s.DryRun},
 		Queued: queued, QueuedFor: queuedFor,
@@ -235,6 +236,9 @@ func (s *Service) Submit(ctx context.Context, u auth.User, key string, body Appl
 		return nil, s.dbErr(ctx, "create", err)
 	}
 
+	if series && bidRemark(app, 1) != app.Number {
+		s.log().WarnContext(ctx, "number series exhausted, used prefix", "ipo_id", ipo.ID)
+	}
 	if queued {
 		// NSE ko abhi kuch nahi; sender bidding din par bhejega.
 		return &SubmitResult{App: app}, nil
@@ -288,7 +292,7 @@ func addRequest(app *Application, inv Investor, bids []PlanBid) *eipo.AddRequest
 	}
 	for _, b := range bids {
 		br := eipo.BidRequest{ActivityType: "new", Quantity: b.Quantity, AtCutOff: b.AtCutOff,
-			Amount: formatPaise(b.AmountPaise), Remark: remark(b.No)}
+			Amount: formatPaise(b.AmountPaise), Remark: bidRemark(app, b.No)}
 		if !b.AtCutOff {
 			br.Price = formatPaise(b.PricePaise)
 		}

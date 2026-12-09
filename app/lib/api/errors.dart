@@ -8,6 +8,7 @@ String friendlyError(Object e, AppLocalizations l) {
     (401, _) => l.errSignInAgain,
     (403, 'sign_in_not_allowed') => l.errSignInNotAllowed,
     (403, 'apply_disabled') => l.errApplyDisabled,
+    (403, 'admin_only') => l.adminOnly,
     (403, 'cancel_disabled') => l.errCancelDisabled,
     (409, 'application_exists') => l.errApplicationExists,
     (409, 'cannot_cancel') => l.errCannotCancel,

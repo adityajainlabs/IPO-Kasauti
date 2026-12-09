@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api/models.dart';
 import 'motion.dart';
+import 'screens/admin.dart';
 import 'screens/applications.dart';
 import 'screens/apply.dart';
 import 'screens/calendar.dart';
@@ -34,6 +35,7 @@ class Shell extends StatelessWidget {
       'notifs' => const NotifsScreen(),
       'profile' => const ProfileScreen(),
       'pans' => const PansScreen(),
+      'admin' => const AdminScreen(),
       'apply' => const ApplyScreen(),
       _ => const HomeScreen(),
     };
@@ -258,7 +260,7 @@ class _BottomNav extends StatelessWidget {
       ('profile', s.l.nProfile, 'profile'),
     ];
     // Andar ki screens apne tab ko roshan rakhti hain.
-    bool on(String k) => s.screen == k || (k == 'allot' && s.screen == 'app') || (k == 'profile' && s.screen == 'pans');
+    bool on(String k) => s.screen == k || (k == 'allot' && s.screen == 'app') || (k == 'profile' && (s.screen == 'pans' || s.screen == 'admin'));
     final p = s.pal;
     return Container(
       height: 60,

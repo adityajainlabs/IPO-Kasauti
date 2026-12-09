@@ -132,3 +132,46 @@ Server log me `application number unavailable` (ipo_id, prefix ki lambai) dikheg
 | service_role | select, insert, update, delete | select, insert |
 
 RLS on hai; policies sirf `ipo_app` ke liye.
+
+## 6. Application number series (merchant banker ki range)
+
+Merchant banker har IPO ke liye form number ki range deta hai, jaise `JBL121690001` se
+`JBL121691001`. Series set ho to us IPO ki har **asli** application ka number isi range se, ek-ek
+badhkar, aata hai. Wahi number NSE ko `applicationNumber` me aur har bid ke `remark` me jaata hai
+(merchant banker isi se ginti karta hai). Setup: migration
+`supabase/migrations/20261214000000_ipo_number_series.sql` (pehle migration, phir naya server).
+
+### `PUT /api/v1/admin/ipos/{id}/series`
+
+```json
+{"start": "JBL121690001", "end": "JBL121691001"}
+{"start": null, "end": null}
+```
+
+- Dono number: wahi capital letters (0–8), utne hi ank, kul 16 tak, `end >= start`. Galat =
+  `422 validation_error` (`details: [{"field": "series", "code": "invalid_series"}]`).
+- Dono `null` = series hatao (prefix + sequence par wapas).
+- Wahi range dobara = `"changed": false`, ginti nahi chhedi jaati.
+- Nayi range me jo number pehle kisi application ko mil chuke, unke baad se shuru hota hai (number
+  kabhi dobara nahi).
+
+```json
+{"data": {"ipo_id": "1111...", "changed": true,
+  "series": {"start": "JBL121690001", "end": "JBL121691001", "next": "JBL121690001",
+             "total": 1001, "used": 0, "remaining": 1001}}}
+```
+
+`GET /api/v1/admin/ipos` ki har row me bhi yahi `series` (ya `null`). `next: null` = series khatam.
+
+### Niyam
+
+- **Dry run** (`APPLY_DRY_RUN=true`) series ka number kharch nahi karta; prefix wala number banta hai.
+- **Queue** hui application ko number turant milta hai (NSE ko baad me jaati hai). Cancel/fail hui
+  application ka number wapas nahi aata.
+- **Series khatam** ho jaaye to apply rukta nahi: number prefix + sequence se banta hai, remark
+  `b1`..`b3`, aur server log me `number series exhausted, used prefix` (ipo_id). Aisi applications
+  merchant banker ki ginti me nahi aayengi, isliye `remaining` par nazar rakhein aur nayi range daalein.
+- Series badalne se purani applications ke number/remark nahi badalte.
+- Audit: `admin_audit_log` me `ipo.series.insert | update`, value `START-END` (`null` = series nahi).
+  Number allot hona audit me nahi aata.
+- App: Profile → Admin (sirf `/me` ka `is_admin: true` ho tab dikhta hai).

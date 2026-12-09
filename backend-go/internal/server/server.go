@@ -194,7 +194,7 @@ func (a *App) Close() {
 // registerV1 mounts every /api/v1 module. Later phases add calendar, analysis, allotment ...
 func registerV1(a *App) {
 	ipos.Register(a.V1, func() ipos.Repository { return a.IPOs })
-	auth.RegisterMe(a.Protected, func(u auth.User) bool { return a.CanApply != nil && a.CanApply(u) })
+	auth.RegisterMe(a.Protected, func(u auth.User) bool { return a.CanApply != nil && a.CanApply(u) }, a.Settings.Admin.IsAdmin)
 	apply.Register(a.Protected, func() *apply.Service { return a.Apply })
 	apply.RegisterCancel(a.Protected, func() *apply.Service { return a.Apply })
 	apply.RegisterAllotment(a.Protected, func() *apply.Service { return a.Apply })

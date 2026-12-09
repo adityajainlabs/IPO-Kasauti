@@ -35,6 +35,7 @@ type fakeStore struct {
 	blobs  [][]byte
 	enc    map[string][]byte
 	seq    int64
+	series []string // IPO ki series ke bache number (asli store ka ipo_settings.series_next)
 	// hol: nse_holidays (nil = table khaali). holErr: DB galti.
 	hol    nsecal.Holidays
 	holErr error
@@ -85,10 +86,15 @@ func (f *fakeStore) Create(_ context.Context, n NewApplication) (*Application, e
 			return nil, ErrActiveExists
 		}
 	}
-	f.seq++
-	num, err := applicationNumber(n.Prefix, f.seq)
-	if err != nil {
-		return nil, err
+	num, fromSeries := "", n.Series && len(f.series) > 0
+	if fromSeries {
+		num, f.series = f.series[0], f.series[1:]
+	} else {
+		f.seq++
+		var err error
+		if num, err = applicationNumber(n.Prefix, f.seq); err != nil {
+			return nil, err
+		}
 	}
 	a := &Application{ID: n.ID, UserID: n.UserID, IPOID: n.IPOID, Symbol: n.Symbol, Number: num, CaCode: n.CaCode,
 		Status: "pending", DryRun: n.DryRun, AmountPaise: n.AmountPaise, PANLast4: n.PANLast4, UPIMasked: n.UPIMasked,
@@ -99,7 +105,8 @@ func (f *fakeStore) Create(_ context.Context, n NewApplication) (*Application, e
 		a.Status, a.QueuedFor = "queued", &qf
 	}
 	for _, b := range n.Bids {
-		sb := StoredBid{No: int16(b.No), Quantity: b.Quantity, AtCutOff: b.AtCutOff, AmountPaise: b.AmountPaise}
+		sb := StoredBid{No: int16(b.No), Quantity: b.Quantity, AtCutOff: b.AtCutOff, AmountPaise: b.AmountPaise,
+			Remark: newRemark(num, fromSeries, b.No)}
 		if !b.AtCutOff {
 			p := b.PricePaise
 			sb.PricePaise = &p

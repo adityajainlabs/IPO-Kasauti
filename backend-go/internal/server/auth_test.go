@@ -65,7 +65,7 @@ func TestMeWithValidToken(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	jsonEqual(t, rec.Body.Bytes(), `{"data":{"user_id":"uid-1","email_masked":"a***@gmail.com","can_apply":false}}`)
+	jsonEqual(t, rec.Body.Bytes(), `{"data":{"user_id":"uid-1","email_masked":"a***@gmail.com","can_apply":false,"is_admin":false}}`)
 	if rec.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatal(rec.Header())
 	}

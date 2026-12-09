@@ -65,6 +65,14 @@ func outcomeFrom(t *eipo.Transaction, bids []StoredBid) Outcome {
 	matched := map[int16]bool{}
 	for i, rb := range t.Bids {
 		no := bidNo(string(rb.Remark))
+		if ref, ok := rb.BidReferenceNumber.Int64(); no == 0 && ok && ref > 0 {
+			// Series wala remark sab bids par ek hi hai: pehle NSE ke bid reference se milao.
+			for _, sb := range bids {
+				if sb.RefNo != nil && *sb.RefNo == ref {
+					no = sb.No
+				}
+			}
+		}
 		if no == 0 && i < len(bids) {
 			no = bids[i].No
 		}

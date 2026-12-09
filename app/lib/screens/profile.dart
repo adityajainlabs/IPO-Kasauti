@@ -43,6 +43,29 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
         ),
+        if (s.auth.signedIn && (s.me.data?.isAdmin ?? false))
+          Btn(
+            onTap: () => s.go('admin'),
+            child: Box(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const IconTile('edit'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(s.l.adminT, style: Fonts.head(color: p.tx)),
+                        caption(s.l.adminSub, p),
+                      ],
+                    ),
+                  ),
+                  Ico('right', size: 16, color: p.mut),
+                ],
+              ),
+            ),
+          ),
         Box(
           padding: const EdgeInsets.all(16),
           child: Gap(16, [

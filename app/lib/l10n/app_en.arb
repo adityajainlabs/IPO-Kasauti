@@ -534,5 +534,31 @@
   "viaGoogle": "Signed in with Google",
   "logout": "Log out",
   "remindersAll": "Reminders on this phone",
-  "remindersSub": "For IPOs where you tap Remind me. Server alerts are coming soon."
+  "remindersSub": "For IPOs where you tap Remind me. Server alerts are coming soon.",
+  "adminT": "Admin",
+  "adminSub": "Application number series per IPO",
+  "adminOnly": "This account is not an admin.",
+  "adminIntro": "Enter the number range the merchant banker gave for an IPO. Each new application takes the next number; it goes to NSE as the application number and in the bid remark.",
+  "seriesNone": "No series. Numbers use prefix {p}.",
+  "@seriesNone": {
+    "placeholders": {
+      "p": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSet": "Set series",
+  "seriesEdit": "Change series",
+  "seriesFirst": "First number",
+  "seriesLast": "Last number",
+  "seriesSave": "Save series",
+  "seriesRemove": "Remove series",
+  "seriesUsed": "Used",
+  "seriesLeft": "Remaining",
+  "seriesNext": "Next number",
+  "seriesDone": "Series used up. New applications use the prefix until you add a new range.",
+  "seriesSaved": "Series saved",
+  "seriesRemoved": "Series removed",
+  "errSeries": "Enter the first and last number, like JBL121690001 and JBL121691001: same letters, same length, at most 16 characters, last not smaller than first.",
+  "seriesKeep": "Changing the range does not change numbers already given to applications."
 }

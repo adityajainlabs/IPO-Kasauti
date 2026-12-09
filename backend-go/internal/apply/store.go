@@ -25,10 +25,12 @@ var (
 )
 
 // IPORef: ipo_public se (API sirf view padhta hai). Prefix: ipo_settings ka override, nil = default.
+// Series: is IPO ki number series set hai (merchant banker ki range).
 type IPORef struct {
 	ID     string
 	Symbol string
 	Prefix *string
+	Series bool
 }
 
 // StoredBid: application_bids ki row.
@@ -42,6 +44,7 @@ type StoredBid struct {
 	Status      *string
 	ReasonCode  *int32
 	Reason      *string
+	Remark      string // NSE ko gaya remark: "b1".. ya series ka application number
 }
 
 // Application: applications ki row (investor_enc/pan_hmac ke bina).
@@ -97,8 +100,10 @@ type NewApplication struct {
 	UPIMasked   string
 	DryRun      bool
 	Prefix      string
-	Bids        []PlanBid
-	Event       map[string]any // "application.created" ka masked payload
+	// Series: number IPO ki series se lo (khatam ho to Prefix + sequence). Dry run me false.
+	Series bool
+	Bids   []PlanBid
+	Event  map[string]any // "application.created" ka masked payload
 	// Queued: true = status "queued" (NSE ko abhi nahi), QueuedFor = agla bidding din (IST).
 	Queued    bool
 	QueuedFor time.Time
@@ -203,9 +208,10 @@ func (s *PGStore) IPO(ctx context.Context, id string) (*IPORef, error) {
 	ctx, cancel := s.ctx(ctx)
 	defer cancel()
 	var r IPORef
-	err := s.Pool.QueryRow(ctx, `select p.id::text, coalesce(p.symbol, ''), st.application_number_prefix
+	err := s.Pool.QueryRow(ctx, `select p.id::text, coalesce(p.symbol, ''), st.application_number_prefix,
+		st.series_start is not null
 		from public.ipo_public p left join public.ipo_settings st on st.ipo_id = p.id where p.id = $1`, id).
-		Scan(&r.ID, &r.Symbol, &r.Prefix)
+		Scan(&r.ID, &r.Symbol, &r.Prefix, &r.Series)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -251,7 +257,7 @@ func loadBids(ctx context.Context, q querier, apps []*Application) error {
 		byID[a.ID] = a
 	}
 	rows, err := q.Query(ctx, `select application_id::text, bid_no, quantity, at_cut_off, (price * 100)::bigint,
-		(amount * 100)::bigint, bid_reference_number, status, reason_code, reason
+		(amount * 100)::bigint, bid_reference_number, status, reason_code, reason, coalesce(remark, '')
 		from public.application_bids where application_id = any($1::uuid[]) order by application_id, bid_no`, ids)
 	if err != nil {
 		return err
@@ -261,7 +267,7 @@ func loadBids(ctx context.Context, q querier, apps []*Application) error {
 		var id string
 		var b StoredBid
 		if err := rows.Scan(&id, &b.No, &b.Quantity, &b.AtCutOff, &b.PricePaise, &b.AmountPaise, &b.RefNo,
-			&b.Status, &b.ReasonCode, &b.Reason); err != nil {
+			&b.Status, &b.ReasonCode, &b.Reason, &b.Remark); err != nil {
 			return err
 		}
 		if a := byID[id]; a != nil {
@@ -357,13 +363,25 @@ func (s *PGStore) Create(ctx context.Context, n NewApplication) (*Application, e
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx)) //nolint:errcheck // commit ke baad no-op
 
-	var seq int64
-	if err := tx.QueryRow(ctx, `select nextval('public.application_number_seq')`).Scan(&seq); err != nil {
-		return nil, err
+	// Series: row lock se ek-ek number; rollback par number wapas (beech me gap nahi).
+	number, fromSeries := "", false
+	if n.Series {
+		err := tx.QueryRow(ctx, `update public.ipo_settings set series_next = series_next + 1
+			where ipo_id = $1 and series_next <= series_end
+			returning series_prefix || lpad((series_next - 1)::text, series_width, '0')`, n.IPOID).Scan(&number)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		fromSeries = err == nil // ErrNoRows = series khatam: prefix + sequence
 	}
-	number, err := applicationNumber(n.Prefix, seq)
-	if err != nil {
-		return nil, err
+	if !fromSeries {
+		var seq int64
+		if err := tx.QueryRow(ctx, `select nextval('public.application_number_seq')`).Scan(&seq); err != nil {
+			return nil, err
+		}
+		if number, err = applicationNumber(n.Prefix, seq); err != nil {
+			return nil, err
+		}
 	}
 	status, queuedFor := "pending", (*string)(nil)
 	if n.Queued {
@@ -386,7 +404,7 @@ func (s *PGStore) Create(ctx context.Context, n NewApplication) (*Application, e
 		}
 		if _, err := tx.Exec(ctx, `insert into public.application_bids (application_id, bid_no, quantity,
 			at_cut_off, price, amount, remark) values ($1, $2, $3, $4, $5::bigint / 100.0, $6::bigint / 100.0, $7)`,
-			n.ID, b.No, b.Quantity, b.AtCutOff, price, b.AmountPaise, remark(b.No)); err != nil {
+			n.ID, b.No, b.Quantity, b.AtCutOff, price, b.AmountPaise, newRemark(number, fromSeries, b.No)); err != nil {
 			return nil, err
 		}
 	}
@@ -404,6 +422,25 @@ func (s *PGStore) Create(ctx context.Context, n NewApplication) (*Application, e
 }
 
 func remark(no int) string { return fmt.Sprintf("b%d", no) }
+
+// newRemark: series ka number ho to wahi har bid ke remark me (merchant banker isi se ginta hai),
+// warna "b1".."b3".
+func newRemark(number string, fromSeries bool, no int) string {
+	if fromSeries {
+		return number
+	}
+	return remark(no)
+}
+
+// bidRemark: DB me jo remark gaya wahi NSE ko; purani row / fake me khaali ho to "bN".
+func bidRemark(app *Application, no int) string {
+	for _, b := range app.Bids {
+		if int(b.No) == no && b.Remark != "" {
+			return b.Remark
+		}
+	}
+	return remark(no)
+}
 
 func classify(err error) error {
 	var pg *pgconn.PgError

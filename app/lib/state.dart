@@ -196,6 +196,8 @@ class AppState extends ChangeNotifier with DataState {
         if (auth.signedIn && me.data == null) unawaited(loadMe());
       case 'allot':
         if (auth.signedIn) unawaited(loadApps());
+      case 'admin':
+        if (auth.signedIn) unawaited(loadAdmin());
       case 'app':
         if (auth.signedIn) unawaited(loadApp(appId));
     }
@@ -207,6 +209,7 @@ class AppState extends ChangeNotifier with DataState {
     'ipos' => reloadList(),
     'calendar' => loadCal(calRange.$1, calRange.$2, force: true),
     'allot' => auth.signedIn ? loadApps() : Future.value(),
+    'admin' => auth.signedIn ? loadAdmin() : Future.value(),
     'app' => auth.signedIn ? loadApp(appId) : Future.value(),
     'detail' => Future.wait([loadIpo(ipoId, force: true), loadSub(ipoId, force: true)]),
     _ => Future.value(),

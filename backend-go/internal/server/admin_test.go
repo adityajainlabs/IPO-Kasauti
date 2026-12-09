@@ -22,6 +22,20 @@ type fakeAdminStore struct {
 	audit    []admin.AuditEntry
 	calls    int
 	lastBy   string
+	series   *admin.Series
+}
+
+func (f *fakeAdminStore) SetSeries(_ context.Context, id string, sr *admin.Series, _ string) (*admin.Series, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if id != adminIPO {
+		return nil, false, admin.ErrNotFound
+	}
+	if (sr == nil) == (f.series == nil) && (sr == nil || *sr == *f.series) {
+		return f.series, false, nil
+	}
+	f.series = sr
+	return f.series, true, nil
 }
 
 func newFakeAdminStore() *fakeAdminStore {
@@ -37,6 +51,7 @@ func (f *fakeAdminStore) ListIPOs(_ context.Context, limit int) ([]admin.IPO, er
 	if s := f.settings[adminIPO]; s != nil {
 		i.Override = s.Prefix
 	}
+	i.Series = f.series
 	return []admin.IPO{i}[:min(limit, 1)], nil
 }
 
@@ -247,5 +262,59 @@ func TestAdminBadPrefixIs422(t *testing.T) {
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("%s: %d", id, rec.Code)
 		}
+	}
+}
+
+func TestAdminSeries(t *testing.T) {
+	a, _ := adminApp(t, "dev@example.com", "dev@example.com")
+	put := func(body string) *httptest.ResponseRecorder {
+		return a.send(t, "PUT", "/api/v1/admin/ipos/"+adminIPO+"/series", body)
+	}
+	type series struct {
+		Start, End string
+		Next       *string
+		Total      int64
+		Used       int64
+		Remaining  int64
+	}
+	var res struct {
+		Data struct {
+			Series  *series `json:"series"`
+			Changed bool    `json:"changed"`
+		} `json:"data"`
+	}
+	rec := put(`{"start":"JBL121690001","end":"JBL121691001"}`)
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &res) != nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if s := res.Data.Series; !res.Data.Changed || s == nil || s.Start != "JBL121690001" || s.End != "JBL121691001" ||
+		s.Next == nil || *s.Next != "JBL121690001" || s.Total != 1001 || s.Used != 0 || s.Remaining != 1001 {
+		t.Fatalf("%s", rec.Body)
+	}
+	// Wahi range dobara: kuch nahi badla.
+	if rec = put(`{"start":"JBL121690001","end":"JBL121691001"}`); !strings.Contains(rec.Body.String(), `"changed":false`) {
+		t.Fatal(rec.Body)
+	}
+	// List me bhi dikhe.
+	if rec = a.send(t, "GET", "/api/v1/admin/ipos", ""); !strings.Contains(rec.Body.String(), `"start":"JBL121690001"`) {
+		t.Fatal(rec.Body)
+	}
+	for _, bad := range []string{
+		`{"start":"JBL121690001","end":"JBX121691001"}`,           // prefix alag
+		`{"start":"JBL121691001","end":"JBL121690001"}`,           // ulta
+		`{"start":"JBL1","end":"JBL121691001"}`,                   // lambai alag
+		`{"start":"jbl121690001","end":"jbl121691001"}`,           // chhote akshar
+		`{"start":"ABCDEFGH123456789","end":"ABCDEFGH123456790"}`, // 16 se lamba
+		`{"start":"JBL121690001","end":null}`,
+	} {
+		if rec = put(bad); rec.Code != 422 || !strings.Contains(rec.Body.String(), "invalid_series") {
+			t.Fatalf("%s: %d %s", bad, rec.Code, rec.Body)
+		}
+	}
+	if rec = put(`{"start":null,"end":null}`); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"series":null`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec = a.send(t, "PUT", "/api/v1/admin/ipos/99999999-9999-4999-8999-999999999999/series", `{"start":"A1","end":"A2"}`); rec.Code != 404 {
+		t.Fatal(rec.Code)
 	}
 }

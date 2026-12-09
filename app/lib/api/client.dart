@@ -98,6 +98,8 @@ class ApiClient {
   Future<ApiResponse> post(String path, {Object? body, Map<String, String>? headers, bool auth = true}) =>
       _send('POST', path, body: body, headers: headers, auth: auth);
 
+  Future<ApiResponse> put(String path, {Object? body}) => _send('PUT', path, body: body, auth: true);
+
   Uri uri(String path, [Map<String, String>? query]) =>
       _base.replace(path: '${_base.path}$path', queryParameters: query == null || query.isEmpty ? null : query);
 

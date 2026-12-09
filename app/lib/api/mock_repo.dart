@@ -154,7 +154,7 @@ class MockRepo implements Repo {
   });
 
   @override
-  Future<Me> me() => _later(() => const Me(userId: 'demo-user', emailMasked: 'd***@example.com', canApply: true));
+  Future<Me> me() => _later(() => const Me(userId: 'demo-user', emailMasked: 'd***@example.com', canApply: true, isAdmin: true));
 
   @override
   Future<List<Application>> applications() => _later(() => _apps.reversed.toList());
@@ -270,4 +270,37 @@ class MockRepo implements Repo {
       for (final b in a.bids) {'bid_no': b.bidNo, 'quantity': b.quantity, 'at_cut_off': b.atCutOff, 'price': b.price, 'amount': b.amount},
     ],
   };
+
+  // Admin: sample IPOs, series memory me.
+  final _series = <String, AdminSeries>{
+    'nimbus': const AdminSeries(start: 'JBL121690001', end: 'JBL121691001', next: 'JBL121690043', total: 1001, used: 42, remaining: 959),
+  };
+
+  @override
+  Future<List<AdminIpo>> adminIpos() => _later(
+    () => [
+      for (final (id, name, sym, st) in [
+        ('nimbus', 'Nimbus Precision Tools', 'NIMBUS', 'open'),
+        ('aarohan', 'Aarohan Renewables', 'AAROHAN', 'open'),
+        ('sahyadri', 'Sahyadri Logistics Parks', 'SAHYADRI', 'upcoming'),
+      ])
+        AdminIpo(id: id, companyName: name, symbol: sym, status: st, effectivePrefix: 'KAS', realApplications: _series[id]?.used ?? 0, series: _series[id]),
+    ],
+  );
+
+  static final _seriesRe = RegExp(r'^([A-Z]{0,8})([0-9]{1,16})$');
+
+  @override
+  Future<void> setSeries(String ipoId, String? start, String? end) => _later(() {
+    if (start == null && end == null) {
+      _series.remove(ipoId);
+      return;
+    }
+    final a = _seriesRe.firstMatch(start ?? ''), b = _seriesRe.firstMatch(end ?? '');
+    final from = int.tryParse(a?[2] ?? ''), to = int.tryParse(b?[2] ?? '');
+    if (a == null || b == null || a[1] != b[1] || a[2]!.length != b[2]!.length || start!.length > 16 || from == null || to == null || to < from) {
+      throw const ApiException(422, 'validation_error');
+    }
+    _series[ipoId] = AdminSeries(start: start, end: end!, next: start, total: to - from + 1, used: 0, remaining: to - from + 1);
+  });
 }

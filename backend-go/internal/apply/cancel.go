@@ -85,7 +85,7 @@ func (s *Service) Cancel(ctx context.Context, u auth.User, id string) (*CancelRe
 			continue // NSE par jo bid lagi hi nahi use cancel nahi
 		}
 		br := eipo.BidRequest{ActivityType: "cancel", BidReferenceNumber: *b.RefNo, Quantity: b.Quantity,
-			AtCutOff: b.AtCutOff, Amount: formatPaise(b.AmountPaise), Remark: remark(int(b.No))}
+			AtCutOff: b.AtCutOff, Amount: formatPaise(b.AmountPaise), Remark: bidRemark(app, int(b.No))}
 		if !b.AtCutOff && b.PricePaise != nil {
 			br.Price = formatPaise(*b.PricePaise)
 		}

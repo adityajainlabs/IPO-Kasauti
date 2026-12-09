@@ -303,3 +303,55 @@ func TestIntegrationPendingForReconcile(t *testing.T) {
 		t.Fatalf("limit %+v", refs)
 	}
 }
+
+// Series: number ek-ek karke, wahi remark me; khatam hone par prefix; nayi range purane number ke baad se.
+func TestIntegrationSeriesNumbers(t *testing.T) {
+	st, admin := integrationStore(t)
+	ctx := context.Background()
+	var has bool
+	if err := admin.QueryRow(ctx, `select exists (select 1 from information_schema.columns
+		where table_name = 'ipo_settings' and column_name = 'series_next')`).Scan(&has); err != nil || !has {
+		t.Skip("20261214000000 not applied")
+	}
+	k, _ := NewKeys(testKey)
+	if _, err := admin.Exec(ctx, `insert into public.ipo_settings (ipo_id, series_prefix, series_width, series_start,
+		series_end, series_next, updated_by) values ($1, 'ZZS', 9, 1, 2, 1, 'test@example.com')
+		on conflict (ipo_id) do update set series_prefix = 'ZZS', series_width = 9, series_start = 1, series_end = 2, series_next = 1`, ipoID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { admin.Exec(context.Background(), `delete from public.ipo_settings where ipo_id = $1`, ipoID) }) //nolint:errcheck
+	if ipo, err := st.IPO(ctx, ipoID); err != nil || !ipo.Series {
+		t.Fatal(err, ipo)
+	}
+	create := func(i int, series bool) *Application {
+		t.Helper()
+		id, _ := newUUID()
+		pan := "ABCPE000" + string(rune('0'+i)) + "F"
+		key := "key-series-000" + string(rune('0'+i))
+		enc, _ := k.Seal(id, []byte(`{}`))
+		a, err := st.Create(ctx, NewApplication{ID: id, UserID: "cccccccc-0000-4000-8000-00000000000" + string(rune('0'+i)),
+			IPOID: ipoID, Symbol: "GUJVICTORY", CaCode: "RETAIL", AmountPaise: 1489600, IdemKey: key,
+			RequestHash: k.RequestHash([]byte(key)), InvestorEnc: enc, PANLast4: pan[6:], PANHMAC: k.PANHash(pan),
+			UPIMasked: "in***@okhdfc", Prefix: "TST", Series: series,
+			Bids:  []PlanBid{{No: 1, Quantity: 98, AtCutOff: true, EffPaise: 15200, AmountPaise: 1489600}},
+			Event: map[string]any{"symbol": "GUJVICTORY"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	if a := create(1, true); a.Number != "ZZS000000001" || a.Bids[0].Remark != "ZZS000000001" {
+		t.Fatalf("%q %q", a.Number, a.Bids[0].Remark)
+	}
+	// Series false (dry run): series ka number kharch nahi.
+	if a := create(2, false); a.Number[:3] != "TST" || a.Bids[0].Remark != "b1" {
+		t.Fatalf("%q %q", a.Number, a.Bids[0].Remark)
+	}
+	if a := create(3, true); a.Number != "ZZS000000002" {
+		t.Fatal(a.Number)
+	}
+	// Khatam: prefix + sequence.
+	if a := create(4, true); a.Number[:3] != "TST" || len(a.Number) != 16 || a.Bids[0].Remark != "b1" {
+		t.Fatalf("%q %q", a.Number, a.Bids[0].Remark)
+	}
+}

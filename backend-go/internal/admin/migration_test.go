@@ -101,3 +101,44 @@ func TestAdminRollbackText(t *testing.T) {
 		t.Fatal("rollback: 5 policies, cascade nahi, applications nahi chhuta")
 	}
 }
+
+func TestSeriesMigrationText(t *testing.T) {
+	sql := sqlText(t, "../../../supabase/migrations/20261214000000_ipo_number_series.sql")
+	for _, w := range []string{
+		"add column series_next bigint",
+		"series_next between series_start and series_end + 1",
+		"char_length(series_prefix) + series_width <= 16",
+		"'ipo.series.' || lower(tg_op)",
+		"new.updated_at := old.updated_at;",
+		"values ('20261214000000', 'ipo_number_series') on conflict do nothing",
+		"commit;",
+	} {
+		if !strings.Contains(sql, w) {
+			t.Fatalf("migration me nahi: %s", w)
+		}
+	}
+	rb := sqlText(t, "../../../supabase/scripts/rollback_20261214000000_ipo_number_series.sql")
+	for _, w := range []string{"drop column series_next", "ipo_kasauti.drop_number_series", "delete from supabase_migrations.schema_migrations where version = '20261214000000'"} {
+		if !strings.Contains(rb, w) {
+			t.Fatalf("rollback me nahi: %s", w)
+		}
+	}
+}
+
+func TestParseSeries(t *testing.T) {
+	s, ok := ParseSeries("JBL121690001", "JBL121691001")
+	if !ok || s.Prefix != "JBL" || s.Width != 9 || s.Start != 121690001 || s.End != 121691001 || s.Next != s.Start ||
+		s.Number(s.End) != "JBL121691001" {
+		t.Fatalf("%+v", s)
+	}
+	// Aage ke zero bane rahein; sirf ank bhi chale.
+	if s, ok := ParseSeries("000123", "000999"); !ok || s.Number(s.Start) != "000123" {
+		t.Fatalf("%+v", s)
+	}
+	for _, bad := range [][2]string{{"JBL1", "JBL22"}, {"JBL2", "JBL1"}, {"JBL1", "JBM2"}, {"jbl1", "jbl2"}, {"", ""},
+		{"JBL", "JBL"}, {"ABCDEFGH123456789", "ABCDEFGH123456790"}} {
+		if _, ok := ParseSeries(bad[0], bad[1]); ok {
+			t.Fatalf("%v maana gaya", bad)
+		}
+	}
+}

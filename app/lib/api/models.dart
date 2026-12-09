@@ -259,13 +259,66 @@ class CalendarRange {
 }
 
 class Me {
-  const Me({required this.userId, this.emailMasked, this.canApply = false});
-  factory Me.fromJson(Map<String, dynamic> j) =>
-      Me(userId: j['user_id'] as String, emailMasked: _s(j['email_masked']), canApply: j['can_apply'] as bool? ?? false);
+  const Me({required this.userId, this.emailMasked, this.canApply = false, this.isAdmin = false});
+  factory Me.fromJson(Map<String, dynamic> j) => Me(
+    userId: j['user_id'] as String,
+    emailMasked: _s(j['email_masked']),
+    canApply: j['can_apply'] as bool? ?? false,
+    isAdmin: j['is_admin'] as bool? ?? false,
+  );
 
   final String userId;
   final String? emailMasked;
   final bool canApply;
+
+  /// Sirf admin screen dikhane ke liye; asli rok server ke /admin par hai.
+  final bool isAdmin;
+}
+
+/// Merchant banker ki application number range (`GET /admin/ipos` ka `series`).
+class AdminSeries {
+  const AdminSeries({required this.start, required this.end, this.next, required this.total, required this.used, required this.remaining});
+  factory AdminSeries.fromJson(Map<String, dynamic> j) => AdminSeries(
+    start: j['start'] as String,
+    end: j['end'] as String,
+    next: _s(j['next']),
+    total: (j['total'] as num).toInt(),
+    used: (j['used'] as num).toInt(),
+    remaining: (j['remaining'] as num).toInt(),
+  );
+
+  final String start, end;
+
+  /// Agli application ka number; null = series khatam.
+  final String? next;
+  final int total, used, remaining;
+}
+
+/// Admin list ki ek IPO.
+class AdminIpo {
+  const AdminIpo({
+    required this.id,
+    required this.companyName,
+    this.symbol,
+    required this.status,
+    this.effectivePrefix,
+    this.realApplications = 0,
+    this.series,
+  });
+  factory AdminIpo.fromJson(Map<String, dynamic> j) => AdminIpo(
+    id: j['id'] as String,
+    companyName: j['company_name'] as String? ?? '',
+    symbol: _s(j['symbol']),
+    status: j['status'] as String? ?? '',
+    effectivePrefix: _s(j['effective_prefix']),
+    realApplications: (j['real_applications'] as num?)?.toInt() ?? 0,
+    series: j['series'] == null ? null : AdminSeries.fromJson(j['series'] as Map<String, dynamic>),
+  );
+
+  final String id, companyName, status;
+  final String? symbol, effectivePrefix;
+  final int realApplications;
+  final AdminSeries? series;
 }
 
 class Bid {

@@ -160,6 +160,21 @@ mixin DataState on ChangeNotifier {
   }
 
   Future<void> loadMe() => load(me, repo.me);
+
+  final adminIpos = Loadable<List<AdminIpo>>();
+  Future<void> loadAdmin() => load(adminIpos, repo.adminIpos);
+
+  /// Series save/hatao, phir list dobara. Galti ho to wahi lautata hai (form dikhata hai).
+  Future<Object?> saveSeries(String ipoId, String? start, String? end) async {
+    try {
+      await repo.setSeries(ipoId, start, end);
+    } catch (e) {
+      await onApiError(e);
+      return e;
+    }
+    await loadAdmin();
+    return null;
+  }
   Future<void> loadApps() => load(apps, repo.applications);
   Future<void> loadApp(String id) => load(appOf(id), () => repo.application(id));
 
@@ -196,7 +211,7 @@ mixin DataState on ChangeNotifier {
 
   /// Logout par login wala saara data hatao.
   void clearAccount() {
-    for (final l in [me, apps]) {
+    for (final l in <Loadable<Object>>[me, apps, adminIpos]) {
       l
         ..data = null
         ..error = null

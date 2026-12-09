@@ -601,3 +601,21 @@ Applications outside the bidding window wait in the database until the next bidd
   and submitting rows become `pending` (reconcile decides).
 - Not run against a database here. Static test: `TestQueueMigrationText`. DB test:
   `TestIntegrationQueueStore` (needs `TEST_DATABASE_URL`).
+
+## 17. Application number series (`20261214000000`)
+
+Per-IPO number range from the merchant banker (`docs/admin.md` §6).
+
+- `ipo_settings` gets `series_prefix`, `series_width`, `series_start`, `series_end`, `series_next`
+  (all NULL or all set; one check constraint keeps `series_next` between start and end + 1 and the
+  full number within 16 characters).
+- Apply takes a number with `update ... set series_next = series_next + 1 where series_next <= series_end
+  returning ...` inside the create transaction: the row lock hands out one number per application and
+  a rollback gives it back.
+- `ipo_settings_audit` now also writes `ipo.series.*` rows; `ipo_settings_before_write` leaves
+  `updated_at` alone when only `series_next` moves.
+- No new table, role, grant or policy.
+- Rollback: `supabase/scripts/rollback_20261214000000_ipo_number_series.sql` (deploy the old server
+  first; refuses while a series is set unless `set ipo_kasauti.drop_number_series = 'yes';`).
+- Run against a local Postgres 18 only (migration, rollback, re-apply), not against Supabase. Static
+  test: `TestSeriesMigrationText`. DB tests: `TestIntegrationSeries`, `TestIntegrationSeriesNumbers`.

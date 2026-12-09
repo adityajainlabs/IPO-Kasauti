@@ -131,3 +131,62 @@ func TestIntegrationPrefixAudit(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegrationSeries(t *testing.T) {
+	st, super := integration(t)
+	ctx := context.Background()
+	var has bool
+	if err := super.QueryRow(ctx, `select exists (select 1 from information_schema.columns
+		where table_name = 'ipo_settings' and column_name = 'series_next')`).Scan(&has); err != nil || !has {
+		t.Skip("20261214000000 not applied")
+	}
+	sr, _ := ParseSeries("ZZT000000001", "ZZT000000003")
+	cur, changed, err := st.SetSeries(ctx, itIPO, &sr, "boss@gmail.com")
+	if err != nil || !changed || cur.Next != 1 {
+		t.Fatal(err, changed, cur)
+	}
+	if a := latestAudit(t, st); a.Action != "ipo.series.insert" && a.Action != "ipo.series.update" ||
+		a.NewValue == nil || *a.NewValue != "ZZT000000001-ZZT000000003" {
+		t.Fatalf("%+v", a)
+	}
+	// Number allot hona (series_next badhna): na audit row, na updated_at.
+	before := latestAudit(t, st).ID
+	var at1, at2 time.Time
+	super.QueryRow(ctx, `select updated_at from public.ipo_settings where ipo_id = $1`, itIPO).Scan(&at1) //nolint:errcheck
+	if _, err := st.Pool.Exec(ctx, `update public.ipo_settings set series_next = series_next + 1 where ipo_id = $1`, itIPO); err != nil {
+		t.Fatal(err)
+	}
+	super.QueryRow(ctx, `select updated_at from public.ipo_settings where ipo_id = $1`, itIPO).Scan(&at2) //nolint:errcheck
+	if latestAudit(t, st).ID != before || !at1.Equal(at2) {
+		t.Fatal("allotment ne audit/updated_at chheda")
+	}
+	// Wahi range dobara: Next nahi chhedta.
+	cur, changed, err = st.SetSeries(ctx, itIPO, &sr, "boss@gmail.com")
+	if err != nil || changed || cur.Next != 2 {
+		t.Fatal(err, changed, cur)
+	}
+	ipos, err := st.ListIPOs(ctx, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, i := range ipos {
+		if i.ID == itIPO {
+			found = i.Series != nil && i.Series.Next == 2 && i.Series.End == 3
+		}
+	}
+	if !found {
+		t.Fatal("list me series nahi")
+	}
+	// Seema ke bahar next: DB check rokta hai.
+	if _, err := st.Pool.Exec(ctx, `update public.ipo_settings set series_next = 9 where ipo_id = $1`, itIPO); err == nil {
+		t.Fatal("series_next seema ke bahar chala gaya")
+	}
+	cur, changed, err = st.SetSeries(ctx, itIPO, nil, "boss@gmail.com")
+	if err != nil || !changed || cur != nil {
+		t.Fatal(err, changed, cur)
+	}
+	if a := latestAudit(t, st); a.Action != "ipo.series.update" || a.NewValue != nil {
+		t.Fatalf("%+v", a)
+	}
+}

@@ -99,7 +99,7 @@ curl -s -H "Authorization: Bearer $ACCESS_TOKEN" "http://127.0.0.1:8000/api/v1/m
 ```
 
 ```json
-{"data": {"user_id": "8ccaa7af-909f-44e7-84cb-67cdccb56be6", "email_masked": "a***@gmail.com", "can_apply": false}}
+{"data": {"user_id": "8ccaa7af-909f-44e7-84cb-67cdccb56be6", "email_masked": "a***@gmail.com", "can_apply": false, "is_admin": false}}
 ```
 
 | Field | Matlab |
@@ -107,6 +107,7 @@ curl -s -H "Authorization: Bearer $ACCESS_TOKEN" "http://127.0.0.1:8000/api/v1/m
 | `user_id` | Supabase user id (UUID) |
 | `email_masked` | Google account ka email, pehle akshar ke baad chhupa. Poora email API kabhi nahi lautati (app ke paas `supabase.auth.currentUser!.email` hai) |
 | `can_apply` | is user ke liye IPO apply chalu hai ya nahi. `false` ho to apply button na dikhaayein |
+| `is_admin` | email `ADMIN_EMAILS` me hai: app me Admin screen dikhayein. Asli rok `/admin` endpoints par hai (`docs/admin.md`) |
 
 `Cache-Control: private, no-store` (cache na karein).
 

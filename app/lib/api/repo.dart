@@ -20,6 +20,12 @@ abstract class Repo {
   Future<ApplyResult> apply(ApplyRequest req, String idempotencyKey);
   Future<ApplyResult> cancel(String id);
   Future<Allotment> allotment(String id);
+
+  // Sirf admin (server 403 admin_only deta hai).
+  Future<List<AdminIpo>> adminIpos();
+
+  /// Series set karo; [start] aur [end] dono null = series hatao.
+  Future<void> setSeries(String ipoId, String? start, String? end);
 }
 
 class ApiRepo implements Repo {
@@ -82,4 +88,14 @@ class ApiRepo implements Repo {
   @override
   Future<Allotment> allotment(String id) async =>
       Allotment.fromJson((await api.get('$_v/applications/${Uri.encodeComponent(id)}/allotment', auth: true)).map);
+
+  @override
+  Future<List<AdminIpo>> adminIpos() async {
+    final r = await api.get('$_v/admin/ipos', auth: true);
+    return [for (final a in r.data as List) AdminIpo.fromJson(a as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<void> setSeries(String ipoId, String? start, String? end) =>
+      api.put('$_v/admin/ipos/${Uri.encodeComponent(ipoId)}/series', body: {'start': start, 'end': end});
 }
