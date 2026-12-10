@@ -1,0 +1,13 @@
+---
+import Base from '../layouts/Base.astro';
+import Compare from '../components/ipo/Compare';
+import { buildIpos } from '../lib/api/build';
+const ipos = await buildIpos();
+---
+<Base title="Compare IPOs" description="Compare IPOs side by side: price band, lot size, minimum investment, issue size, dates and demand.">
+  <section class="wrap pt-10 md:pt-14">
+    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">Compare IPOs</h1>
+    <p class="mt-2 text-mut text-lg">Up to three side by side. Share the link to show someone the same comparison.</p>
+    <div class="mt-8"><Compare client:load initial={ipos} /></div>
+  </section>
+</Base>

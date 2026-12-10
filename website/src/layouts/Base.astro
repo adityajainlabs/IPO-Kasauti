@@ -1,0 +1,95 @@
+---
+import '../styles/global.css';
+import Header from '../components/layout/Header.astro';
+import Footer from '../components/layout/Footer.astro';
+import Toaster from '../components/common/Toaster';
+import { DEMO } from '../lib/demo';
+import { ClientRouter } from 'astro:transitions';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Pages for signed-in users: not indexed. */
+  noindex?: boolean;
+  jsonLd?: object;
+}
+const {
+  title,
+  description = 'Discover IPOs in India, see live demand, and apply with UPI from your browser. IPOLagao, the IPO app.',
+  noindex = false,
+  jsonLd,
+} = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const fullTitle = title === 'IPOLagao' ? 'IPOLagao: apply for IPOs with UPI' : `${title} | IPOLagao`;
+---
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="IPOLagao" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL('/assets/icon.png', Astro.site)} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" href="/assets/icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+    <script is:inline>
+      // Installable app: keep the browser's install prompt for the Install button, and register the offline helper.
+      addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__iplInstall = e; dispatchEvent(new Event('ipolagao:installable')); });
+      if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+    </script>
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="preload" href="/assets/Inter-Regular.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="/assets/Inter-SemiBold.ttf" as="font" type="font/ttf" crossorigin />
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+    <ClientRouter />
+    <script is:inline>
+      // Keep the chosen theme when a page swaps in (the new page's HTML says dark by default).
+      document.addEventListener('astro:before-swap', (e) => {
+        e.newDocument.documentElement.dataset.theme = document.documentElement.dataset.theme;
+        e.newDocument.documentElement.lang = document.documentElement.lang;
+      });
+    </script>
+    <script is:inline>
+      // Theme before first paint: saved choice, else the system setting.
+      try {
+        const t = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.dataset.theme = t;
+        // Hindi: hide the page for a moment until it is translated (never longer than 1 s).
+        if (localStorage.getItem('lang') === 'hi') {
+          document.documentElement.lang = 'hi';
+          document.documentElement.dataset.pending = '';
+          setTimeout(() => delete document.documentElement.dataset.pending, 1000);
+        }
+      } catch {}
+    </script>
+  </head>
+  <body class="min-h-dvh flex flex-col pb-16 md:pb-0">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn-cta">Skip to content</a>
+    {DEMO && (
+      <div class="bg-warnbg text-warn text-center text-sm font-medium py-2 px-4">
+        Demo mode: sign-in and applications are pretend and nothing is sent to NSE. IPO data is live.
+      </div>
+    )}
+    <Header />
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+    <Footer />
+    <Toaster client:idle />
+    <script>
+      import { startI18n } from '../lib/i18n/translate';
+      startI18n();
+      delete document.documentElement.dataset.pending;
+    </script>
+  </body>
+</html>

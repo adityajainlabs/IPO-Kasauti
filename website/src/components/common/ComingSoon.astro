@@ -1,0 +1,18 @@
+---
+// Features the backend does not serve yet (docs/app-features.md). Same rule as the app:
+// no sample numbers that look real; say what is coming instead.
+import { Clock } from 'lucide-react';
+interface Props { items: { title: string; text: string }[]; heading?: string }
+const { items, heading = 'Coming soon' } = Astro.props;
+---
+<section class="card p-6" aria-label={heading}>
+  <h2 class="text-lg font-semibold flex items-center gap-2"><Clock className="size-5 text-acc" aria-hidden="true" /> {heading}</h2>
+  <ul class="mt-4 grid gap-4 sm:grid-cols-2">
+    {items.map((i) => (
+      <li class="rounded-xl bg-surf2 p-4">
+        <div class="font-medium">{i.title}</div>
+        <p class="text-sm text-mut mt-1">{i.text}</p>
+      </li>
+    ))}
+  </ul>
+</section>

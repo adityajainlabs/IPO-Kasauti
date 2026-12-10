@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /apply/
+Disallow: /dashboard/
+Disallow: /profile/
+Disallow: /login/
+Sitemap: https://ipolagao.com/sitemap-index.xml

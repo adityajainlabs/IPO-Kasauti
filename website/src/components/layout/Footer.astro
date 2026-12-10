@@ -1,0 +1,41 @@
+---
+import { PLAY_URL } from '../../lib/links';
+const year = new Date().getFullYear();
+---
+<footer class="mt-24 border-t border-line">
+  <div class="wrap py-12 grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr] text-[15px]">
+    <div>
+      <a href="/" class="flex items-center gap-2.5 font-bold text-lg text-tx">
+        <img src="/assets/icon.png" alt="" width="28" height="28" class="size-7 rounded-lg" /> IPOLagao
+      </a>
+      <p class="mt-3 text-mut max-w-xs">Find IPOs, check live demand and apply with UPI. Your PAN and demat details stay on your device.</p>
+    </div>
+    <nav aria-label="IPOs" class="flex flex-col gap-2">
+      <h2 class="font-semibold mb-1">IPOs</h2>
+      <a class="text-mut hover:text-tx" href="/ipos/?tab=open">Open now</a>
+      <a class="text-mut hover:text-tx" href="/ipos/?tab=upcoming">Upcoming</a>
+      <a class="text-mut hover:text-tx" href="/ipos/?tab=closed">Recently closed</a>
+      <a class="text-mut hover:text-tx" href="/calendar/">Calendar</a>
+      <a class="text-mut hover:text-tx" href="/planner/">Money planner</a>
+      <a class="text-mut hover:text-tx" href="/compare/">Compare IPOs</a>
+    </nav>
+    <nav aria-label="Account" class="flex flex-col gap-2">
+      <h2 class="font-semibold mb-1">Your account</h2>
+      <a class="text-mut hover:text-tx" href="/dashboard/">My applications</a>
+      <a class="text-mut hover:text-tx" href="/allotment/">Allotment status</a>
+      <a class="text-mut hover:text-tx" href="/profile/">Profile and investors</a>
+    </nav>
+    <nav aria-label="Company" class="flex flex-col gap-2">
+      <h2 class="font-semibold mb-1">IPOLagao</h2>
+      <a class="text-mut hover:text-tx" href={PLAY_URL} rel="noopener">Android app</a>
+      <a class="text-mut hover:text-tx" href="/privacy/">Privacy policy</a>
+      <a class="text-mut hover:text-tx" href="/#faq">FAQ</a>
+    </nav>
+  </div>
+  <div class="border-t border-line">
+    <p class="wrap py-6 text-sm text-mut">
+      © {year} IPOLagao. IPO investments are subject to market risks; read the offer document before investing.
+      Applying does not mean you will get shares: allotment is decided by the registrar.
+    </p>
+  </div>
+</footer>

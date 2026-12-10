@@ -1,0 +1,162 @@
+---
+import Base from '../layouts/Base.astro';
+import LiveBoard from '../components/ipo/LiveBoard';
+import MarketOverview from '../components/ipo/MarketOverview';
+import { buildIpos } from '../lib/api/build';
+import InstallApp from '../components/common/InstallApp';
+import { PLAY_URL } from '../lib/links';
+import { Fingerprint, Lock, Smartphone, ShieldCheck, Search, Send, BadgeCheck, Users, Calculator, GitCompare, CalendarDays, Timer } from 'lucide-react';
+
+const ipos = await buildIpos();
+const steps = [
+  { icon: Search, t: 'Pick an IPO', d: 'Open, upcoming and closed issues with price band, lot size, minimum investment and every key date.' },
+  { icon: Users, t: 'Choose investors and lots', d: 'Tick yourself and family members (PAN, demat, UPI saved once) and the lots. The amount is worked out for you.' },
+  { icon: Fingerprint, t: 'Confirm with your passkey', d: "Your device's fingerprint, face or PIN. Only then does the application go to NSE." },
+  { icon: Send, t: 'Approve the UPI mandate', d: 'Your UPI app asks you to block the amount. Track the mandate, status and allotment here.' },
+];
+const safety = [
+  { icon: Lock, t: 'Your details stay on your device', d: 'Saved investors (PAN, demat, UPI) are kept in this browser only. IPOLagao gets them only inside an application you submit.' },
+  { icon: Fingerprint, t: 'A passkey before every apply', d: "Nothing goes to NSE until you confirm with your device's screen lock." },
+  { icon: ShieldCheck, t: 'Your bank holds the money', d: 'IPOLagao never takes your money. The bank blocks the amount and debits it only for shares allotted.' },
+  { icon: BadgeCheck, t: 'Straight to NSE', d: "Applications go to NSE's IPO platform through a registered exchange member." },
+];
+const faqs = [
+  ['What do I need to apply?', 'A Google account to sign in, and for each investor: an individual PAN (the 4th letter is P), a demat account (NSDL or CDSL) and a UPI ID.'],
+  ['How is the money paid?', 'You get a UPI mandate request in your UPI app. Approve it, and your bank blocks the amount. It is debited only for the shares allotted to you; the rest is released.'],
+  ['Retail or HNI: which category am I?', 'Bids up to ₹2 lakh are Retail and can be at cut-off. Bids above ₹2 lakh are HNI (non-institutional) and need a price. On SME IPOs the category is Individual. The server confirms the category from the amount.'],
+  ['Can I apply before the IPO opens?', 'Yes. A pre-apply is checked right away and sent to NSE when bidding opens. The UPI mandate arrives that day.'],
+  ['Does applying mean I get shares?', 'No. Allotment is decided by the registrar after the issue closes, often by lottery for retail. Check it under My applications or on the registrar\'s site.'],
+  ['Does IPOLagao tell me which IPO to buy?', 'No. IPOLagao does not give investment advice. Read the offer document before you apply.'],
+];
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Organization', name: 'IPOLagao', url: 'https://ipolagao.com', logo: 'https://ipolagao.com/assets/icon.png' },
+    { '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ],
+};
+---
+<Base title="IPOLagao" jsonLd={jsonLd}>
+  <section class="relative overflow-hidden">
+    <div aria-hidden="true" class="hero-grid pointer-events-none absolute inset-0"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute -top-40 right-[-10%] h-[520px] w-[720px] rounded-full bg-acc/15 blur-3xl"></div>
+    <div class="wrap relative grid grid-cols-[minmax(0,1fr)] items-center gap-12 py-14 md:py-20 lg:grid-cols-[1.05fr_1fr]">
+      <div>
+        <h1 class="text-[40px] leading-[1.05] md:text-[60px] font-bold tracking-[-0.03em]">
+          Apply for IPOs<br />with UPI, right<br />from your browser.
+        </h1>
+        <p class="mt-6 text-lg md:text-xl text-mut max-w-xl">
+          Every mainboard and SME IPO, live demand from NSE, and an application that goes straight to the exchange. For you and your family.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href="/ipos/?tab=open" class="btn-cta h-12 px-6 text-base">Apply for an IPO</a>
+          <a href="/ipos/" class="btn-ghost h-12 px-6 text-base">Explore IPOs</a>
+        </div>
+        <ul class="mt-8 flex flex-wrap gap-2 text-sm" aria-label="Highlights">
+          <li class="chip border border-line bg-surf/70 px-3 py-1.5 text-tx font-medium"><Users className="size-4 text-acc" aria-hidden="true" /> Whole family in one go</li>
+          <li class="chip border border-line bg-surf/70 px-3 py-1.5 text-tx font-medium"><Fingerprint className="size-4 text-acc" aria-hidden="true" /> Passkey before every apply</li>
+          <li class="chip border border-line bg-surf/70 px-3 py-1.5 text-tx font-medium"><Timer className="size-4 text-acc" aria-hidden="true" /> Live closing countdown</li>
+        </ul>
+        <div class="mt-6"><InstallApp client:idle compact /></div>
+        <p class="mt-4 text-sm text-mut flex items-center gap-2"><Smartphone className="size-4" aria-hidden="true" /> <span>Also on <a href={PLAY_URL} rel="noopener" class="text-acc hover:underline">Android</a>. Same account on both.</span></p>
+      </div>
+      <LiveBoard client:load initial={ipos} />
+    </div>
+  </section>
+
+  <div class="wrap mt-6">
+    <MarketOverview client:visible initial={ipos} />
+  </div>
+
+  <section class="wrap mt-24" aria-labelledby="tools-h">
+    <h2 id="tools-h" class="h-sec">Tools that make IPO season easier</h2>
+    <p class="mt-2 text-mut text-lg">Free, no sign-in needed. Built on live data from NSE.</p>
+    <div class="mt-8 grid gap-4 md:grid-cols-3">
+      {[
+        { href: '/planner/', icon: Calculator, t: 'Money planner', d: 'Tick IPOs, set lots and family members. See how much to keep in the bank, and the day it is released.' },
+        { href: '/compare/', icon: GitCompare, t: 'Compare IPOs', d: 'Up to three side by side: price, lot, minimum investment, issue size, dates and demand.' },
+        { href: '/calendar/', icon: CalendarDays, t: 'IPO calendar', d: 'Every opening, last day, allotment and listing for the next 30 days, in one month view.' },
+      ].map((t) => (
+        <a href={t.href} class="group card p-6 transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-acc/60">
+          <span class="grid size-11 place-items-center rounded-xl bg-tint text-acc"><t.icon className="size-5" aria-hidden="true" /></span>
+          <h3 class="mt-5 text-lg font-semibold group-hover:text-acc transition-colors">{t.t}</h3>
+          <p class="mt-1.5 text-mut text-[15px]">{t.d}</p>
+          <span class="mt-4 inline-block text-sm font-medium text-acc">{`Open ${t.t.toLowerCase()}`}</span>
+        </a>
+      ))}
+    </div>
+    <p class="mt-4 text-sm text-mut">Tip: press <kbd class="rounded border border-line px-1.5 py-0.5 text-xs">Ctrl K</kbd> or <kbd class="rounded border border-line px-1.5 py-0.5 text-xs">/</kbd> on any page to jump to an IPO.</p>
+  </section>
+
+  <section class="wrap mt-20 grid gap-6 lg:grid-cols-2" aria-label="Market data notes">
+    <div class="card p-6">
+      <h2 class="text-lg font-semibold">Subscription status</h2>
+      <p class="text-mut mt-2">Each open IPO's page shows demand by investor category (QIB, HNI, Retail) as NSE publishes it, with the time of the last update.</p>
+      <a href="/ipos/?tab=open" class="mt-4 inline-block text-acc hover:underline">See demand for open IPOs</a>
+    </div>
+    <div class="card p-6">
+      <h2 class="text-lg font-semibold">Grey market premium (GMP)</h2>
+      <p class="text-mut mt-2">GMP is unofficial, unregulated and not published by NSE, so we don't show it yet. We'll add it only from a source we can name.</p>
+    </div>
+  </section>
+
+  <section class="wrap mt-24" aria-labelledby="how-h">
+    <h2 id="how-h" class="h-sec">From the IPO list to your allotment</h2>
+    <ol class="mt-8 grid gap-4 md:grid-cols-4">
+      {steps.map((s, i) => (
+        <li class="card p-6">
+          <div class="flex items-center justify-between">
+            <s.icon className="size-6 text-acc" aria-hidden="true" />
+            <span class="num text-sm text-mut">Step {i + 1}</span>
+          </div>
+          <h3 class="mt-5 font-semibold text-lg">{s.t}</h3>
+          <p class="mt-2 text-mut text-[15px]">{s.d}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="wrap mt-24 grid gap-10 grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_1.4fr] items-start" aria-labelledby="safe-h">
+    <div>
+      <h2 id="safe-h" class="h-sec">Safe by design</h2>
+      <p class="mt-3 text-mut text-lg">The same rules as the IPOLagao app, in your browser.</p>
+      <img src="/assets/app/applied.png" alt="The Applied screen in the IPOLagao app, showing an application with its UPI mandate status" width="300" height="650" loading="lazy" class="mt-8 hidden lg:block w-[260px] rounded-[28px] border-[6px] border-surf2" />
+    </div>
+    <ul class="grid gap-4 sm:grid-cols-2">
+      {safety.map((s) => (
+        <li class="card p-6">
+          <s.icon className="size-6 text-acc" aria-hidden="true" />
+          <h3 class="mt-4 font-semibold">{s.t}</h3>
+          <p class="mt-1.5 text-mut text-[15px]">{s.d}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section id="faq" class="wrap mt-24 max-w-3xl" aria-labelledby="faq-h">
+    <h2 id="faq-h" class="h-sec">Questions</h2>
+    <div class="mt-6 divide-y divide-line border-y border-line">
+      {faqs.map(([q, a]) => (
+        <details class="group py-4">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-medium text-[17px] [&::-webkit-details-marker]:hidden">
+            {q}<span class="text-mut text-xl transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 text-mut">{a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <section class="wrap mt-24">
+    <div class="rounded-3xl bg-cta px-8 py-12 md:px-14 md:py-16 text-white flex flex-col md:flex-row md:items-center justify-between gap-8">
+      <div>
+        <h2 class="text-3xl md:text-4xl font-bold tracking-tight">Ready for the next IPO?</h2>
+        <p class="mt-2 text-white/80 text-lg">Sign in with Google and apply in under a minute.</p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <a href="/ipos/?tab=open" class="btn h-12 px-6 bg-white text-[#161616] hover:bg-white/90">Explore open IPOs</a>
+        <a href="/login/" class="btn h-12 px-6 border border-white/40 text-white hover:bg-white/10">Log in</a>
+      </div>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,92 @@
+---
+import { Moon, Sun, Search, Home, List, CalendarDays, LayoutDashboard, User } from 'lucide-react';
+import AccountButton from './AccountButton';
+import QuickSearch from './QuickSearch';
+import AlertsBell from './AlertsBell';
+
+const links = [
+  { href: '/ipos/', label: 'IPOs' },
+  { href: '/calendar/', label: 'Calendar' },
+  { href: '/planner/', label: 'Planner' },
+  { href: '/compare/', label: 'Compare' },
+  { href: '/allotment/', label: 'Allotment' },
+  { href: '/dashboard/', label: 'My applications' },
+];
+const tabs = [
+  { href: '/', label: 'Home', icon: Home },
+  { href: '/ipos/', label: 'IPOs', icon: List },
+  { href: '/calendar/', label: 'Calendar', icon: CalendarDays },
+  { href: '/dashboard/', label: 'Applied', icon: LayoutDashboard },
+  { href: '/profile/', label: 'Profile', icon: User },
+];
+const path = Astro.url.pathname;
+const active = (h: string) => (h === '/' ? path === '/' : path.startsWith(h));
+---
+<header class="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-md">
+  <div class="wrap flex h-16 items-center gap-4 lg:gap-6">
+    <a href="/" class="flex items-center gap-2.5 font-bold text-lg tracking-tight text-tx shrink-0">
+      <img src="/assets/icon.png" alt="" width="32" height="32" class="size-8 rounded-[9px]" />
+      IPOLagao
+    </a>
+    <nav aria-label="Main" class="hidden lg:flex items-center gap-0.5 text-[15px]">
+      {links.map((l) => (
+        <a
+          href={l.href}
+          aria-current={active(l.href) ? 'page' : undefined}
+          class:list={['rounded-lg px-3 py-2 transition-colors', active(l.href) ? 'text-tx bg-surf2' : 'text-mut hover:text-tx']}
+        >{l.label}</a>
+      ))}
+    </nav>
+    <div class="ml-auto flex items-center gap-2">
+      <button id="open-search" type="button" class="flex h-9 items-center gap-2 rounded-lg border border-line bg-surf px-3 text-sm text-mut hover:text-tx hover:border-mut cursor-pointer" aria-label="Search IPOs (Ctrl K)">
+        <Search className="size-4" aria-hidden="true" />
+        <span class="hidden md:inline">Search</span>
+        <kbd class="hidden md:inline rounded border border-line px-1 text-[11px]">Ctrl K</kbd>
+      </button>
+      <button id="lang" type="button" class="grid h-9 min-w-9 place-items-center rounded-lg border border-line px-2 text-sm font-semibold text-mut hover:text-tx cursor-pointer" aria-label="Switch language">
+        <span class="en-only" lang="hi">हिं</span><span class="hi-only">EN</span>
+      </button>
+      <button id="theme" type="button" class="grid size-9 place-items-center rounded-lg border border-line text-mut hover:text-tx cursor-pointer" aria-label="Switch light or dark theme">
+        <Sun className="size-[18px] theme-sun" aria-hidden="true" />
+        <Moon className="size-[18px] theme-moon" aria-hidden="true" />
+      </button>
+      <AlertsBell client:idle />
+      <AccountButton client:idle />
+    </div>
+  </div>
+  <QuickSearch client:idle />
+</header>
+
+<nav aria-label="Phone" class="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/90 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
+  <ul class="grid grid-cols-5">
+    {tabs.map((t) => (
+      <li>
+        <a href={t.href} aria-current={active(t.href) ? 'page' : undefined}
+          class:list={['flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', active(t.href) ? 'text-acc' : 'text-mut']}>
+          <t.icon className="size-5" aria-hidden="true" />{t.label}
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+<style>
+  :global([data-theme='dark']) .theme-sun { display: none; }
+  :global([data-theme='light']) .theme-moon { display: none; }
+</style>
+<script>
+  // Delegated once, so the buttons keep working after page transitions swap the header.
+  document.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('#theme')) {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('theme', next);
+      window.dispatchEvent(new Event('ipolagao:theme'));
+    }
+    if (t.closest('#lang')) {
+      localStorage.setItem('lang', document.documentElement.lang === 'hi' ? 'en' : 'hi');
+      location.reload();
+    }
+    if (t.closest('#open-search')) window.dispatchEvent(new Event('ipolagao:search'));
+  });
+</script>

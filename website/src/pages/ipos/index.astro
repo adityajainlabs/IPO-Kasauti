@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+import IpoExplorer from '../../components/ipo/IpoExplorer';
+import { buildIpos } from '../../lib/api/build';
+const ipos = await buildIpos();
+---
+<Base title="IPOs: open, upcoming and closed" description="Every mainboard and SME IPO in India: price band, lot size, minimum investment, dates and estimated listing. Search, filter and sort.">
+  <section class="wrap pt-10 md:pt-14">
+    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">IPOs</h1>
+    <p class="mt-2 text-mut text-lg max-w-2xl">Live from NSE's IPO platform. Open an IPO for its details, demand by investor category and to apply.</p>
+    <div class="mt-8">
+      <IpoExplorer client:load initial={ipos} />
+    </div>
+  </section>
+</Base>
