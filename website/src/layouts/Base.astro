@@ -106,7 +106,8 @@ const fullTitle = title === 'IPOLagao' ? 'IPOLagao: Apply for IPOs Online with U
         const t = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
         document.documentElement.dataset.theme = t;
         // Hindi: hide the page for a moment until it is translated (never longer than 1 s).
-        if (localStorage.getItem('lang') === 'hi') {
+        // (Not on /hi/ pages: their HTML is already Hindi, so there is nothing to wait for.)
+        if (localStorage.getItem('lang') === 'hi' && document.documentElement.lang !== 'hi') {
           document.documentElement.lang = 'hi';
           document.documentElement.dataset.pending = '';
           setTimeout(() => delete document.documentElement.dataset.pending, 1000);

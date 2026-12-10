@@ -1,5 +1,21 @@
-# IPOLagao: public pages are open to search engines and AI assistants.
-# Signed-in pages (apply, applications, profile, login) are private.
+# IPOLagao robots.txt
+# Public pages (IPO pages, guides, calendar, Hindi pages under /hi/) are open to search engines
+# and AI assistants, including AI training crawlers (GPTBot, Google-Extended, ClaudeBot, Applebot-Extended).
+# Signed-in pages and the API are private for every crawler.
+
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: Google-Extended
+User-agent: Applebot
+User-agent: Applebot-Extended
 User-agent: *
 Allow: /
 Disallow: /apply/

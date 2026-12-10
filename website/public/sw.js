@@ -2,7 +2,7 @@
 // - /api/*, login and other sites: never touched (always live, never cached).
 // - Built files (/_astro/, /assets/): cached after first use (their names change on every build).
 // - Pages: network first, so they are always fresh; the last copy is used only when offline.
-const VERSION = 'v2'; // bump when a file in /assets/ changes (its name stays the same)
+const VERSION = 'v3'; // bump when a file in /assets/ changes (its name stays the same)
 const STATIC = `static-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 

@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
 /* Fonts: the same files the app ships (Inter + Noto Sans Devanagari). */
-/* Fonts: variable WOFF2 split by script (unicode-range), so English pages fetch only Latin (~48 KB)
-   and the Devanagari file loads only when Hindi text is on screen. */
+/* Fonts: Inter as variable WOFF2 split by script (unicode-range); English pages fetch only Latin (~48 KB).
+   Hindi uses the phone's own Devanagari font (Noto Sans Devanagari on Android, Kohinoor on iPhone),
+   so Hindi pages download no extra font and show text at once. */
 @import '@fontsource-variable/inter';
-@import '@fontsource-variable/noto-sans-devanagari';
 
 /* Colour tokens copied from app/lib/theme.dart. Dark is the app's default. */
 :root, [data-theme="dark"] {
@@ -44,7 +44,7 @@
   --color-negbg: var(--negbg);
   --color-warn: var(--warn);
   --color-warnbg: var(--warnbg);
-  --font-sans: "Inter Variable", "Noto Sans Devanagari Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter Variable", "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", "Mangal", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --shadow-card: var(--shadow);
 }
 
