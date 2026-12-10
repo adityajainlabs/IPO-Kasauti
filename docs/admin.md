@@ -179,7 +179,10 @@ badhkar, aata hai. Wahi number NSE ko `applicationNumber` me aur har bid ke `rem
 ## 7. Admin dashboard (React, `admin/`)
 
 Browser ka dashboard: `admin/` (Vite + React + TypeScript). Login Google se (Supabase), phir `/me` ka
-`is_admin` dekhta hai. Chaar page: Applications (sab users ki), Users, IPOs (logo, website, series), Audit log.
+`is_admin` dekhta hai. Page (saaf paths, `#` nahi): `/overview`, `/applications` (`?ipo=`, `?user=`, `?open=<id>`), `/ipos`
+(logo, website, series), `/users`, `/jobs`, `/audit`, `/login`. Purana `#/ipos` jaisa link khulte hi `/ipos` ban jaata hai.
+Overview ke aankde browser me bante hain, `GET /admin/applications` ke sabse naye 1,000 rows se (alag stats endpoint abhi nahi).
+Rang `app/lib/theme.dart` ke `Pal` se (`admin/src/styles.css` ke upar), logo `admin/src/brand.tsx` + `admin/public/` ki icon files.
 
 ### `GET /api/v1/admin/applications?ipo_id=&user_id=&status=&q=&limit=50&offset=0`
 
@@ -228,6 +231,12 @@ aur teeno `VITE_*` build variables. Saath me:
   header deta hai; cookies nahi).
 - Supabase → Authentication → URL Configuration → Redirect URLs me `https://admin.ipolagao.com`.
 - Admin ka email `ADMIN_EMAILS` me.
+
+Seedha `/ipos` kholne ya refresh par 404 na aaye, iske liye host ko har anjaan path par `index.html` dena hota hai:
+`wrangler.jsonc` me `not_found_handling: "single-page-application"` yahi karta hai.
+
+Bina backend ke UI dekhna (nakli data, sirf dev; production build me nahi jaata):
+`VITE_MOCK=1 VITE_API_BASE=http://mock.local VITE_DEV_TOKEN=mock npm run dev`.
 
 Local me Google login ke bina: backend `APP_ENV=development` + `AUTH_DEV_TOKEN`, aur `.env.local` me
 `VITE_DEV_TOKEN` (sirf `npm run dev` me padha jaata hai, production build me nahi).

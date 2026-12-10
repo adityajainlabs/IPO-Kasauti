@@ -1,6 +1,7 @@
+import { History as HistoryIcon, Play, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, type JobCard, type JobRun, type JobRunList, type JobsOverview } from './api'
-import { Badge, ErrorBox, Page, num, when } from './ui'
+import { Badge, EmptyState, ErrorBox, Inspector, Page, Skeleton, confirmSheet, num, useListNav, when } from './ui'
 
 const TITLE: Record<string, string> = { sync: 'Sync', holidays: 'Holidays', allotment: 'Allotment' }
 const ABOUT: Record<string, string> = {
@@ -63,7 +64,7 @@ const Fact = ({ k, children }: { k: string; children: ReactNode }) => <div><dt>{
 export function Jobs() {
   const [o, setO] = useState<JobsOverview>()
   const [error, setError] = useState('')
-  const [ask, setAsk] = useState<JobCard>()
+  const [sel, setSel] = useState<JobRun | null>(null)
   const [starting, setStarting] = useState('')
   const [notice, setNotice] = useState<{ tone: 'pos' | 'neg' | ''; text: string }>()
   const watch = useRef<{ job: string; id: string } | undefined>(undefined)
@@ -99,7 +100,12 @@ export function Jobs() {
   }, [load, fast])
 
   async function run(c: JobCard) {
-    setAsk(undefined)
+    if (!(await confirmSheet({
+      title: `Run ${TITLE[c.job]} now?`,
+      body: CONFIRM[c.job],
+      note: `It runs in the background on the current NSE session and is written to the audit log. The same job cannot be run by hand again for ${span(o?.manual_cooldown_seconds ?? 300)}.`,
+      confirm: `Run ${TITLE[c.job]}`, cancel: 'Cancel',
+    }))) return
     setStarting(c.job)
     setNotice(undefined)
     try {
@@ -116,14 +122,36 @@ export function Jobs() {
   }
 
   return (
-    <Page title="Jobs" actions={<button onClick={() => void load()}>Refresh</button>}>
+    <Page title="Jobs"
+      actions={<button className="icon" onClick={() => void load()} aria-label="Refresh" title="Refresh"><RefreshCw size={16} /></button>}
+      inspector={sel && (
+        <Inspector label="Job run" title={`${TITLE[sel.job] ?? sel.job} run`} onClose={() => setSel(null)}>
+          <div className="row" style={{ marginBottom: 14 }}><Badge value={sel.status} /><span className="sub">{took(sel)}</span></div>
+          <dl className="kv">
+            <div><dt>Job</dt><dd>{TITLE[sel.job] ?? sel.job}</dd></div>
+            <div><dt>Trigger</dt><dd>{sel.trigger}</dd></div>
+            <div><dt>By</dt><dd>{sel.triggered_by ?? '—'}</dd></div>
+            <div><dt>Started (IST)</dt><dd>{when(sel.started_at)}</dd></div>
+            <div><dt>Finished (IST)</dt><dd>{when(sel.finished_at)}</dd></div>
+            <div><dt>Took</dt><dd>{took(sel)}</dd></div>
+            <div><dt>Run ID</dt><dd className="mono small">{sel.id}</dd></div>
+          </dl>
+          {sel.error && <><h3>Error</h3><div className="callout red"><div>{sel.error}</div></div></>}
+          <h3>Summary</h3>
+          {sel.summary ? <pre className="value">{JSON.stringify(sel.summary, null, 2)}</pre> : <p className="sub">No summary recorded.</p>}
+        </Inspector>
+      )}>
       <p className="sub lead">
         Background work that talks to NSE. Sync, Holidays and Allotment can be run by hand; they use the session that is already
         logged in. The reconciler and the queue sender only run on their own.
       </p>
       {error && <ErrorBox message={error} onRetry={() => void load()} />}
       {notice && <div className={`notice ${notice.tone}`} role="status">{notice.text}</div>}
-      {!o && !error && <p className="sub">Loading…</p>}
+      {!o && !error && (
+        <div className="tiles" aria-busy="true">
+          {Array.from({ length: 6 }, (_, i) => <section key={i} className="card tile"><Skeleton w="40%" h={16} /><p /><Skeleton h={12} /><p /><Skeleton h={12} /><p /><Skeleton w="70%" h={12} /></section>)}
+        </div>
+      )}
       {o && (
         <div className="tiles">
           {o.jobs.map((c) => {
@@ -134,7 +162,7 @@ export function Jobs() {
                 badge={c.running ? <Badge value="running" /> : c.last ? <Badge value={c.last.status} /> : <Badge value="none" label="never run" />}
                 action={c.manual && (
                   <span title={reason}>
-                    <button onClick={() => setAsk(c)} disabled={off}>{starting === c.job ? 'Starting…' : c.running ? 'Running…' : 'Run now'}</button>
+                    <button onClick={() => void run(c)} disabled={off}><Play size={14} />{starting === c.job ? 'Starting…' : c.running ? 'Running…' : 'Run now'}</button>
                   </span>
                 )}>
                 <Fact k="Last run">{c.last ? `${when(c.last.started_at)} · ${c.last.trigger}` : '—'}</Fact>
@@ -165,24 +193,8 @@ export function Jobs() {
         </div>
       )}
 
-      <History reloadKey={historyKey} />
+      <History reloadKey={historyKey} sel={sel} setSel={setSel} />
 
-      {ask && (
-        <div className="overlay center" onClick={() => setAsk(undefined)}>
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="runtitle" onClick={(e) => e.stopPropagation()}>
-            <h2 id="runtitle">Run {TITLE[ask.job]} now?</h2>
-            <p>{CONFIRM[ask.job]}</p>
-            <p className="sub">
-              It runs in the background on the current NSE session and is written to the audit log. The same job cannot be run by hand
-              again for {span(o?.manual_cooldown_seconds ?? 300)}.
-            </p>
-            <div className="row end">
-              <button onClick={() => setAsk(undefined)}>Cancel</button>
-              <button className="primary" onClick={() => void run(ask)}>Run {TITLE[ask.job]}</button>
-            </div>
-          </div>
-        </div>
-      )}
     </Page>
   )
 }
@@ -194,7 +206,7 @@ const dayStart = (d: string, addDays = 0) => {
   return t.toISOString()
 }
 
-function History({ reloadKey }: { reloadKey: number }) {
+function History({ reloadKey, sel, setSel }: { reloadKey: number; sel: JobRun | null; setSel: (r: JobRun | null) => void }) {
   const [f, setF] = useState({ job: '', status: '', from: '', to: '' })
   const [rows, setRows] = useState<JobRun[]>()
   const [next, setNext] = useState<string | null>(null)
@@ -223,6 +235,7 @@ function History({ reloadKey }: { reloadKey: number }) {
 
   useEffect(() => { void fetchPage(null) }, [fetchPage, reloadKey])
 
+  const nav = useListNav(rows?.map((r) => r.id) ?? [], sel?.id ?? null, (id) => setSel(rows?.find((r) => r.id === id) ?? null))
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((old) => ({ ...old, [k]: e.target.value }))
   return (
     <>
@@ -245,24 +258,28 @@ function History({ reloadKey }: { reloadKey: number }) {
         {(f.job || f.status || f.from || f.to) && <button className="link" onClick={() => setF({ job: '', status: '', from: '', to: '' })}>Clear filters</button>}
       </div>
       {error && <ErrorBox message={error} onRetry={() => void fetchPage(null)} />}
-      <div className="card tablewrap">
+      <div className="card tablewrap" aria-busy={loading}>
         <table>
           <thead><tr><th>Started (IST)</th><th>Job</th><th>Trigger</th><th>By</th><th className="r">Took</th><th>Status</th><th>Summary</th><th>Error</th></tr></thead>
           <tbody>
-            {rows?.map((r) => (
-              <tr key={r.id} className="static">
+            {rows?.map((r, n) => (
+              <tr key={r.id} {...nav.row(r.id, n)}>
                 <td className="nowrap">{when(r.started_at)}</td>
                 <td>{TITLE[r.job] ?? r.job}</td>
                 <td>{r.trigger}</td>
                 <td>{r.triggered_by ?? '—'}</td>
                 <td className="r nowrap">{took(r)}</td>
                 <td><Badge value={r.status} /></td>
-                <td className="wrap">{summary(r.summary)}</td>
-                <td className="wrap">{r.error ?? '—'}</td>
+                <td className="clip">{summary(r.summary)}</td>
+                <td className="clip">{r.error ?? '—'}</td>
               </tr>
             ))}
-            {rows?.length === 0 && <tr className="empty"><td colSpan={8}>No runs match these filters.</td></tr>}
-            {!rows && loading && <tr className="empty"><td colSpan={8}>Loading…</td></tr>}
+            {rows?.length === 0 && (
+              <tr className="static"><td colSpan={8}><EmptyState icon={<HistoryIcon size={24} />} title="No runs match" body="Try other filters." /></td></tr>
+            )}
+            {!rows && loading && Array.from({ length: 5 }, (_, i) => (
+              <tr key={i} className="static">{Array.from({ length: 8 }, (_, k) => <td key={k}><Skeleton w={k === 0 ? 120 : 60} /></td>)}</tr>
+            ))}
           </tbody>
         </table>
       </div>
