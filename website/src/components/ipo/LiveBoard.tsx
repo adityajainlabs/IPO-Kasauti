@@ -32,10 +32,10 @@ export default function LiveBoard({ initial }: { initial: IpoSummary[] }) {
             <a href={ipoHref(x)} className="flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-surf2 transition-colors">
               <IpoLogo x={x} size={40} />
               <div className="min-w-0 flex-1">
-                <div className="font-medium truncate">{x.company_name}</div>
-                <div className="text-sm text-mut num">{band(x.price_min, x.price_max)} · min {rupees(x.min_investment)}</div>
+                <div className="font-medium leading-snug line-clamp-2">{x.company_name}</div>
+                <div className="text-sm text-mut num">{band(x.price_min, x.price_max)}<span className="hidden sm:inline"> · min {rupees(x.min_investment)}</span></div>
               </div>
-              <div className="text-right shrink-0 w-28 text-sm">
+              <div className="text-right shrink-0 w-24 sm:w-28 text-sm">
                 {x.status === 'open' ? <Countdown x={x} bar /> : <span className="text-acc font-medium"><Countdown x={x} /></span>}
               </div>
             </a>

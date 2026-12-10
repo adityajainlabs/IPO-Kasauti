@@ -53,7 +53,7 @@ export async function signInWithGoogle(next = '/dashboard/') {
     return;
   }
   const redirectTo = new URL(next, location.origin).toString();
-  const { error } = await (await sb()).auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
+  const { error } = await (await sb()).auth.signInWithOAuth({ provider: 'google', options: { redirectTo, queryParams: { prompt: 'select_account' } } });
   if (error) throw error;
 }
 

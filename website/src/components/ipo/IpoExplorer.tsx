@@ -88,41 +88,41 @@ export default function IpoExplorer({ initial }: { initial: IpoSummary[] }) {
 
   return (
     <div>
-      <div role="tablist" aria-label="IPO status" className="flex gap-1 overflow-x-auto border-b border-line">
+      <div role="tablist" aria-label="IPO status" className="grid grid-cols-4 sm:flex sm:gap-1 overflow-x-auto border-b border-line">
         {TABS.map((t) => (
           <button
             key={t.k}
             role="tab"
             aria-selected={tab === t.k}
             onClick={() => setTab(t.k)}
-            className={`relative px-4 py-3 text-[15px] font-medium whitespace-nowrap cursor-pointer transition-colors ${tab === t.k ? 'text-tx' : 'text-mut hover:text-tx'}`}
+            className={`relative px-1 sm:px-4 py-3 text-sm sm:text-[15px] font-medium whitespace-nowrap cursor-pointer transition-colors ${tab === t.k ? 'text-tx' : 'text-mut hover:text-tx'}`}
           >
             {t.label}
-            <span className="ml-1.5 num text-xs text-mut">{counts[t.k] ?? 0}</span>
+            <span className="ml-1 sm:ml-1.5 num text-xs text-mut">{counts[t.k] ?? 0}</span>
             {tab === t.k && <span className="absolute inset-x-3 -bottom-px h-0.5 rounded bg-acc" />}
           </button>
         ))}
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <label className="relative flex-1 min-w-[220px]">
+        <label className="relative w-full sm:flex-1 sm:w-auto sm:min-w-[220px]">
           <span className="sr-only">Search IPOs</span>
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-mut" aria-hidden />
           <input className="field pl-10" placeholder="Search company or symbol" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <label className="sr-only" htmlFor="board">Board</label>
-        <select id="board" className="field w-auto" value={board} onChange={(e) => setBoard(e.target.value as typeof board)}>
+        <select id="board" className="field flex-1 min-w-0 sm:flex-none sm:w-auto" value={board} onChange={(e) => setBoard(e.target.value as typeof board)}>
           <option value="all">All boards</option>
           <option value="mainboard">Mainboard</option>
           <option value="sme">SME</option>
         </select>
         <label className="sr-only" htmlFor="sort">Sort by</label>
-        <select id="sort" className="field w-auto" value={sort} onChange={(e) => setSort(e.target.value)}>
+        <select id="sort" className="field flex-1 min-w-0 sm:flex-none sm:w-auto" value={sort} onChange={(e) => setSort(e.target.value)}>
           {Object.entries(SORTS).map(([k, s]) => (
             <option key={k} value={k}>Sort: {s.label}</option>
           ))}
         </select>
-        <div className="flex rounded-xl border border-line p-1" role="group" aria-label="View">
+        <div className="flex shrink-0 rounded-xl border border-line p-1" role="group" aria-label="View">
           {(['cards', 'table'] as const).map((v) => {
             const I = v === 'cards' ? LayoutGrid : List;
             return (

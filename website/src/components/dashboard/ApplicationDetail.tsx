@@ -61,8 +61,8 @@ export default function ApplicationDetail({ id, ipo, onClose, onChange }: { id: 
   const allotOpen = a && a.status === 'submitted' && !a.dry_run;
   return (
     <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}
-      className="m-auto w-[min(640px,calc(100vw-24px))] max-h-[90dvh] rounded-2xl border border-line bg-surf text-tx p-0 backdrop:bg-black/60" aria-labelledby="app-h">
-      <div className="p-6 md:p-8">
+      className="m-auto w-[min(640px,calc(100vw-24px))] max-h-[96dvh] sm:max-h-[90dvh] rounded-2xl border border-line bg-surf text-tx p-0 backdrop:bg-black/60" aria-labelledby="app-h">
+      <div className="p-5 md:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="app-h" className="text-xl font-semibold">{ipo?.company_name ?? a?.symbol ?? 'Application'}</h2>
@@ -79,69 +79,56 @@ export default function ApplicationDetail({ id, ipo, onClose, onChange }: { id: 
         {a && s && (
           <>
             {a.dry_run && <p className="mt-4 rounded-xl bg-warnbg text-warn px-4 py-2 text-sm font-medium">Test application: not sent to NSE.</p>}
-            <div className={`mt-5 rounded-xl px-4 py-3 ${toneCls[s.tone]}`}>
+            <div className={`mt-4 rounded-xl px-4 py-2.5 ${toneCls[s.tone]}`}>
               <div className="font-semibold">{s.label}</div>
               <div className="text-sm mt-0.5">{s.detail}</div>
             </div>
 
-            <ol className="mt-6 space-y-0" aria-label="Application progress">
+            {/* Steps side by side, so the whole dialog fits without scrolling. */}
+            <ol className="mt-5 grid grid-cols-4 gap-2" aria-label="Application progress">
               {steps(a).map((st, i, all) => (
-                <li key={i} className="flex gap-3">
-                  <div className="flex flex-col items-center">
-                    <span className={`grid size-6 place-items-center rounded-full ${st.bad ? 'bg-neg text-white' : st.done ? 'bg-pos text-white' : 'border-2 border-bar'}`}>
-                      {st.bad ? <X className="size-3.5" /> : st.done ? <Check className="size-3.5" /> : null}
-                    </span>
-                    {i < all.length - 1 && <span className={`w-0.5 flex-1 min-h-6 ${st.done ? 'bg-pos' : 'bg-bar'}`} />}
-                  </div>
-                  <div className="pb-5">
-                    <div className={st.done || st.bad ? 'font-medium' : 'text-mut'}>{st.label}</div>
-                    {'when' in st && st.when && <div className="text-xs text-mut">{dateTime(st.when as string)}</div>}
-                  </div>
+                <li key={i} className="relative text-center">
+                  {i < all.length - 1 && <span className={`absolute top-3 left-1/2 w-full h-0.5 ${st.done ? 'bg-pos' : 'bg-bar'}`} aria-hidden />}
+                  <span className={`relative mx-auto grid size-6 place-items-center rounded-full ${st.bad ? 'bg-neg text-white' : st.done ? 'bg-pos text-white' : 'border-2 border-bar bg-surf'}`}>
+                    {st.bad ? <X className="size-3.5" /> : st.done ? <Check className="size-3.5" /> : null}
+                  </span>
+                  <div className={`mt-1.5 text-xs leading-snug ${st.done || st.bad ? 'font-medium' : 'text-mut'}`}>{st.label}</div>
+                  {'when' in st && st.when && <div className="text-[11px] text-mut">{dateTime(st.when as string)}</div>}
                 </li>
               ))}
             </ol>
 
-            <dl className="grid grid-cols-2 gap-4 text-sm border-t border-line pt-5">
+            <dl className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3 text-sm border-t border-line pt-4">
               <div><dt className="text-mut">Amount</dt><dd className="num font-semibold">{rupees(a.amount)}</dd></div>
-              <div><dt className="text-mut">NSE category</dt><dd className="font-semibold">{a.ca_code}</dd></div>
               <div><dt className="text-mut">PAN</dt><dd className="num font-semibold">{a.pan_masked}</dd></div>
-              <div><dt className="text-mut">UPI</dt><dd className="font-semibold break-all">{a.upi ?? a.upi_masked}</dd></div>
               {a.nse.dp_verification && <div><dt className="text-mut">Demat check</dt><dd className="font-semibold capitalize">{a.nse.dp_verification}{a.nse.dp_ver_reason ? `: ${a.nse.dp_ver_reason}` : ''}</dd></div>}
-              {a.nse.checked_at && <div><dt className="text-mut">Last checked with NSE</dt><dd className="font-semibold">{dateTime(a.nse.checked_at)}</dd></div>}
+              <div className="col-span-2 sm:col-span-3"><dt className="text-mut">UPI</dt><dd className="font-semibold break-all">{a.upi ?? a.upi_masked}</dd></div>
+              <div className="col-span-2 sm:col-span-3">
+                <dt className="text-mut">{a.bids.length > 1 ? 'Bids' : 'Bid'}</dt>
+                {a.bids.map((b) => (
+                  <dd key={b.bid_no} className="font-semibold num">
+                    {`${num(b.quantity)} shares at ${b.at_cut_off ? 'cut-off' : rupees(b.price)}`}
+                    {b.bid_reference_number && <span className="font-normal text-mut">{` (NSE ref. ${b.bid_reference_number})`}</span>}
+                  </dd>
+                ))}
+              </div>
             </dl>
 
-            <table className="mt-5 w-full text-sm">
-              <caption className="text-left text-mut mb-1">Bids</caption>
-              <thead className="text-mut text-left"><tr><th className="py-1.5 font-medium">#</th><th className="py-1.5 font-medium text-right">Shares</th><th className="py-1.5 font-medium text-right">Price</th><th className="py-1.5 font-medium text-right">Amount</th><th className="py-1.5 font-medium text-right">NSE ref.</th></tr></thead>
-              <tbody>
-                {a.bids.map((b) => (
-                  <tr key={b.bid_no} className="border-t border-line">
-                    <td className="py-1.5">{b.bid_no}</td>
-                    <td className="py-1.5 text-right num">{num(b.quantity)}</td>
-                    <td className="py-1.5 text-right num">{b.at_cut_off ? 'Cut-off' : rupees(b.price)}</td>
-                    <td className="py-1.5 text-right num">{rupees(b.amount)}</td>
-                    <td className="py-1.5 text-right num text-mut">{b.bid_reference_number ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <div className="mt-6 rounded-xl bg-surf2 p-4">
-              <div className="font-medium">Allotment</div>
-              <p className="text-sm text-mut mt-1">
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-surf2 px-4 py-3 text-sm">
+              <span className="font-medium">Allotment</span>
+              <span className="text-mut">
                 {a.allotment.status === 'allotted' && `Allotted ${num(a.allotment.allotted_quantity)} shares at ${rupees(a.allotment.price)} (${rupees(a.allotment.amount)}).`}
                 {a.allotment.status === 'not_allotted' && 'Not allotted this time. The blocked amount is released by your bank.'}
                 {a.allotment.status === 'not_available' && 'Not out yet. It usually comes one working day after the IPO closes.'}
-              </p>
-              <p className="text-xs text-mut mt-2">Listing gain: coming soon, once we have real listing prices.</p>
+              </span>
               {allotOpen && a.allotment.status === 'not_available' && (
-                <button className="btn-ghost btn-sm mt-3" onClick={checkAllotment} disabled={!!busy}>
-                  {busy === 'allot' && <Loader2 className="size-4 animate-spin" />} Check allotment now
+                <button className="btn-ghost btn-sm" onClick={checkAllotment} disabled={!!busy}>
+                  {busy === 'allot' && <Loader2 className="size-4 animate-spin" />} Check now
                 </button>
               )}
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-3">
               {ipo && <a href={ipoHref(ipo)} className="btn-ghost btn-sm">IPO details</a>}
               {a.status === 'queued' && <button className="btn-ghost btn-sm text-neg" onClick={cancel} disabled={!!busy}>Cancel pre-application</button>}
             </div>

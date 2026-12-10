@@ -108,7 +108,7 @@ function EventList({ evs, empty }: { evs: CalendarDay['events']; empty: string }
         <li key={i}>
           <a href={`/ipos/${slugOf(e.symbol)}/`} className="flex items-center gap-3 py-2.5 hover:text-acc">
             <IpoLogo x={{ logo_url: e.logo_url, initials: e.initials ?? '', company_name: e.company_name }} size={32} />
-            <span className="flex-1 min-w-0 truncate font-medium">{e.company_name}</span>
+            <span className="flex-1 min-w-0 line-clamp-2 leading-snug font-medium">{e.company_name}</span>
             <span className={`chip ${EV[e.event].cls}`}>{EV[e.event].label}</span>
           </a>
         </li>

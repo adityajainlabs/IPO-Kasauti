@@ -90,7 +90,7 @@ export default function Planner({ initial }: { initial: IpoSummary[] }) {
                 <input type="checkbox" checked={p.on} onChange={(e) => set(x, { on: e.target.checked })} className="accent-[var(--acc)] size-5 cursor-pointer" aria-label={`Include ${x.company_name}`} />
                 <IpoLogo x={x} size={40} />
                 <div className="flex-1 min-w-0">
-                  <a href={ipoHref(x)} className="font-semibold hover:text-acc truncate block">{x.company_name}</a>
+                  <a href={ipoHref(x)} className="font-semibold hover:text-acc line-clamp-2 leading-snug">{x.company_name}</a>
                   <div className="text-sm text-mut"><Countdown x={x} /> · {`${rupees(x.price_max! * x.lot_size!)} a lot`}</div>
                 </div>
                 <div className="text-right num font-semibold hidden sm:block">{p.on ? rupees(amountOf(x)) : ''}</div>

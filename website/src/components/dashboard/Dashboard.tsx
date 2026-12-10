@@ -60,7 +60,7 @@ function Inner({ name }: { name: string | null }) {
     (t: Tokens) => ({
       type: 'doughnut' as const,
       data: { labels: byStatus.map(([k]) => k), datasets: [{ data: byStatus.map(([, v]) => v), backgroundColor: [t.acc, t.pos, t.bar, t.mut, t.cta, t.tx], borderColor: t.surf, borderWidth: 3 }] },
-      options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'right' as const, labels: { boxWidth: 10, color: t.tx } } } },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: (innerWidth < 640 ? 'bottom' : 'right') as 'bottom' | 'right', labels: { boxWidth: 10, color: t.tx } } } },
     }),
     [byStatus],
   );
@@ -98,7 +98,7 @@ function Inner({ name }: { name: string | null }) {
         </dl>
         <div className="card p-5">
           <h2 className="font-semibold">By status</h2>
-          {apps === null ? <div className="skel h-40 mt-3" /> : byStatus.length ? <div className="mt-3"><Chart config={config} label={byStatus.map(([k, v]) => `${k}: ${v}`).join(', ')} height={160} /></div> : <p className="mt-3 text-mut text-sm">No applications yet.</p>}
+          {apps === null ? <div className="skel h-40 mt-3" /> : byStatus.length ? <div className="mt-3"><Chart config={config} label={byStatus.map(([k, v]) => `${k}: ${v}`).join(', ')} height={typeof innerWidth !== 'undefined' && innerWidth < 640 ? 230 : 160} /></div> : <p className="mt-3 text-mut text-sm">No applications yet.</p>}
         </div>
       </div>
 
@@ -120,7 +120,31 @@ function Inner({ name }: { name: string | null }) {
               {filter === 'all' ? <a href="/ipos/?tab=open" className="text-acc hover:underline">Find an open IPO to apply</a> : 'Try another filter.'}
             </Empty>
           ) : (
-            <div className="card overflow-x-auto">
+            <>
+            {/* Phones: one card per application instead of a wide table. */}
+            <ul className="sm:hidden card divide-y divide-line">
+              {rows.map((a) => {
+                const s = statusText(a);
+                const x = ipoOf(a.ipo_id);
+                return (
+                  <li key={a.id}>
+                    <button className="flex w-full items-start gap-3 p-4 text-left cursor-pointer" onClick={() => setOpen(a.id)}>
+                      {x && <IpoLogo x={x} size={36} />}
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium leading-snug">{x?.company_name ?? a.symbol}</span>
+                        <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className={`chip ${toneCls[s.tone]}`}>{s.label}</span>
+                          {a.dry_run && <span className="chip bg-warnbg text-warn">Test</span>}
+                        </span>
+                        <span className="mt-1.5 block text-xs text-mut num">{a.pan_masked} · {day(a.created_at.slice(0, 10))}</span>
+                      </span>
+                      <span className="num font-semibold whitespace-nowrap">{rupees(a.amount)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden sm:block card overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-mut"><tr className="border-b border-line">
                   <th className="px-4 py-3 font-medium">IPO</th><th className="px-4 py-3 font-medium">Status</th>
@@ -150,6 +174,7 @@ function Inner({ name }: { name: string | null }) {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       </section>
@@ -168,7 +193,7 @@ function Inner({ name }: { name: string | null }) {
                   <li key={w.id} className="card p-4 flex items-center gap-3">
                     {x && <IpoLogo x={x} size={36} />}
                     <a href={ipoHref(w)} className="flex-1 min-w-0 hover:text-acc">
-                      <span className="block font-medium truncate">{w.name}</span>
+                      <span className="block font-medium leading-snug line-clamp-2">{w.name}</span>
                       <span className="text-sm text-mut">{x ? whenLine(x) : w.symbol}</span>
                     </a>
                     {x && <StatusBadge s={x.status} />}

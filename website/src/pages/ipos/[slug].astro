@@ -53,20 +53,21 @@ const jsonLd = {
   <div class="wrap pt-8">
     <nav aria-label="Breadcrumb" class="text-sm text-mut"><a href="/ipos/" class="hover:text-tx">IPOs</a> <span aria-hidden="true">/</span> <span class="text-tx">{x.symbol}</span></nav>
 
+    <header class="mt-6 relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-tint via-surf to-surf p-5 md:p-8 flex items-start gap-4">
+      <IpoLogo x={x} size={64} />
+      <div>
+        <h1 class="text-2xl md:text-[34px] font-bold tracking-tight leading-tight">{x.company_name}</h1>
+        <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-mut">
+          <BoardBadge b={x.board} />
+          <span>{x.symbol}</span>
+          {x.website && <a href={x.website} rel="noopener nofollow" class="text-acc hover:underline">Company website</a>}
+          {x.rhp_url && <a href={x.rhp_url} rel="noopener nofollow" class="text-acc hover:underline">Offer document (RHP)</a>}
+        </div>
+      </div>
+    </header>
+
     <div class="mt-6 grid gap-8 grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_360px]">
       <div class="min-w-0 space-y-6">
-        <header class="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-tint via-surf to-surf p-6 md:p-8 flex items-start gap-4">
-          <IpoLogo x={x} size={64} />
-          <div>
-            <h1 class="text-2xl md:text-[34px] font-bold tracking-tight leading-tight">{x.company_name}</h1>
-            <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-mut">
-              <BoardBadge b={x.board} />
-              <span>{x.symbol}</span>
-              {x.website && <a href={x.website} rel="noopener nofollow" class="text-acc hover:underline">Company website</a>}
-              {x.rhp_url && <a href={x.rhp_url} rel="noopener nofollow" class="text-acc hover:underline">Offer document (RHP)</a>}
-            </div>
-          </div>
-        </header>
 
         <section class="card p-6" aria-labelledby="dates-h">
           <h2 id="dates-h" class="text-lg font-semibold mb-5">Important dates</h2>
@@ -119,14 +120,15 @@ const jsonLd = {
         />
       </div>
 
-      <aside class="space-y-6 lg:sticky lg:top-24 self-start order-first lg:order-none">
-        <div id="apply-box" class="card p-6">
+      <!-- Phones: apply box right under the name, calculator at the end. -->
+      <aside class="contents lg:block lg:space-y-6 lg:sticky lg:top-24 lg:self-start">
+        <div id="apply-box" class="card p-6 order-first lg:order-none">
           <div class="text-sm text-mut">Price band</div>
           <div class="num text-3xl font-bold mt-1">{band(x.price_min, x.price_max)}</div>
           <div class="num text-sm text-mut mt-1">{x.lot_size ?? '—'} shares per lot · min. {rupees(x.min_investment)}</div>
           <div class="mt-5"><IpoActions client:load initial={x} /></div>
         </div>
-        <div class="card p-6">
+        <div class="card p-6 order-last lg:order-none">
           <h2 class="text-lg font-semibold mb-4">Investment calculator</h2>
           <Calculator client:visible x={x} canApply={canApply} />
         </div>

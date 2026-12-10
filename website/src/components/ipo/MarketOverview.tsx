@@ -116,7 +116,7 @@ export default function MarketOverview({ initial }: { initial: IpoSummary[] }) {
               <li key={x.id}>
                 <a href={ipoHref(x)} className="flex items-center gap-3 py-3 hover:text-acc">
                   <IpoLogo x={x} size={36} />
-                  <span className="flex-1 min-w-0"><span className="block font-medium truncate">{x.company_name}</span><span className="text-sm text-mut num">{band(x.price_min, x.price_max)}</span></span>
+                  <span className="flex-1 min-w-0"><span className="block font-medium leading-snug line-clamp-2">{x.company_name}</span><span className="text-sm text-mut num">{band(x.price_min, x.price_max)}</span></span>
                   <span className="text-sm text-acc whitespace-nowrap"><Countdown x={x} /></span>
                 </a>
               </li>

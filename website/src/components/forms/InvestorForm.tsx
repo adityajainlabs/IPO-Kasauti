@@ -30,14 +30,14 @@ export default function InvestorForm({ start, onDone, onCancel }: { start?: Inve
     onDone(clean);
   };
 
-  const F = ({ k, label, hint, ...rest }: { k: keyof Investor; label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
+  const F = ({ k, label, hint, className = '', ...rest }: { k: keyof Investor; label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
     <div>
       <label htmlFor={`inv-${k}`} className="label">{label}</label>
       <input
         id={`inv-${k}`}
-        className={`field ${errs[k] ? '!border-neg' : ''}`}
+        className={`field ${className} ${errs[k] ? '!border-neg' : ''}`}
         value={(p[k] as string) ?? ''}
-        onChange={(e) => set(k, e.target.value)}
+        onChange={(e) => set(k, k === 'pan' ? e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') : e.target.value)}
         aria-invalid={!!errs[k]}
         aria-describedby={errs[k] ? `inv-${k}-err` : hint ? `inv-${k}-hint` : undefined}
         autoComplete="off"
@@ -51,7 +51,7 @@ export default function InvestorForm({ start, onDone, onCancel }: { start?: Inve
   return (
     <form onSubmit={save} noValidate className="grid gap-4 sm:grid-cols-2">
       {F({ k: 'name', label: 'Name as on PAN', placeholder: 'Asha Verma' })}
-      {F({ k: 'pan', label: 'PAN', placeholder: 'ABCPE1234F', maxLength: 10, className: 'uppercase', hint: 'Individual PAN: the 4th letter is P.' })}
+      {F({ k: 'pan', label: 'PAN', placeholder: 'ABCPE1234F', maxLength: 10, autoCapitalize: 'characters', className: 'font-semibold tracking-[0.2em] placeholder:tracking-[0.2em] placeholder:font-normal' })}
       <fieldset className="sm:col-span-2">
         <legend className="label">Demat account</legend>
         <div className="flex gap-2">

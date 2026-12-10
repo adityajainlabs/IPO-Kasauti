@@ -485,7 +485,7 @@ export const HI: Record<string, string> = {
   'Checked by the server but not sent to NSE (test mode). No UPI mandate will come.': 'सर्वर ने जाँचा, पर NSE को नहीं भेजा (टेस्ट मोड)। कोई UPI मैंडेट नहीं आएगा।',
   'Application created': 'आवेदन बना',
   'Accepted by NSE': 'NSE ने लिया',
-  'UPI mandate approved, money blocked': 'UPI मैंडेट मंज़ूर, पैसा ब्लॉक',
+  'Money blocked via UPI': 'UPI से पैसा ब्लॉक',
   'Not allotted': 'अलॉट नहीं हुआ',
 
   // Dashboard
@@ -520,6 +520,7 @@ export const HI: Record<string, string> = {
   'Not out yet. It usually comes one working day after the IPO closes.': 'अभी नहीं आया। आमतौर पर IPO बंद होने के एक कामकाजी दिन बाद आता है।',
   'Listing gain: coming soon, once we have real listing prices.': 'लिस्टिंग लाभ: जल्द आएगा, जब असली लिस्टिंग प्राइस मिलेंगे।',
   'Check allotment now': 'अभी अलॉटमेंट देखें',
+  'Check now': 'अभी देखें',
   'Allotment is not out yet': 'अलॉटमेंट अभी नहीं आया',
   'Allotment updated': 'अलॉटमेंट अपडेट हुआ',
   'IPO details ': 'IPO विवरण',
@@ -638,6 +639,9 @@ export const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Allotted: (.+)$/, (n) => `अलॉट हुआ: ${n}`],
   [/^(\d+) shares for (.+)\.$/, (q, p) => `${p} को ${q} शेयर।`],
   [/^Allotted (\d+) shares$/, (q) => `${q} शेयर अलॉट हुए`],
+  [/^([\d,]+) shares at cut-off$/, (q) => `कट-ऑफ़ पर ${q} शेयर`],
+  [/^([\d,]+) shares at (₹.+)$/, (q, p) => `${p} पर ${q} शेयर`],
+  [/^ \(NSE ref\. (.+)\)$/, (r) => ` (NSE रेफ़. ${r})`],
   [/^Allotted ([\d,]+) shares at (.+) \((.+)\)\.$/, (q, p, a) => `${p} पर ${q} शेयर अलॉट हुए (${a})।`],
   [new RegExp(`^Saved and checked\\. Goes to NSE when bidding opens(?: on ${M})?; the UPI mandate comes that day\\.$`), (d) => `सेव और जाँच हो गई। बोली खुलने पर${d ? ` (${d})` : ''} NSE को जाएगा; UPI मैंडेट उसी दिन आएगा।`],
   [/^Money blocked(?:: (.+))?\. Wait for allotment\.$/, (a) => `पैसा ब्लॉक${a ? `: ${a}` : ''}। अलॉटमेंट का इंतज़ार करें।`],

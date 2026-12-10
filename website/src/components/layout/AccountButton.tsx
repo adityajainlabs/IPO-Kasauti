@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LayoutDashboard, LogOut, User } from 'lucide-react';
-import { profileOf, signOut } from '../../lib/auth/session';
+import { profileOf, signInWithGoogle, signOut } from '../../lib/auth/session';
 import { useSession } from '../../lib/auth/useSession';
 
 export default function AccountButton() {
@@ -22,9 +22,13 @@ export default function AccountButton() {
   if (s === undefined) return <div className="h-9 w-20 skel" aria-hidden />;
   if (!s)
     return (
-      <a href={`/login/?next=${encodeURIComponent(location.pathname)}`} className="btn-cta btn-sm">
+      <button
+        type="button"
+        className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-cta px-3 text-sm font-semibold text-white hover:bg-cta-h cursor-pointer"
+        onClick={() => signInWithGoogle(location.pathname + location.search).catch(() => location.assign(`/login/?next=${encodeURIComponent(location.pathname)}`))}
+      >
         Log in
-      </a>
+      </button>
     );
   const p = profileOf(s);
   const initial = (p?.name ?? p?.email ?? '?').trim()[0]?.toUpperCase();

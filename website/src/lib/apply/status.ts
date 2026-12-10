@@ -60,7 +60,7 @@ export function steps(a: Application) {
   return [
     { label: 'Application created', done: true, when: a.created_at },
     { label: a.status === 'queued' ? `Goes to NSE ${a.queued_for ? day(a.queued_for) : 'when bidding opens'}` : 'Accepted by NSE', done: sentOk || sent, bad: a.status === 'failed' },
-    { label: 'UPI mandate approved, money blocked', done: paid, bad: a.nse.payment_state === 'failed' },
+    { label: 'Money blocked via UPI', done: paid, bad: a.nse.payment_state === 'failed' },
     { label: allot ? (a.allotment.status === 'allotted' ? `Allotted ${a.allotment.allotted_quantity} shares` : 'Not allotted') : 'Allotment', done: allot, bad: a.allotment.status === 'not_allotted' },
   ];
 }
