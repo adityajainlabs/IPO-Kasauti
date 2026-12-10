@@ -299,7 +299,7 @@ Galti par `nse_error` (eIPO ka message, bina secret) ya `error` (DB ka varnan) d
 Schedule env se (`api.env`, IST, roz, phir restart): `JOBS_SYNC_AT=09:00,18:00`, `JOBS_ALLOTMENT_AT=09:00,20:00`.
 Dono ek hi waqt par hon to bhi ek ke baad ek, usi session se (login ek hi). Reconciler (har 2 min) aur
 queue sender apne alag loop me hain; ye env unhe nahi chhuta. Galat value = API start nahi hoti.
-Local `backend-go/.env` me bhi yahi do keys rakho: `deploy/push-env.ps1 -Upload` `api.env` wahin se dobara banata hai, na hon to schedule default par laut jaata hai.
+Env file bhejna: `deploy/push-env.ps1 -Compare -Files api` pehle sirf key ke naam dikhata hai (kya badlega), `-Upload -Files api` wahi dikha kar "yes" maangta hai, backup leta hai aur bhejta hai (restart nahi karta). Jo file `-Files` me nahi, wo nahi jaati. `APPLY_*`, `CANCEL_*`, `QUEUE_*`, `JOBS_*`, `ADMIN_EMAILS`, `CORS_ALLOW_ORIGINS`, `LOG_LEVEL` aur callback password par server ki value rehti hai; local `.env` se badalna ho to `-TakeLocal JOBS_ALLOTMENT_AT` jaise naam do.
 
 Env khaali ho to default (IST, `Asia/Kolkata`), purane timers jaisa:
 - **sync:** Mon–Fri 09:00–17:30 har 30 min aur 18:00; roz 08:00 aur 20:00. `--skip-subscription` jaisa.
