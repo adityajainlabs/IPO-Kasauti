@@ -194,7 +194,7 @@ Ek application, uski `bids` (NSE bid reference, remark) aur `events` (aakhri 100
 
 ### `POST /api/v1/admin/applications/{id}/refresh`
 
-Is application ko NSE se dobara poochho (`transactions/fetch`, wahi 30 s throttle jo user ke GET me):
+Is application ko NSE se dobara poochho (`transactions/fetch`; ek application par ek minute me ek baar, section 9):
 DP check, UPI flags aur status taaza. Jawab = taaza detail. Apply band ho to 503 `apply_disabled`.
 
 ### `POST /api/v1/admin/applications/{id}/cancel`
@@ -277,3 +277,43 @@ nahi jaati. `GET /api/v1/admin/ipos` ki har row me `logo_url` aur `company_websi
 
 `admin_audit_log` me `ipo.logo.insert | update` aur `ipo.website.insert | update`, purani aur nayi
 value ke saath (DB trigger, usi transaction me). Table Editor se badlein to `admin_email` = `db:<role>`.
+
+## 9. Jobs (`JOBS_ENABLED=true`, migration `20261217000000`)
+
+Sync, holidays aur allotment ka har run `public.job_runs` me darj hota hai (schedule ho ya manual):
+`running` → `success` / `failed` / `skipped`, `summary` (ginti) aur `error` (secret-free, URL ki query
+kati hui, 500 akshar tak). API restart par bachi `running` rows `failed` ("interrupted") ho jaati hain.
+90 din se purani rows (aur `nse_session_log`) sync ke ant me hatti hain. `JOBS_ENABLED` na ho to
+teeno endpoint 503 `jobs_disabled`.
+
+### `GET /api/v1/admin/jobs`
+
+`jobs[]`: `sync`, `holidays`, `allotment` ke cards (`running`, `schedule`, `next_at`, `last` run,
+`cooldown_seconds`, `blocked` = `running` / `busy` / `cooldown` / `nse_login_failed` / khaali).
+`holidays` ka apna schedule nahi: wo sync ke saath din me ek baar aati hain; manual run unhe dobara laata hai.
+`reconciler`: `watching` (applications jinka final haal abhi nahi), aakhri tick. `queue`: `queued`,
+`next_send_on`. `session`: `last_login_at`, `logins_today` (IST), `failures_24h` (sirf jaankari),
+`failure_counter` (nseguard ki counter file) aur `manual_blocked`. Token ya login ID kabhi nahi.
+
+### `GET /api/v1/admin/jobs/runs?job=&status=&from=&to=&limit=50&cursor=`
+
+Itihaas, naya pehle. `from`/`to` RFC 3339. `next_cursor` null = aakhri panna.
+
+### `POST /api/v1/admin/jobs/{job}/run`
+
+Sirf `sync`, `holidays`, `allotment`; 202 aur `run_id` turant, kaam background me, API ke chalu NSE
+session se (naya login tabhi jab session ho hi na). Inkaar:
+
+| HTTP | code | kab |
+|---|---|---|
+| 400 | `job_not_manual` | `queue`, `reconciler` ya anjaan job |
+| 423 | `nse_login_failed` | nseguard ki failed-login counter file > 0 (ya padhi na jaaye) |
+| 409 | `job_running` | koi bhi job chal raha hai (ek waqt me ek hi; schedule bhi isi taale se) |
+| 429 | `job_cooldown` | isi job ka pichhla manual run `JOBS_MANUAL_COOLDOWN` (default 5m) ke andar; `details.retry_after_seconds` |
+
+Har safal trigger par audit row `job.run` (`new_value` = job), run se theek pehle; audit na likhe to run nahi.
+
+### `POST /api/v1/admin/applications/{id}/refresh`
+
+Ab ek application par ek minute me ek baar (429 `refresh_cooldown`, `details.retry_after_seconds`) aur
+audit row `application.refresh`.

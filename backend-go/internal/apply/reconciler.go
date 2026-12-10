@@ -46,6 +46,24 @@ func (s *Service) ReconcileTick(ctx context.Context) (checked, settled int, err 
 	return checked, settled, nil
 }
 
+// tickInfo: aakhri background reconcile tick (admin Jobs page).
+type tickInfo struct {
+	at               time.Time
+	checked, settled int
+}
+
+// LastReconcileTick: aakhri safal background tick. ok=false = is process me abhi tak koi nahi.
+func (s *Service) LastReconcileTick() (at time.Time, checked, settled int, ok bool) {
+	if s == nil {
+		return time.Time{}, 0, 0, false
+	}
+	t := s.lastTick.Load()
+	if t == nil {
+		return time.Time{}, 0, 0, false
+	}
+	return t.at, t.checked, t.settled, true
+}
+
 // StartReconciler: background loop. stop() loop band karta hai aur uske khatam hone tak rukta
 // hai (beech ka fetch context ke saath ruk jaata hai). Dry run / every <= 0 = kuch nahi.
 func (s *Service) StartReconciler(every time.Duration) (stop func()) {
@@ -64,6 +82,9 @@ func (s *Service) StartReconciler(every time.Duration) (stop func()) {
 				return
 			case <-t.C:
 				checked, settled, err := s.ReconcileTick(ctx)
+				if err == nil {
+					s.lastTick.Store(&tickInfo{at: s.now(), checked: checked, settled: settled})
+				}
 				switch {
 				case err != nil && ctx.Err() == nil:
 					s.log().WarnContext(ctx, "background reconcile: db error", "error_type", errType(err))

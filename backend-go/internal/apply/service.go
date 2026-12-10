@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
@@ -46,6 +47,7 @@ type Service struct {
 	DryRun         bool
 	Prefix         string
 	MaxAmountPaise int64
+	lastTick       atomic.Pointer[tickInfo]
 	CancelEnabled  bool
 	// CancelOnlySimple: NSE cancel sirf ek cut-off bid wali application ka.
 	CancelOnlySimple bool

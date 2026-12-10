@@ -2,6 +2,7 @@ package ipsync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -273,4 +274,47 @@ func (s Summary) Report() []string {
 		out = append(out, "  registrar mapping nahi (registrars me jodo): "+strings.Join(s.UnmappedRegistrars, ", "))
 	}
 	return out
+}
+
+// ErrNoHolidayTable: nse_holidays table hi nahi (migration 20261210000100 nahi lagi).
+var ErrNoHolidayTable = errors.New("nse_holidays table nahi (migration 20261210000100 lagao)")
+
+// RunHolidays: sirf chhuttiyan (admin ka manual run). Sync jaisa hi lock aur session; aaj pehle
+// aa chuki hon to bhi dobara laata hai, phir anumaanit tareekhein nikaalta hai. NSE call fail =
+// error (purani chhuttiyan jaisi thi waisi).
+func RunHolidays(ctx context.Context, tx pgx.Tx, nse NSE, opt Options) (Summary, error) {
+	var sum Summary
+	today := TodayIST(opt.Now)
+	if err := lock(ctx, tx); err != nil {
+		return sum, err
+	}
+	holTable, _, err := holidaysState(ctx, tx, today)
+	if err != nil {
+		return sum, err
+	}
+	if !holTable {
+		return sum, ErrNoHolidayTable
+	}
+	if err := nse.Login(ctx); err != nil {
+		return sum, err
+	}
+	from, to := today.AddDate(0, 0, -HolidayPast), today.AddDate(0, 0, HolidayAhead)
+	holidays, err := nse.Holidays(ctx, from, to)
+	if err != nil {
+		sum.HolidaysFailed = true
+		return sum, err
+	}
+	if sum.HolidaysFetched, sum.HolidaysBad, err = saveHolidays(ctx, tx, holidays, from, to, opt.Now); err != nil {
+		return sum, err
+	}
+	h, total, err := loadHolidays(ctx, tx)
+	if err != nil {
+		return sum, err
+	}
+	if total == 0 {
+		sum.EstimatesSkipped = true
+		return sum, nil
+	}
+	sum.EstimatesChanged, err = refreshEstimates(ctx, tx, h, today)
+	return sum, err
 }

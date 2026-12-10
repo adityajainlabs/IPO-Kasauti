@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -32,7 +33,13 @@ type Service struct {
 	Actions       AppActions // nil = apply band (refresh/cancel 503)
 	DefaultPrefix string
 	Logos         LogoStore // nil = STORAGE_* nahi (logo upload 503)
+	Jobs          JobsAPI   // nil = JOBS_ENABLED nahi (503 jobs_disabled)
 	Log           *slog.Logger
+	// Now: tests ke liye. nil = asli ghadi.
+	Now func() time.Time
+
+	refreshMu sync.Mutex
+	refreshAt map[string]time.Time
 }
 
 func (s *Service) log() *slog.Logger {
@@ -210,6 +217,7 @@ func Register(protected huma.API, svc func() *Service, isAdmin func(email string
 
 	registerApplications(g, service)
 	registerBranding(g, service)
+	registerJobs(g, service)
 
 	huma.Register(g, huma.Operation{
 		OperationID: "admin-list-ipos", Method: http.MethodGet, Path: "/ipos",

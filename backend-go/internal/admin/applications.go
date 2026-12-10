@@ -145,7 +145,7 @@ func (s *PGStore) LogAction(ctx context.Context, by, action, ipoID, value string
 	ctx, cancel := s.ctx(ctx)
 	defer cancel()
 	_, err := s.Pool.Exec(ctx, `insert into public.admin_audit_log (admin_email, action, ipo_id, new_value)
-		values ($1, $2, $3::uuid, $4)`, by, action, ipoID, value)
+		values ($1, $2, nullif($3, '')::uuid, $4)`, by, action, ipoID, value)
 	return err
 }
 
@@ -353,7 +353,7 @@ func registerApplications(g huma.API, service func() (*Service, error)) {
 	action := func(name, summary string, run func(ctx context.Context, s *Service, st AppStore, d *AppDetail) error) {
 		huma.Register(g, huma.Operation{
 			OperationID: "admin-" + name + "-application", Method: http.MethodPost, Path: "/applications/{id}/" + name,
-			Summary: summary, Errors: []int{http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
+			Summary: summary, Errors: []int{http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
 		}, func(ctx context.Context, in *getAppInput) (*getAppOutput, error) {
 			s, st, err := apps()
 			if err != nil {
@@ -382,8 +382,17 @@ func registerApplications(g huma.API, service func() (*Service, error)) {
 			return &getAppOutput{CacheControl: noStore, Body: apierr.Envelope[AppDetail]{Data: *d}}, nil
 		})
 	}
-	action("refresh", "Re-check one application with NSE (at most once in 30 seconds)",
-		func(ctx context.Context, s *Service, _ AppStore, d *AppDetail) error {
+	action("refresh", "Re-check one application with NSE (at most once a minute per application)",
+		func(ctx context.Context, s *Service, st AppStore, d *AppDetail) error {
+			if wait := s.refreshWait(d.ID); wait > 0 {
+				return apierr.New(http.StatusTooManyRequests, "refresh_cooldown",
+					"This application was refreshed a moment ago. Try again in "+humanWait(wait)+".",
+					map[string]any{"retry_after_seconds": waitSeconds(wait)})
+			}
+			u, _ := auth.FromContext(ctx)
+			if err := st.LogAction(ctx, u.Email, "application.refresh", d.IPOID, d.ApplicationNumber); err != nil {
+				return s.dbErr(ctx, "audit refresh", err)
+			}
 			return s.Actions.RefreshFor(ctx, d.UserID, d.ID)
 		})
 	action("cancel", "Cancel an application on the user's behalf (queued: at once; at NSE: needs CANCEL_ENABLED)",

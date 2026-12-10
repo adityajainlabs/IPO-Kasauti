@@ -296,7 +296,7 @@ journalctl -u ipo-api --since "5 min ago" | grep -E "JOBS_ENABLED|job scheduled"
 Har run ka nateeja: `journalctl -u ipo-api | grep -E '"job (done|failed)"|sync:|allotment'`.
 Galti par `nse_error` (eIPO ka message, bina secret) ya `error` (DB ka varnan) dikhta hai.
 
-Schedule env se (`api.env`, IST, roz, phir restart): `JOBS_SYNC_AT=09:00,18:00`, `JOBS_ALLOTMENT_AT=09:00,20:00`.
+Schedule env se (`api.env`, IST, roz, phir restart): `JOBS_SYNC_AT=09:00,18:00`, `JOBS_ALLOTMENT_AT=09:00,20:00`. Admin "Run now" ka cooldown: `JOBS_MANUAL_COOLDOWN=5m` (1m se 24h).
 Dono ek hi waqt par hon to bhi ek ke baad ek, usi session se (login ek hi). Reconciler (har 2 min) aur
 queue sender apne alag loop me hain; ye env unhe nahi chhuta. Galat value = API start nahi hoti.
 Env file bhejna: `deploy/push-env.ps1 -Compare -Files api` pehle sirf key ke naam dikhata hai (kya badlega), `-Upload -Files api` wahi dikha kar "yes" maangta hai, backup leta hai aur bhejta hai (restart nahi karta). Jo file `-Files` me nahi, wo nahi jaati. `APPLY_*`, `CANCEL_*`, `QUEUE_*`, `JOBS_*`, `ADMIN_EMAILS`, `CORS_ALLOW_ORIGINS`, `LOG_LEVEL` aur callback password par server ki value rehti hai; local `.env` se badalna ho to `-TakeLocal JOBS_ALLOTMENT_AT` jaise naam do.

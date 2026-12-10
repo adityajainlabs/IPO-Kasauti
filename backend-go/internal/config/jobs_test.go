@@ -81,3 +81,22 @@ func TestJobsScheduleFromEnv(t *testing.T) {
 		}
 	}
 }
+
+// JOBS_MANUAL_COOLDOWN: default 5m; 1m se 24h; galat value jobs band hone par bhi start rokti hai.
+func TestJobsManualCooldown(t *testing.T) {
+	env := liveEnv(t)
+	env["JOBS_ENABLED"] = "true"
+	env["SYNC_DATABASE_URL"] = "postgresql://postgres:" + secret + "@db.example.com:5432/postgres"
+	if s := mustLoad(t, env); s.Jobs.ManualCooldown.String() != "5m0s" {
+		t.Fatalf("default %s", s.Jobs.ManualCooldown)
+	}
+	env["JOBS_MANUAL_COOLDOWN"] = "90s"
+	if s := mustLoad(t, env); s.Jobs.ManualCooldown.String() != "1m30s" {
+		t.Fatalf("%s", s.Jobs.ManualCooldown)
+	}
+	for _, bad := range []string{"30s", "25h", "paanch", "5"} {
+		e := liveEnv(t)
+		e["JOBS_MANUAL_COOLDOWN"] = bad
+		mustFail(t, e, "JOBS_MANUAL_COOLDOWN must be")
+	}
+}

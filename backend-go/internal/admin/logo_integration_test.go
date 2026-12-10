@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Logo aur website: asli DB par store, audit trigger, ipo_public.logo_url aur DB ke check constraints.
@@ -17,6 +18,11 @@ func TestIntegrationLogoAndWebsite(t *testing.T) {
 		t.Skip("20261216000100 not applied")
 	}
 	const by = "admin@example.com"
+	// Audit log append-only hai: purane runs ki rows rehti hain, isliye sirf is run ki ginti.
+	var began time.Time
+	if err := super.QueryRow(ctx, `select clock_timestamp()`).Scan(&began); err != nil {
+		t.Fatal(err)
+	}
 	logo := "https://cdn.example.com/storage/v1/object/public/ipo-logos/" + itIPO + "/0123456789ab.png"
 
 	changed, err := st.SetLogo(ctx, itIPO, logo, by)
@@ -78,7 +84,7 @@ func TestIntegrationLogoAndWebsite(t *testing.T) {
 	// Doosri audit rows nahi bani (sirf 1 logo + 2 website).
 	var n int
 	if err := super.QueryRow(ctx, `select count(*) from public.admin_audit_log where ipo_id = $1 and admin_email = $2
-		and action not like 'ipo.logo.%' and action not like 'ipo.website.%'`, itIPO, by).Scan(&n); err != nil || n != 0 {
+		and action not like 'ipo.logo.%' and action not like 'ipo.website.%' and at >= $3`, itIPO, by, began).Scan(&n); err != nil || n != 0 {
 		t.Fatal(n, err)
 	}
 	// DB ke check: http, space, 200 se lamba nahi chalta.

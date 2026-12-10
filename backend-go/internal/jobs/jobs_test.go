@@ -84,8 +84,8 @@ func TestRunnerOrderOneAtATime(t *testing.T) {
 	defer cancel()
 	var got []string
 	var running atomic.Int32
-	job := func(name string, took time.Duration) func(context.Context) error {
-		return func(context.Context) error {
+	job := func(name string, took time.Duration) func(context.Context) (Result, error) {
+		return func(context.Context) (Result, error) {
 			if running.Add(1) != 1 {
 				t.Error("do jobs saath chale")
 			}
@@ -95,7 +95,7 @@ func TestRunnerOrderOneAtATime(t *testing.T) {
 			if len(got) == 4 {
 				cancel()
 			}
-			return nil
+			return Result{}, nil
 		}
 	}
 	r := &Runner{Now: clock.Now, Sleep: clock.Sleep, Jobs: []Job{
@@ -117,16 +117,16 @@ func TestRunnerSurvivesErrorAndPanic(t *testing.T) {
 	logs := &bytes.Buffer{}
 	n := 0
 	r := &Runner{Now: clock.Now, Sleep: clock.Sleep, Log: slog.New(slog.NewTextHandler(logs, nil)), Jobs: []Job{{
-		Name: "sync", Schedule: SyncSchedule(), Run: func(context.Context) error {
+		Name: "sync", Schedule: SyncSchedule(), Run: func(context.Context) (Result, error) {
 			n++
 			switch n {
 			case 1:
-				return &eipo.Error{Op: "ipomaster", Msg: "HTTP 503"}
+				return Result{}, &eipo.Error{Op: "ipomaster", Msg: "HTTP 503"}
 			case 2:
 				panic("boom")
 			}
 			cancel()
-			return nil
+			return Result{}, nil
 		}}}}
 	r.Loop(ctx)
 	out := logs.String()
@@ -140,10 +140,10 @@ func TestRunnerStopCancelsRunningJob(t *testing.T) {
 	r := &Runner{
 		Now:   func() time.Time { return ist("2026-12-11 07:59") },
 		Sleep: func(ctx context.Context, d time.Duration) error { return ctx.Err() },
-		Jobs: []Job{{Name: "sync", Schedule: Schedule{{Hour: 7, Min: 59}, {Hour: 8}}, Run: func(ctx context.Context) error {
+		Jobs: []Job{{Name: "sync", Schedule: Schedule{{Hour: 7, Min: 59}, {Hour: 8}}, Run: func(ctx context.Context) (Result, error) {
 			close(started)
 			<-ctx.Done()
-			return ctx.Err()
+			return Result{}, ctx.Err()
 		}}},
 	}
 	stop := r.Start()
@@ -186,12 +186,12 @@ func TestSyncDBFirstNeverTouchesNSE(t *testing.T) {
 	s := &Sync{DatabaseURL: url, NSE: nse, Connect: func(context.Context, string) (DBConn, error) {
 		return nil, errors.New("connect fail")
 	}}
-	if err := s.Run(context.Background()); err == nil {
+	if _, err := s.Run(context.Background()); err == nil {
 		t.Fatal("connect error lost")
 	}
 	conn := &failBegin{}
 	s.Connect = func(context.Context, string) (DBConn, error) { return conn, nil }
-	if err := s.Run(context.Background()); err == nil || !conn.closed {
+	if _, err := s.Run(context.Background()); err == nil || !conn.closed {
 		t.Fatalf("begin error: %v closed=%v", err, conn.closed)
 	}
 	if nse.calls.Load() != 0 {
@@ -212,7 +212,7 @@ func (f *fakeJobStore) JobState(context.Context) (*time.Time, *time.Time, error)
 	return nil, f.lastRun, nil
 }
 func (f *fakeJobStore) OldestOpen(context.Context) (*time.Time, error) { return f.open, nil }
-func (f *fakeJobStore) Claim(context.Context, time.Time) (bool, error)  { return f.claimOK, nil }
+func (f *fakeJobStore) Claim(context.Context, time.Time) (bool, error) { return f.claimOK, nil }
 func (f *fakeJobStore) SaveLastTo(_ context.Context, to time.Time) error {
 	f.saved = &to
 	return nil
@@ -237,27 +237,27 @@ func TestAllotmentJob(t *testing.T) {
 	// Kuch khula nahi: NSE call nahi.
 	w := &fakeWindow{}
 	a := &Allotment{Store: &fakeJobStore{claimOK: true}, NSE: w, Log: log, Now: func() time.Time { return now }}
-	if err := a.Run(context.Background()); err != nil || w.calls != 0 {
+	if _, err := a.Run(context.Background()); err != nil || w.calls != 0 {
 		t.Fatalf("err=%v calls=%d", err, w.calls)
 	}
 
 	// Khuli application: ek window call, last_to save.
 	st := &fakeJobStore{claimOK: true, open: &open}
 	a.Store = st
-	if err := a.Run(context.Background()); err != nil || w.calls != 1 || st.saved == nil {
+	if _, err := a.Run(context.Background()); err != nil || w.calls != 1 || st.saved == nil {
 		t.Fatalf("err=%v calls=%d saved=%v", err, w.calls, st.saved)
 	}
 
 	// Kisi aur ne abhi claim kiya: error nahi, NSE call nahi.
 	a.Store = &fakeJobStore{claimOK: false, open: &open}
-	if err := a.Run(context.Background()); err != nil || w.calls != 1 {
+	if _, err := a.Run(context.Background()); err != nil || w.calls != 1 {
 		t.Fatalf("claimed: err=%v calls=%d", err, w.calls)
 	}
 
 	// 15 min ke andar: PlanJob skip.
 	recent := now.Add(-5 * time.Minute)
 	a.Store = &fakeJobStore{claimOK: true, open: &open, lastRun: &recent}
-	if err := a.Run(context.Background()); err != nil || w.calls != 1 {
+	if _, err := a.Run(context.Background()); err != nil || w.calls != 1 {
 		t.Fatalf("recent: err=%v calls=%d", err, w.calls)
 	}
 }
@@ -323,8 +323,8 @@ func TestSameSlotOneLogin(t *testing.T) {
 	defer cancel()
 	var got []string
 	var running atomic.Int32
-	job := func(name string, last bool) func(context.Context) error {
-		return func(ctx context.Context) error {
+	job := func(name string, last bool) func(context.Context) (Result, error) {
+		return func(ctx context.Context) (Result, error) {
 			if running.Add(1) != 1 {
 				t.Error("do jobs saath chale")
 			}
@@ -336,7 +336,7 @@ func TestSameSlotOneLogin(t *testing.T) {
 			if last {
 				cancel()
 			}
-			return nil
+			return Result{}, nil
 		}
 	}
 	at9 := []config.JobTime{{Hour: 9}}

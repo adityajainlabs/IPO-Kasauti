@@ -666,3 +666,14 @@ Admin-uploaded company logos (`docs/admin.md` §8).
   and its files stay, remove them in the dashboard).
 - Run against a local Postgres 18 only (stand-in `storage.buckets`; migration, rollback, re-apply), not
   against Supabase. Static test: `TestLogoMigrationText`. DB test: `TestIntegrationLogoAndWebsite`.
+
+## 21. Job runs and NSE session log (`20261217000000`)
+
+- `public.job_runs`: `id`, `job` (`sync`/`holidays`/`allotment`), `trigger` (`schedule`/`manual`),
+  `triggered_by` (manual par admin ka email), `started_at`, `finished_at`, `status`, `summary jsonb`, `error`.
+  Index `(job, started_at desc)`; unique index `(job) where status = 'running'` (ek job ka ek hi chalu run).
+- `public.nse_session_log`: `id`, `at`, `kind` (`login_ok`/`login_failed`). Koi login ID, token ya password nahi.
+- RLS on; sirf `ipo_app` (job_runs: select/insert/update/delete; nse_session_log: select/insert/delete).
+  `anon`, `authenticated`, `ipo_api`, `service_role` ko kuch nahi.
+- 90 din se purani rows sync ke ant me API hatati hai.
+- Rollback: `supabase/scripts/rollback_20261217000000_job_runs.sql` (guard `set ipo_kasauti.drop_job_runs = 'yes'`).

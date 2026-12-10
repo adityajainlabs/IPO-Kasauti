@@ -424,9 +424,20 @@ func TestAdminUsersAndActions(t *testing.T) {
 	act := &fakeActions{}
 	a.Admin.Actions = act
 	if rec := a.send(t, "POST", "/api/v1/admin/applications/"+adminAppID+"/refresh", ""); rec.Code != 200 ||
-		len(act.refreshed) != 1 || len(st.audit) != 0 {
+		len(act.refreshed) != 1 || len(st.audit) != 1 || st.audit[0].Action != "application.refresh" {
 		t.Fatalf("refresh: %d %s", rec.Code, rec.Body)
 	}
+	// Ek minute ke andar dobara: 429, NSE ko nahi, audit nahi.
+	if rec := a.send(t, "POST", "/api/v1/admin/applications/"+adminAppID+"/refresh", ""); rec.Code != 429 ||
+		!strings.Contains(rec.Body.String(), `"refresh_cooldown"`) || !strings.Contains(rec.Body.String(), `"retry_after_seconds"`) ||
+		len(act.refreshed) != 1 || len(st.audit) != 1 {
+		t.Fatalf("refresh cooldown: %d %s", rec.Code, rec.Body)
+	}
+	a.Admin.Now = func() time.Time { return time.Now().Add(61 * time.Second) }
+	if rec := a.send(t, "POST", "/api/v1/admin/applications/"+adminAppID+"/refresh", ""); rec.Code != 200 || len(act.refreshed) != 2 {
+		t.Fatalf("refresh after cooldown: %d %s", rec.Code, rec.Body)
+	}
+	st.audit = nil
 	rec = a.send(t, "POST", "/api/v1/admin/applications/"+adminAppID+"/cancel", "")
 	if rec.Code != 200 || len(act.cancelled) != 1 || act.cancelled[0] != adminUser+"/"+adminAppID {
 		t.Fatalf("cancel: %d %s %v", rec.Code, rec.Body, act.cancelled)

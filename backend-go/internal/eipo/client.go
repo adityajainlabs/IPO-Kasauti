@@ -83,7 +83,16 @@ func WithLoginGate(f func() error) Option { return func(c *Client) { c.loginGate
 // WithLoginObserver: har us login ke baad bulaya jaata hai jis par NSE ne credentials ka faisla
 // diya: success true, ya auth fail (failed, passwordExpired, HTTP 401/403) par false. Network
 // error, HTTP 5xx aur client ki apni 2-login seema par nahi. Re-login bhi isme aata hai.
-func WithLoginObserver(f func(success bool)) Option { return func(c *Client) { c.onLogin = f } }
+func WithLoginObserver(f func(success bool)) Option {
+	return func(c *Client) {
+		prev := c.onLogin
+		if prev == nil {
+			c.onLogin = f
+			return
+		}
+		c.onLogin = func(ok bool) { prev(ok); f(ok) }
+	}
+}
 
 // Client: ek NSE member session. Concurrent use ke liye surakshit. Kaam khatam hone par Close.
 type Client struct {

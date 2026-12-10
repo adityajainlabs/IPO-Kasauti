@@ -51,7 +51,7 @@ func parseEnvExample(t *testing.T, name string) map[string]string {
 var fixedValues = map[string]string{
 	"APP_ENV": "production", "LOG_FORMAT": "json", "LOG_LEVEL": "INFO", "HOST": "127.0.0.1", "PORT": "8000",
 	"ALLOWED_AUTH_PROVIDERS": "google", "APPLY_ENABLED": "false", "APPLY_DRY_RUN": "true",
-	"APPLY_ALLOW_ALL": "false", "CANCEL_ENABLED": "false", "CANCEL_ONLY_SIMPLE": "true", "QUEUE_ENABLED": "false", "APPLICATION_NUMBER_PREFIX": "AK", "QUEUE_BATCH": "100", "QUEUE_TICK_MAX": "10m",
+	"APPLY_ALLOW_ALL": "false", "CANCEL_ENABLED": "false", "CANCEL_ONLY_SIMPLE": "true", "JOBS_MANUAL_COOLDOWN": "5m", "QUEUE_ENABLED": "false", "APPLICATION_NUMBER_PREFIX": "AK", "QUEUE_BATCH": "100", "QUEUE_TICK_MAX": "10m",
 	"JOBS_ENABLED": "false",
 }
 

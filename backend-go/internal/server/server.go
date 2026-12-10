@@ -63,6 +63,8 @@ type App struct {
 	stopQueue     func()
 	// stopJobs: sync/allotment runner (JOBS_ENABLED). Sabse pehle rukta hai.
 	stopJobs func()
+	// jobs: admin Jobs page (JOBS_ENABLED). nil = band.
+	jobs *jobsAdmin
 
 	Router chi.Router
 	// API is the root Huma API; V1 is the /api/v1 group that feature modules register on.
@@ -127,6 +129,9 @@ func New(s *config.Settings, logOut io.Writer) (*App, error) {
 			DefaultPrefix: s.Apply.NumberPrefix, Log: logging.Named(root, "app.admin")}
 		if a.Apply != nil {
 			a.Admin.Actions = a.Apply
+		}
+		if a.jobs != nil {
+			a.Admin.Jobs = a.jobs
 		}
 		if s.Storage.Enabled() {
 			logos, err := storage.New(s.Storage, nil)

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // JobTime: IST me ek waqt (roz).
@@ -21,6 +22,9 @@ type JobsSettings struct {
 	// code ka default schedule (internal/jobs).
 	SyncAt      []JobTime
 	AllotmentAt []JobTime
+	// ManualCooldown: JOBS_MANUAL_COOLDOWN (default 5m, 1m se 24h). Admin ke "Run now" ke do
+	// runs ke beech, har job ke liye alag.
+	ManualCooldown time.Duration
 }
 
 var jobTimeRe = regexp.MustCompile(`^([01][0-9]|2[0-3]):([0-5][0-9])$`)
@@ -67,6 +71,14 @@ func (s *Settings) loadJobs(get func(string) string) error {
 	if err != nil {
 		return err
 	}
+	cooldown := 5 * time.Minute
+	if v := strings.TrimSpace(get("JOBS_MANUAL_COOLDOWN")); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < time.Minute || d > 24*time.Hour {
+			return errors.New("JOBS_MANUAL_COOLDOWN must be a duration like 5m (1m to 24h)")
+		}
+		cooldown = d
+	}
 	if !on {
 		return nil
 	}
@@ -81,6 +93,6 @@ func (s *Settings) loadJobs(get func(string) string) error {
 	if err != nil {
 		return err
 	}
-	s.Jobs = JobsSettings{Enabled: true, SyncDatabaseURL: &Secret{u}, SyncAt: syncAt, AllotmentAt: allotAt}
+	s.Jobs = JobsSettings{Enabled: true, SyncDatabaseURL: &Secret{u}, SyncAt: syncAt, AllotmentAt: allotAt, ManualCooldown: cooldown}
 	return nil
 }
