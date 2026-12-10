@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro';
+import CalendarView from '../components/ipo/CalendarView';
+import { getCalendar } from '../lib/api/ipos';
+import { monthYear } from '../lib/seo/when';
+import { monthYearHi } from '../lib/seo/when';
+const cal = await getCalendar().catch(() => null);
+const { lang = 'en' } = Astro.props as { lang?: 'en' | 'hi' };
+const isHi = lang === 'hi';
+---
+<Base
+  title={isHi ? `IPO कैलेंडर ${monthYearHi()}: खुलने, बंद होने और लिस्टिंग की तारीख़ें` : `IPO Calendar ${monthYear()}: Open, Close & Listing Dates`}
+  description={isHi ? `${monthYearHi()} का IPO कैलेंडर: अगले 30 दिनों में मेनबोर्ड और SME IPO के खुलने, बंद होने, अलॉटमेंट और लिस्टिंग की तारीख़ें।` : `IPO calendar for ${monthYear()}: opening and closing dates, expected allotment and listing dates of mainboard and SME IPOs for the next 30 days.`}>
+  <section class="wrap pt-10 md:pt-14">
+    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">IPO calendar</h1>
+    <p class="mt-2 text-mut text-lg">Openings, last days, and estimated allotment and listing for the next 30 days.</p>
+    <div class="mt-8"><CalendarView client:load initial={cal} pre={isHi ? '/hi' : ''} /></div>
+  </section>
+</Base>

@@ -1,0 +1,6 @@
+---
+import Ipo from '../../../views/Ipo.astro';
+import { ipoPaths } from '../../../lib/api/paths';
+export const getStaticPaths = ipoPaths;
+---
+<Ipo {...(Astro.props as any)} lang="hi" />

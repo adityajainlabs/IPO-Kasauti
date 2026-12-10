@@ -1,13 +1,10 @@
 @import "tailwindcss";
 
 /* Fonts: the same files the app ships (Inter + Noto Sans Devanagari). */
-@font-face { font-family: Inter; src: url(/assets/Inter-Regular.ttf); font-weight: 400; font-display: swap; }
-@font-face { font-family: Inter; src: url(/assets/Inter-Medium.ttf); font-weight: 500; font-display: swap; }
-@font-face { font-family: Inter; src: url(/assets/Inter-SemiBold.ttf); font-weight: 600; font-display: swap; }
-@font-face { font-family: Inter; src: url(/assets/Inter-Bold.ttf); font-weight: 700; font-display: swap; }
-@font-face { font-family: Deva; src: url(/assets/NotoSansDevanagari-Regular.ttf); font-weight: 400; font-display: swap; }
-@font-face { font-family: Deva; src: url(/assets/NotoSansDevanagari-SemiBold.ttf); font-weight: 500 600; font-display: swap; }
-@font-face { font-family: Deva; src: url(/assets/NotoSansDevanagari-Bold.ttf); font-weight: 700; font-display: swap; }
+/* Fonts: variable WOFF2 split by script (unicode-range), so English pages fetch only Latin (~48 KB)
+   and the Devanagari file loads only when Hindi text is on screen. */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/noto-sans-devanagari';
 
 /* Colour tokens copied from app/lib/theme.dart. Dark is the app's default. */
 :root, [data-theme="dark"] {
@@ -47,7 +44,7 @@
   --color-negbg: var(--negbg);
   --color-warn: var(--warn);
   --color-warnbg: var(--warnbg);
-  --font-sans: Inter, Deva, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter Variable", "Noto Sans Devanagari Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --shadow-card: var(--shadow);
 }
 

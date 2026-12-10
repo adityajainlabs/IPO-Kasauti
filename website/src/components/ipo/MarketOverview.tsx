@@ -12,7 +12,7 @@ import { closesAt, left, useNow } from '../../lib/utils/time';
 import { AlarmClock } from 'lucide-react';
 import { L, t as tr, useHi } from '../../lib/i18n/lang';
 
-export default function MarketOverview({ initial }: { initial: IpoSummary[] }) {
+export default function MarketOverview({ initial, pre = '' }: { initial: IpoSummary[]; pre?: string }) {
   const { data, error } = useLive(initial, () => liveIpos());
   const by = (s: string) => data.filter((x) => x.status === s);
   const open = by('open').sort((a, b) => (a.close_date ?? '').localeCompare(b.close_date ?? ''));
@@ -92,10 +92,10 @@ export default function MarketOverview({ initial }: { initial: IpoSummary[] }) {
             <h2 id="open-h" className="h-sec">Open for bidding</h2>
             <p className="text-mut mt-1">Closing soonest first. Apply before 5 PM on the last day.</p>
           </div>
-          <a href="/ipos/?tab=open" className="btn-ghost btn-sm shrink-0">See all</a>
+          <a href={`${pre}/ipos/?tab=open`} className="btn-ghost btn-sm shrink-0">See all</a>
         </div>
         {open.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{open.slice(0, 6).map((x) => <IpoCard key={x.id} x={x} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{open.slice(0, 6).map((x) => <IpoCard key={x.id} x={x} pre={pre} />)}</div>
         ) : (
           <Empty title="No IPO is open today">The upcoming list below shows what opens next.</Empty>
         )}
@@ -114,7 +114,7 @@ export default function MarketOverview({ initial }: { initial: IpoSummary[] }) {
           <ul className="mt-3 divide-y divide-line">
             {upcoming.slice(0, 6).map((x) => (
               <li key={x.id}>
-                <a href={ipoHref(x)} className="flex items-center gap-3 py-3 hover:text-acc">
+                <a href={ipoHref(x, pre)} className="flex items-center gap-3 py-3 hover:text-acc">
                   <IpoLogo x={x} size={36} />
                   <span className="flex-1 min-w-0"><span className="block font-medium leading-snug line-clamp-2">{x.company_name}</span><span className="text-sm text-mut num">{band(x.price_min, x.price_max)}</span></span>
                   <span className="text-sm text-acc whitespace-nowrap"><Countdown x={x} /></span>
@@ -132,7 +132,7 @@ export default function MarketOverview({ initial }: { initial: IpoSummary[] }) {
             <h2 id="closed-h" className="h-sec">Recently closed</h2>
             <p className="text-mut mt-1">Allotment and listing dates are estimates until the registrar confirms them.</p>
           </div>
-          <a href="/allotment/" className="btn-ghost btn-sm shrink-0">Check allotment</a>
+          <a href={`${pre}/allotment/`} className="btn-ghost btn-sm shrink-0">Check allotment</a>
         </div>
         <div className="relative card overflow-x-auto">
           <table className="w-full text-sm">
@@ -144,7 +144,7 @@ export default function MarketOverview({ initial }: { initial: IpoSummary[] }) {
             <tbody>
               {closed.map((x) => (
                 <tr key={x.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3"><a href={ipoHref(x)} className="flex items-center gap-3 font-medium hover:text-acc"><IpoLogo x={x} size={30} />{x.company_name}</a></td>
+                  <td className="px-4 py-3"><a href={ipoHref(x, pre)} className="flex items-center gap-3 font-medium hover:text-acc"><IpoLogo x={x} size={30} />{x.company_name}</a></td>
                   <td className="px-4 py-3 text-right num whitespace-nowrap">{band(x.price_min, x.price_max)}</td>
                   <td className="px-4 py-3 text-right num">{rupees(x.min_investment)}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{day(x.close_date)}</td>

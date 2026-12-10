@@ -85,13 +85,14 @@ export function whenLine(x: IpoSummary) {
   return statusLabel[x.status] ?? x.status;
 }
 
-export const ipoHref = (x: Pick<IpoSummary, 'symbol'>) => `/ipos/${slugOf(x.symbol)}/`;
+/** IPO page address; pre = '/hi' on Hindi pages. */
+export const ipoHref = (x: Pick<IpoSummary, 'symbol'>, pre = '') => `${pre}/ipos/${slugOf(x.symbol)}/`;
 
-export function IpoCard({ x }: { x: IpoSummary }) {
+export function IpoCard({ x, pre = '' }: { x: IpoSummary; pre?: string }) {
   return (
     <div className="relative">
     <WatchStar x={x} className="absolute right-3 top-3 z-10" />
-    <a href={ipoHref(x)} className="card group flex h-full flex-col p-5 transition-[border-color,transform,box-shadow] duration-200 hover:border-acc/60 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-24px_var(--acc)] focus-visible:border-acc">
+    <a href={ipoHref(x, pre)} className="card group flex h-full flex-col p-5 transition-[border-color,transform,box-shadow] duration-200 hover:border-acc/60 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-24px_var(--acc)] focus-visible:border-acc">
       <div className="flex items-start gap-3">
         <IpoLogo x={x} />
         <div className="min-w-0 flex-1 pr-8">

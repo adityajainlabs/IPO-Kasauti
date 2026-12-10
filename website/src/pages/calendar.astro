@@ -1,14 +1,4 @@
 ---
-import Base from '../layouts/Base.astro';
-import CalendarView from '../components/ipo/CalendarView';
-import { getCalendar } from '../lib/api/ipos';
-import { monthYear } from '../lib/seo/when';
-const cal = await getCalendar().catch(() => null);
+import Calendar from '../views/Calendar.astro';
 ---
-<Base title={`IPO Calendar ${monthYear()}: Open, Close & Listing Dates`} description={`IPO calendar for ${monthYear()}: opening and closing dates, expected allotment and listing dates of mainboard and SME IPOs for the next 30 days.`}>
-  <section class="wrap pt-10 md:pt-14">
-    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">IPO calendar</h1>
-    <p class="mt-2 text-mut text-lg">Openings, last days, and estimated allotment and listing for the next 30 days.</p>
-    <div class="mt-8"><CalendarView client:load initial={cal} /></div>
-  </section>
-</Base>
+<Calendar />

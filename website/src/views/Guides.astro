@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+import { guides } from '../lib/seo/guides';
+import { guidesHi } from '../lib/seo/guides.hi';
+const { lang = 'en' } = Astro.props as { lang?: 'en' | 'hi' };
+const isHi = lang === 'hi';
+const items = guides.map((g) => (isHi ? { ...g, ...guidesHi[g.slug] } : g));
+---
+<Base
+  title={isHi ? 'IPO गाइड: UPI से आवेदन, अलॉटमेंट, ASBA, सीमाएँ और SME' : 'IPO guides: apply with UPI, allotment, ASBA, limits and SME'}
+  description={isHi ? 'भारत में IPO की आसान गाइड: IPO क्या है, UPI से आवेदन, अलॉटमेंट स्टेटस, ASBA बनाम UPI, आवेदन की सीमाएँ, कट-ऑफ़ प्राइस और SME बनाम मेनबोर्ड।' : 'Plain-language guides to IPOs in India: what an IPO is, applying with UPI, allotment status, ASBA vs UPI, application limits, cut-off price and SME vs mainboard IPOs.'}>
+  <section class="wrap max-w-3xl pt-10 md:pt-14 pb-12">
+    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">IPO guides</h1>
+    <p class="mt-2 text-mut text-lg">Short answers to the questions people ask most about IPOs in India.</p>
+    <ul class="mt-8 grid gap-4">
+      {items.map((g) => (
+        <li>
+          <a href={`${isHi ? '/hi' : ''}/guides/${g.slug}/`} class="card block p-6 hover:border-mut transition-colors">
+            <h2 class="text-lg font-semibold" data-no-t>{g.title}</h2>
+            <p class="mt-1 text-mut" data-no-t>{g.description}</p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Base>

@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+import AllotmentPicker, { REGISTRARS } from '../components/ipo/AllotmentPicker';
+import { buildIpos } from '../lib/api/build';
+const { lang = 'en' } = Astro.props as { lang?: 'en' | 'hi' };
+const isHi = lang === 'hi';
+const ipos = await buildIpos();
+---
+<Base
+  title={isHi ? 'IPO अलॉटमेंट स्टेटस चेक: हर IPO के रजिस्ट्रार का लिंक' : 'IPO Allotment Status Check: Registrar Links by IPO'}
+  description={isHi ? 'IPO अलॉटमेंट स्टेटस ऑनलाइन देखें: IPO चुनें और उसके रजिस्ट्रार (MUFG Intime, KFin, Bigshare आदि) का पेज खोलें, या IPOLagao से किए आवेदनों का अलॉटमेंट देखें।' : "Check IPO allotment status online: pick the IPO to open its registrar's page (MUFG Intime, KFin, Bigshare and more), or see allotment for applications made with IPOLagao."}>
+  <section class="wrap pt-10 md:pt-14 max-w-5xl">
+    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">Allotment status</h1>
+    <p class="mt-2 text-mut text-lg max-w-2xl">Allotment usually comes one working day after the IPO closes. Shares reach your demat before listing.</p>
+
+    <div class="mt-10 grid gap-6 md:grid-cols-2">
+      <div class="card p-6">
+        <h2 class="text-lg font-semibold">Applied with IPOLagao</h2>
+        <p class="mt-2 text-mut">Each application shows its allotment from NSE: shares allotted, price and amount.</p>
+        <a href="/dashboard/" class="btn-cta mt-5">Open my applications</a>
+      </div>
+      <div class="card p-6">
+        <h2 class="text-lg font-semibold">Applied somewhere else</h2>
+        <p class="mt-2 mb-4 text-mut">Pick the IPO to open its registrar's page. Enter your PAN or application number there.</p>
+        <AllotmentPicker client:visible initial={ipos} />
+      </div>
+    </div>
+
+    <div class="mt-6 card p-6">
+      <h2 class="text-lg font-semibold">All registrars</h2>
+      <ul class="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2 md:grid-cols-3">
+        {REGISTRARS.map(([name, url]) => <li><a href={url} target="_blank" rel="noopener" class="text-acc hover:underline">{name}</a></li>)}
+      </ul>
+    </div>
+  </section>
+</Base>

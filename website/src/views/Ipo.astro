@@ -1,0 +1,193 @@
+---
+import Base from '../layouts/Base.astro';
+import { IpoLogo, BoardBadge } from '../components/ipo/bits';
+import { ChevronDown } from 'lucide-react';
+import IpoActions from '../components/ipo/IpoActions';
+import StickyApply from '../components/ipo/StickyApply';
+import PriceBand from '../components/ipo/PriceBand.astro';
+import Timeline from '../components/ipo/Timeline.astro';
+import ComingSoon from '../components/common/ComingSoon.astro';
+import DemandChart from '../components/charts/DemandChart';
+import Calculator from '../components/charts/Calculator';
+import { band, crore, day, issueValue, num, rupees, shares, slugOf, statusLabel } from '../lib/utils/format';
+import type { IpoDetail, IpoSummary } from '../types/api';
+import { ipoFaqs, ipoSummary } from '../lib/seo/ipo';
+import { dayHi, ipoFaqsHi, ipoSummaryHi } from '../lib/seo/ipo.hi';
+
+const { x, others, lang = 'en' } = Astro.props as { x: IpoDetail; others: IpoSummary[]; lang?: 'en' | 'hi' };
+const isHi = lang === 'hi';
+const STATUS_HI: Record<string, string> = { open: 'खुला', upcoming: 'आने वाला', closed: 'बंद', listed: 'लिस्टेड', archived: 'पुराना' };
+const pre = isHi ? '/hi' : '';
+const size = issueValue(x.issue_size_shares, x.price_max);
+const canApply = x.status === 'open' || x.status === 'upcoming';
+const facts: [string, string][] = [
+  ['Price band', band(x.price_min, x.price_max)],
+  ['Lot size', x.lot_size ? `${num(x.lot_size)} shares` : '—'],
+  ['Minimum investment', rupees(x.min_investment)],
+  ['Issue size', x.issue_size_shares ? `${shares(x.issue_size_shares)} shares${size ? ` (${crore(size)})` : ''}` : '—'],
+  ['Minimum bid', x.min_bid_quantity ? `${num(x.min_bid_quantity)} shares` : '—'],
+  ['Face value', rupees(x.face_value)],
+  ['Board', x.board === 'sme' ? 'SME' : 'Mainboard'],
+  ['Registrar', x.registrar_name ?? x.registrar ?? '—'],
+  ['ISIN', x.isin ?? '—'],
+  ['Symbol', x.symbol],
+];
+if (x.issue_type && x.issue_type !== 'unknown') facts.push(['Issue type', x.issue_type]);
+if (x.issue_price != null) facts.push(['Final issue price', rupees(x.issue_price)]);
+const hasSplit = x.fresh_issue_shares != null || x.ofs_shares != null;
+const desc = isHi
+  ? `${x.company_name} IPO: ${dayHi(x.open_date) ?? 'तारीख़ घोषित नहीं'} से ${dayHi(x.close_date) ?? 'घोषित नहीं'}, प्राइस बैंड ${band(x.price_min, x.price_max)}, लॉट ${x.lot_size ?? 'घोषित नहीं'} शेयर, अलॉटमेंट और लिस्टिंग की तारीख़। UPI से आवेदन करें।`
+  : `${x.company_name} IPO: ${day(x.open_date)} to ${day(x.close_date, true)}, price band ${band(x.price_min, x.price_max)}, lot ${x.lot_size ?? 'TBA'} shares, allotment and listing dates. Apply with UPI.`;
+const summary = isHi ? ipoSummaryHi(x) : ipoSummary(x);
+const faqs = isHi ? ipoFaqsHi(x) : ipoFaqs(x);
+const url = new URL(Astro.url.pathname, Astro.site).toString();
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: isHi ? 'होम' : 'Home', item: new URL(`${pre}/`, Astro.site).toString() },
+        { '@type': 'ListItem', position: 2, name: 'IPOs', item: new URL(`${pre}/ipos/`, Astro.site).toString() },
+        { '@type': 'ListItem', position: 3, name: `${x.company_name} IPO`, item: url },
+      ],
+    },
+    {
+      '@type': 'WebPage',
+      '@id': url,
+      url,
+      name: isHi ? `${x.company_name} IPO: तारीख़, प्राइस बैंड, लॉट साइज़ और अलॉटमेंट` : `${x.company_name} IPO: date, price band, lot size and allotment`,
+      description: summary,
+      inLanguage: isHi ? 'hi-IN' : 'en-IN',
+      ...(x.updated_at ? { dateModified: x.updated_at } : {}),
+      isPartOf: { '@id': 'https://ipolagao.com/#website' },
+      about: { '@type': 'Corporation', name: x.company_name, ...(x.website ? { url: x.website } : {}), ...(x.isin ? { identifier: x.isin } : {}) },
+    },
+    { '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ],
+};
+---
+<Base title={isHi ? `${x.company_name} IPO: तारीख़, प्राइस बैंड, लॉट साइज़` : `${x.company_name} IPO Date, Price Band & Lot Size`} description={desc} jsonLd={jsonLd}>
+  <div class="wrap pt-8">
+    <nav aria-label="Breadcrumb" class="text-sm text-mut"><a href={`${pre}/ipos/`} class="hover:text-tx">IPOs</a> <span aria-hidden="true">/</span> <span class="text-tx">{x.symbol}</span></nav>
+
+    <header class="mt-6 relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-tint via-surf to-surf p-5 md:p-8 flex flex-wrap items-start gap-4">
+      <IpoLogo x={x} size={64} />
+      <div class="min-w-0 flex-1">
+        <h1 class="text-2xl md:text-[34px] font-bold tracking-tight leading-tight">{x.company_name} IPO</h1>
+        <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-mut">
+          <BoardBadge b={x.board} />
+          <span>{x.symbol}</span>
+          {x.website && <a href={x.website} rel="noopener nofollow" class="text-acc hover:underline">Company website</a>}
+          {x.rhp_url && <a href={x.rhp_url} rel="noopener nofollow" class="text-acc hover:underline">Offer document (RHP)</a>}
+        </div>
+      </div>
+      <!-- Short on phones so Apply stays near the top; the same facts are in the sections below. -->
+      <div class="basis-full">
+        <!-- A hidden checkbox opens the full text on phones; no script needed. -->
+        <input type="checkbox" id="sum-more" class="peer sr-only" />
+        <p class="max-w-3xl text-[15px] leading-relaxed text-mut line-clamp-3 peer-checked:line-clamp-none md:line-clamp-none" data-no-t>{summary}</p>
+        <label for="sum-more" class="md:hidden mt-1 inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-acc peer-focus-visible:outline-2 peer-focus-visible:outline-acc rounded [&_.less]:hidden peer-checked:[&_.more]:hidden peer-checked:[&_.less]:inline peer-checked:[&_svg]:rotate-180">
+          <span class="more">Read more</span><span class="less">Show less</span>
+          <ChevronDown className="size-4 transition-transform" aria-hidden="true" />
+        </label>
+      </div>
+    </header>
+
+    <div class="mt-6 grid gap-8 grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_360px]">
+      <div class="min-w-0 space-y-6">
+
+        <section class="card p-6" aria-labelledby="dates-h">
+          <h2 id="dates-h" class="text-lg font-semibold mb-5">Important dates</h2>
+          <Timeline x={x} />
+        </section>
+
+        <section class="card p-6" aria-labelledby="facts-h">
+          <h2 id="facts-h" class="text-lg font-semibold">IPO details</h2>
+          <dl class="mt-4 grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-5">
+            {facts.map(([k, v]) => (
+              <div><dt class="text-sm text-mut">{k}</dt><dd class="num font-semibold mt-0.5 break-words">{v}</dd></div>
+            ))}
+          </dl>
+          {x.lead_managers?.length ? (
+            <div class="mt-5 pt-5 border-t border-line">
+              <div class="text-sm text-mut">Lead managers</div>
+              <div class="mt-1">{x.lead_managers.join(', ')}</div>
+            </div>
+          ) : null}
+          {hasSplit && (
+            <div class="mt-5 pt-5 border-t border-line">
+              <div class="text-sm text-mut mb-2">Fresh issue vs offer for sale</div>
+              <div class="flex h-3 rounded-full overflow-hidden bg-surf2">
+                <div class="bg-acc" style={`flex:${x.fresh_issue_shares ?? 0}`}></div>
+                <div class="bg-bar" style={`flex:${x.ofs_shares ?? 0}`}></div>
+              </div>
+              <div class="mt-2 flex justify-between text-sm">
+                <span><span class="inline-block size-2.5 rounded-full bg-acc mr-1.5"></span>Fresh issue {shares(x.fresh_issue_shares)} {x.fresh_issue_amount ? `(${crore(x.fresh_issue_amount)})` : ''}</span>
+                <span><span class="inline-block size-2.5 rounded-full bg-bar mr-1.5"></span>Offer for sale {shares(x.ofs_shares)} {x.ofs_amount ? `(${crore(x.ofs_amount)})` : ''}</span>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section class="card p-6" aria-labelledby="band-h">
+          <h2 id="band-h" class="text-lg font-semibold">Price band</h2>
+          <PriceBand lo={x.price_min} hi={x.price_max} issue={x.issue_price} face={x.face_value} />
+        </section>
+
+        <DemandChart client:visible ipoId={x.id} status={x.status} />
+
+        <section class="card p-6" aria-labelledby="faq-h">
+          <h2 id="faq-h" class="text-lg font-semibold">{isHi ? `${x.company_name} IPO: सवाल-जवाब` : `${x.company_name} IPO: questions and answers`}</h2>
+          <div class="mt-3 divide-y divide-line" data-no-t>
+            {faqs.map(([q, a]) => (
+              <details class="group py-3">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">{q}<span class="text-mut transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+                <p class="mt-2 text-mut leading-relaxed">{a}</p>
+              </details>
+            ))}
+          </div>
+          {isHi
+            ? <p class="mt-4 text-sm text-mut" data-no-t>IPO में नए हैं? पढ़ें: <a href="/hi/guides/how-to-apply-for-ipo-with-upi/" class="text-acc hover:underline">UPI से IPO में आवेदन कैसे करें</a> और <a href="/hi/guides/ipo-allotment-status/" class="text-acc hover:underline">अलॉटमेंट स्टेटस कैसे देखें</a>।</p>
+            : <p class="mt-4 text-sm text-mut">New to IPOs? Read <a href="/guides/how-to-apply-for-ipo-with-upi/" class="text-acc hover:underline">how to apply for an IPO with UPI</a> and <a href="/guides/ipo-allotment-status/" class="text-acc hover:underline">how to check allotment status</a>.</p>}
+        </section>
+
+        {others.length > 0 && (
+          <section class="card p-6" aria-labelledby="more-h">
+            <h2 id="more-h" class="text-lg font-semibold">More IPOs</h2>
+            <ul class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              {others.map((o) => (
+                <li><a href={`${pre}/ipos/${slugOf(o.symbol)}/`} class="flex items-center justify-between gap-3 rounded-lg py-1.5 hover:text-acc"><span class="min-w-0">{o.company_name} IPO</span><span class="shrink-0 text-sm text-mut">{(isHi ? STATUS_HI : statusLabel)[o.status] ?? o.status}</span></a></li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <ComingSoon
+          heading="Not on IPOLagao yet"
+          items={[
+            { title: 'Grey market premium (GMP)', text: 'GMP is unofficial and not published by NSE. We will add it only from a source we can name.' },
+            { title: 'Company financials', text: 'Three years of revenue, profit and debt from the offer document. Needs the financials data in our API.' },
+            { title: 'Strengths and risks', text: 'A short summary of the offer document in English and Hindi. Needs the RHP summary in our API.' },
+            { title: 'Times subscribed', text: 'Needs the shares offered to each category from NSE. Until then you see shares bid for, above.' },
+          ]}
+        />
+      </div>
+
+      <!-- Phones: apply box right under the name, calculator at the end. -->
+      <aside class="contents lg:block lg:space-y-6 lg:sticky lg:top-24 lg:self-start">
+        <div id="apply-box" class="card p-6 order-first lg:order-none">
+          <div class="text-sm text-mut">Price band</div>
+          <div class="num text-3xl font-bold mt-1">{band(x.price_min, x.price_max)}</div>
+          <div class="num text-sm text-mut mt-1">{x.lot_size ?? '—'} shares per lot · min. {rupees(x.min_investment)}</div>
+          <div class="mt-5"><IpoActions client:load initial={x} /></div>
+        </div>
+        <div class="card p-6 order-last lg:order-none">
+          <h2 class="text-lg font-semibold mb-4">Investment calculator</h2>
+          <Calculator client:visible x={x} canApply={canApply} />
+        </div>
+      </aside>
+    </div>
+  </div>
+  <StickyApply client:idle x={x} />
+</Base>

@@ -29,3 +29,15 @@ assert.ok(f3.some(([q, a]) => q.includes('allotment date') && a.startsWith('Allo
 assert.ok(!f3.some(([q]) => q.startsWith('How do I apply')));
 assert.ok(f3.some(([, a]) => a.includes('is an SME IPO')));
 console.log('seo: all checks pass');
+
+// Hindi versions: same data rules.
+import { dayHi, ipoFaqsHi, ipoSummaryHi } from './ipo.hi.ts';
+assert.equal(dayHi('2026-12-11'), '11 दिसंबर 2026');
+assert.equal(dayHi(null), null);
+const sh = ipoSummaryHi(base);
+assert.match(sh, /11 दिसंबर 2026 शाम 5 बजे तक/);
+assert.match(sh, /एक लॉट में 115 शेयर हैं और कम से कम निवेश ₹14,950 है/);
+assert.ok(!/TBA|—|undefined|null/.test(ipoSummaryHi(bare)), ipoSummaryHi(bare));
+assert.ok(ipoFaqsHi(bare).every(([q, a]) => !/TBA|—|undefined|null/.test(q + a)));
+assert.equal(ipoFaqsHi(base).length, ipoFaqs(base).length);
+console.log('seo (hindi): all checks pass');

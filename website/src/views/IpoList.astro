@@ -1,0 +1,47 @@
+---
+import Base from '../layouts/Base.astro';
+import IpoExplorer from '../components/ipo/IpoExplorer';
+import { buildIpos } from '../lib/api/build';
+import { band, day, slugOf } from '../lib/utils/format';
+import { monthYear, monthYearHi, year } from '../lib/seo/when';
+import { dayHi } from '../lib/seo/ipo.hi';
+const { lang = 'en' } = Astro.props as { lang?: 'en' | 'hi' };
+const isHi = lang === 'hi';
+const pre = isHi ? '/hi' : '';
+const ipos = await buildIpos();
+const openNow = ipos.filter((x) => x.status === 'open');
+const upcoming = ipos.filter((x) => x.status === 'upcoming');
+const list = (xs: typeof ipos, what: (x: (typeof ipos)[number]) => string) => xs.map((x) => `${x.company_name} (${what(x)})`).join(', ');
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: isHi ? `IPO लिस्ट ${year()}: भारत के खुले और आने वाले IPO` : `IPO list ${year()}: open and upcoming IPOs in India`,
+  itemListElement: [...openNow, ...upcoming].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: `${x.company_name} IPO`, url: `https://ipolagao.com${pre}/ipos/${slugOf(x.symbol)}/` })),
+};
+---
+<Base
+  title={isHi ? `IPO लिस्ट ${year()}: भारत के खुले, आने वाले और बंद IPO` : `IPO List ${year()}: Open, Upcoming & Closed IPOs in India`}
+  description={isHi ? `${monthYearHi()} की लाइव IPO लिस्ट: ${openNow.length} खुले और ${upcoming.length} आने वाले मेनबोर्ड और SME IPO, प्राइस बैंड, लॉट साइज़, न्यूनतम निवेश, तारीख़ें और लिस्टिंग के साथ।` : `Live IPO list for ${monthYear()}: ${openNow.length} open and ${upcoming.length} upcoming mainboard and SME IPOs with price band, lot size, minimum investment, dates and listing.`}
+  jsonLd={jsonLd}>
+  <section class="wrap pt-10 md:pt-14">
+    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">IPOs</h1>
+    <p class="mt-2 text-mut text-lg max-w-2xl">Live from NSE's IPO platform. Open an IPO for its details, demand by investor category and to apply.</p>
+    <!-- A short answer for "which IPOs are open now", as of this build; the list below refreshes live. -->
+    <div class="mt-4 max-w-3xl text-[15px] leading-relaxed text-mut space-y-1" data-no-t>
+      {isHi ? (
+        <>
+          <p><strong class="text-tx">अभी खुले ({monthYearHi()}):</strong> {openNow.length ? list(openNow, (x) => `${band(x.price_min, x.price_max)}, ${dayHi(x.close_date) ?? ''} को बंद`) : 'अभी कोई IPO बोली के लिए खुला नहीं है।'}</p>
+          {upcoming.length > 0 && <p><strong class="text-tx">आने वाले:</strong> {list(upcoming, (x) => (x.open_date ? `${dayHi(x.open_date)} को खुलेगा` : 'तारीख़ घोषित नहीं'))}</p>}
+        </>
+      ) : (
+        <>
+          <p><strong class="text-tx">Open now ({monthYear()}):</strong> {openNow.length ? list(openNow, (x) => `${band(x.price_min, x.price_max)}, closes ${day(x.close_date)}`) : 'no IPO is open for bidding.'}</p>
+          {upcoming.length > 0 && <p><strong class="text-tx">Upcoming:</strong> {list(upcoming, (x) => x.open_date ? `opens ${day(x.open_date)}` : 'dates to be announced')}</p>}
+        </>
+      )}
+    </div>
+    <div class="mt-8">
+      <IpoExplorer client:load initial={ipos} pre={pre} />
+    </div>
+  </section>
+</Base>

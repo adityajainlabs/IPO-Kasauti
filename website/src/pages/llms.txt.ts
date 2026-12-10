@@ -14,6 +14,8 @@ export const GET: APIRoute = async () => {
 
 > IPOLagao (ipolagao.com and an Android app) lists every mainboard and SME IPO in India with price band, lot size, minimum investment, dates, live demand from NSE and allotment status, and lets investors apply for IPOs with UPI for themselves and their family. Applications go to NSE's electronic IPO platform through a registered exchange member. IPOLagao does not give investment advice.
 
+Every IPO page, the IPO list, calendar, allotment page and guides also exist in Hindi under https://ipolagao.com/hi/ (for example https://ipolagao.com/hi/ipos/).
+
 Data below is as of ${day(new Date().toISOString().slice(0, 10), true)}. Each IPO page has the latest dates, price band, lot size and FAQs.
 
 ## Main pages

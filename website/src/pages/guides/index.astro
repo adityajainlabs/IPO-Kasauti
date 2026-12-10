@@ -1,20 +1,4 @@
 ---
-import Base from '../../layouts/Base.astro';
-import { guides } from '../../lib/seo/guides';
+import Guides from '../../views/Guides.astro';
 ---
-<Base title="IPO guides: apply with UPI, allotment, cut-off and SME" description="Plain-language guides to IPOs in India: how to apply with UPI, how to check allotment status, cut-off price and HNI limits, and SME vs mainboard IPOs.">
-  <section class="wrap max-w-3xl pt-10 md:pt-14 pb-12">
-    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">IPO guides</h1>
-    <p class="mt-2 text-mut text-lg">Short answers to the questions people ask most about IPOs in India.</p>
-    <ul class="mt-8 grid gap-4">
-      {guides.map((g) => (
-        <li>
-          <a href={`/guides/${g.slug}/`} class="card block p-6 hover:border-mut transition-colors">
-            <h2 class="text-lg font-semibold" data-no-t>{g.title}</h2>
-            <p class="mt-1 text-mut" data-no-t>{g.description}</p>
-          </a>
-        </li>
-      ))}
-    </ul>
-  </section>
-</Base>
+<Guides />

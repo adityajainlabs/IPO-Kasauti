@@ -21,7 +21,7 @@ const addMonth = (m: string, n: number) => {
   return d.toISOString().slice(0, 7);
 };
 
-export default function CalendarView({ initial }: { initial: Calendar | null }) {
+export default function CalendarView({ initial, pre = '' }: { initial: Calendar | null; pre?: string }) {
   const { data, loading, error, reload } = useLive<Calendar | null>(initial, (s) => getCalendar(s));
   const today = todayIST();
   const byDate = useMemo(() => new Map((data?.days ?? []).map((d) => [d.date, d])), [data]);
@@ -84,14 +84,14 @@ export default function CalendarView({ initial }: { initial: Calendar | null }) 
       <div className="space-y-6">
         <section className="card p-5 md:p-6" aria-live="polite">
           <h2 className="text-lg font-semibold">{picked === today ? 'Today' : day(picked, true)}</h2>
-          <EventList evs={pickedDay?.events ?? []} empty="Nothing on this day." />
+          <EventList pre={pre} evs={pickedDay?.events ?? []} empty="Nothing on this day." />
         </section>
         <section className="card p-5 md:p-6">
           <h2 className="text-lg font-semibold">Next 30 days</h2>
           {upcoming.length === 0 ? <p className="mt-3 text-mut">No events announced.</p> : upcoming.map((d) => (
             <div key={d.date} className="mt-4">
               <div className="text-sm font-semibold text-mut">{d.date === today ? 'Today' : day(d.date)}</div>
-              <EventList evs={d.events} empty="" />
+              <EventList pre={pre} evs={d.events} empty="" />
             </div>
           ))}
         </section>
@@ -100,13 +100,13 @@ export default function CalendarView({ initial }: { initial: Calendar | null }) 
   );
 }
 
-function EventList({ evs, empty }: { evs: CalendarDay['events']; empty: string }) {
+function EventList({ evs, empty, pre = '' }: { evs: CalendarDay['events']; empty: string; pre?: string }) {
   if (!evs.length) return empty ? <p className="mt-3 text-mut">{empty}</p> : null;
   return (
     <ul className="mt-2 divide-y divide-line">
       {evs.map((e, i) => (
         <li key={i}>
-          <a href={`/ipos/${slugOf(e.symbol)}/`} className="flex items-center gap-3 py-2.5 hover:text-acc">
+          <a href={`${pre}/ipos/${slugOf(e.symbol)}/`} className="flex items-center gap-3 py-2.5 hover:text-acc">
             <IpoLogo x={{ logo_url: e.logo_url, initials: e.initials ?? '', company_name: e.company_name }} size={32} />
             <span className="flex-1 min-w-0 line-clamp-2 leading-snug font-medium">{e.company_name}</span>
             <span className={`chip ${EV[e.event].cls}`}>{EV[e.event].label}</span>

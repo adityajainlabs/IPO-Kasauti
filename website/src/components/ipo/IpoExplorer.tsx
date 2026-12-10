@@ -38,7 +38,7 @@ function keyDate(x: IpoSummary) {
   return String(99999999 - Number((x.close_date ?? '0').replaceAll('-', '')));
 }
 
-export default function IpoExplorer({ initial }: { initial: IpoSummary[] }) {
+export default function IpoExplorer({ initial, pre = '' }: { initial: IpoSummary[]; pre?: string }) {
   const { data, loading, error, reload } = useLive(initial, (s) => listIpos(undefined, s));
   const [tab, setTab] = useState<Tab>('open');
   const [q, setQ] = useState('');
@@ -165,16 +165,16 @@ export default function IpoExplorer({ initial }: { initial: IpoSummary[] }) {
             </Empty>
           )
         ) : view === 'cards' ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{rows.map((x) => <IpoCard key={x.id} x={x} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{rows.map((x) => <IpoCard key={x.id} x={x} pre={pre} />)}</div>
         ) : (
-          <IpoTable rows={rows} watched={watched} />
+          <IpoTable rows={rows} watched={watched} pre={pre} />
         )}
       </div>
     </div>
   );
 }
 
-function IpoTable({ rows, watched }: { rows: IpoSummary[]; watched: string[] }) {
+function IpoTable({ rows, watched, pre }: { rows: IpoSummary[]; watched: string[]; pre: string }) {
   return (
     <div className="relative card overflow-x-auto">
       <table className="w-full text-sm">
@@ -203,7 +203,7 @@ function IpoTable({ rows, watched }: { rows: IpoSummary[]; watched: string[] }) 
                   </button>
                 </td>
                 <td className="px-3 py-3">
-                  <a href={ipoHref(x)} className="flex items-center gap-3 font-medium hover:text-acc">
+                  <a href={ipoHref(x, pre)} className="flex items-center gap-3 font-medium hover:text-acc">
                     <IpoLogo x={x} size={32} />
                     <span className="min-w-[160px]">{x.company_name}<span className="block text-xs text-mut font-normal">{x.symbol}</span></span>
                   </a>

@@ -44,7 +44,7 @@ const active = (h: string) => (h === '/' ? path === '/' : path.startsWith(h));
         <kbd class="hidden md:inline rounded border border-line px-1 text-[11px]">Ctrl K</kbd>
       </button>
       <button id="lang" type="button" class="grid h-9 min-w-9 place-items-center rounded-lg border border-line px-2 text-sm font-semibold text-mut hover:text-tx cursor-pointer" aria-label="Switch language">
-        <span class="en-only" lang="hi">हिं</span><span class="hi-only">EN</span>
+        <span class="en-only" lang="hi" style="font-family: system-ui, sans-serif">हिं</span><span class="hi-only">EN</span>
       </button>
       <button id="theme" type="button" class="hidden sm:grid size-9 place-items-center rounded-lg border border-line text-mut hover:text-tx cursor-pointer" aria-label="Switch light or dark theme">
         <Sun className="size-[18px] theme-sun" aria-hidden="true" />
@@ -84,8 +84,13 @@ const active = (h: string) => (h === '/' ? path === '/' : path.startsWith(h));
       window.dispatchEvent(new Event('ipolagao:theme'));
     }
     if (t.closest('#lang')) {
-      localStorage.setItem('lang', document.documentElement.lang === 'hi' ? 'en' : 'hi');
-      location.reload();
+      const next = document.documentElement.lang === 'hi' ? 'en' : 'hi';
+      localStorage.setItem('lang', next);
+      // Pages with a real copy in the other language switch address; the rest translate in place.
+      const alt = document.querySelector<HTMLLinkElement>(`link[rel=alternate][hreflang=${next}-IN]`);
+      const here = location.pathname;
+      if (alt && new URL(alt.href).pathname !== here) location.assign(new URL(alt.href).pathname + location.search);
+      else location.reload();
     }
     if (t.closest('#open-search')) window.dispatchEvent(new Event('ipolagao:search'));
   });

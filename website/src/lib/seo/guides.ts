@@ -10,9 +10,119 @@ export interface Guide {
   answer: string; // the short answer shown first
   sections: { h: string; p?: string[]; steps?: string[]; list?: string[] }[];
   faqs: [string, string][];
+  /** Official pages a reader can check the facts against. */
+  sources?: { name: string; url: string }[];
 }
 
+export const SRC = {
+  sebiInvestor: { name: 'SEBI investor website', url: 'https://investor.sebi.gov.in/' },
+  sebiUpiApps: { name: 'SEBI: mobile apps for using UPI in public issues', url: 'https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=43' },
+  sebiUpiBanks: { name: 'SEBI: banks eligible as issuer banks for UPI', url: 'https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=40' },
+  sebiAsbaBanks: { name: 'SEBI: banks offering the direct ASBA facility', url: 'https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=34' },
+  nseIpos: { name: 'NSE: current and upcoming issues', url: 'https://www.nseindia.com/market-data/all-upcoming-issues-ipo' },
+  bseAllotment: { name: 'BSE: status of issue application', url: 'https://www.bseindia.com/investors/appli_check.aspx' },
+};
+
 export const guides: Guide[] = [
+  {
+    slug: 'what-is-an-ipo',
+    title: 'What is an IPO? A simple guide for Indian investors',
+    description: 'What an IPO (initial public offering) is, how a book-built IPO works in India, mainboard vs SME, who can apply, and the timeline from bidding to listing.',
+    updated: '2026-12-11',
+    answer: 'An IPO (initial public offering) is when a company sells its shares to the public for the first time and then lists them on a stock exchange such as NSE or BSE. In India most IPOs are book built: the company announces a price band, investors bid for 3 working days, the final price is fixed, shares are allotted, and they start trading about three working days after the issue closes.',
+    sections: [
+      { h: 'Why companies launch an IPO', list: [
+        'Fresh issue: the company sells new shares and keeps the money, for example to grow or repay debt.',
+        'Offer for sale (OFS): existing shareholders sell some of their shares; the money goes to them, not to the company.',
+        'Many IPOs combine both. The offer document (RHP) says how the money will be used.',
+      ] },
+      { h: 'How a book-built IPO works', steps: [
+        'The company files its offer document with SEBI and announces the price band, lot size and dates.',
+        'Bidding stays open for a few working days. You bid for one or more lots at a price within the band, or at the cut-off price if you are a retail investor.',
+        'After bidding closes, the final issue price is fixed and the registrar decides the allotment, by lottery for retail investors when the issue is oversubscribed.',
+        'Allotted shares reach your demat account and the shares list on the exchange.',
+      ] },
+      { h: 'Timeline after the IPO closes', list: [
+        'T (closing day): last day to bid and to approve the UPI mandate, by 5 PM.',
+        'T+1: basis of allotment is finalised.',
+        'T+2: shares credited to demat accounts; money for unallotted shares released.',
+        'T+3: listing day, when the shares start trading.',
+      ] },
+      { h: 'Who can apply', p: [
+        'Any resident individual with a PAN, a demat account and a bank account or UPI ID in their own name can apply. Each PAN can make one application per IPO.',
+      ] },
+      { h: 'Mainboard and SME IPOs', p: [
+        'Mainboard IPOs list on the main NSE and BSE platforms and need a minimum application of one lot. SME IPOs are smaller, list on NSE Emerge or BSE SME, and need a larger minimum application. See the guide on mainboard vs SME IPOs for details.',
+      ] },
+    ],
+    faqs: [
+      ['Is applying for an IPO the same as buying shares?', 'No. You apply, and the registrar decides who gets shares. In popular IPOs many applicants get none.'],
+      ['Do I need a demat account for an IPO?', 'Yes. Allotted shares are credited to a demat account with NSDL or CDSL in your name.'],
+      ['Can I sell IPO shares on the listing day?', 'Yes, once the shares list and start trading on the exchange, you can sell them like any other shares.'],
+      ['Where can I see upcoming IPOs?', 'On the IPOLagao IPO list and calendar, and on the exchanges\' own issue pages.'],
+    ],
+    sources: [SRC.sebiInvestor, SRC.nseIpos],
+  },
+  {
+    slug: 'asba-vs-upi-ipo-application',
+    title: 'ASBA vs UPI: two ways to pay for an IPO application',
+    description: 'How the ASBA (net banking) and UPI ways of applying for an IPO differ: where you apply, the ₹5 lakh UPI limit, deadlines and who should use which.',
+    updated: '2026-12-11',
+    answer: 'Every IPO application in India is paid through ASBA (Application Supported by Blocked Amount): your bank blocks the money and debits it only for shares allotted. You can do this through your bank\'s net banking (ASBA via net banking) or through a UPI mandate that you approve in a UPI app. UPI can be used for bids up to ₹5 lakh; above that, apply through your bank\'s ASBA facility.',
+    sections: [
+      { h: 'Side by side', list: [
+        'Where you apply: ASBA via net banking is in your bank\'s website or app; UPI is through a broker or an app like IPOLagao, with a mandate in your UPI app.',
+        'Amount: ASBA via net banking has no UPI limit; UPI works for bids up to ₹5 lakh.',
+        'Who uses it: UPI suits retail and smaller bids; larger HNI bids above ₹5 lakh use ASBA via net banking.',
+        'What happens to the money: in both, it is blocked, not debited, until allotment.',
+        'Deadline: UPI mandates must be approved by 5 PM on the closing day; banks set their own cut-off times for net banking ASBA.',
+      ] },
+      { h: 'How the UPI route works', steps: [
+        'You submit the application with your UPI ID through a broker or an app.',
+        'The application goes to the exchange, and the sponsor bank sends a mandate request to your UPI app.',
+        'You approve the mandate; your bank blocks the amount.',
+        'After allotment, the amount for allotted shares is debited and the rest is released.',
+      ] },
+      { h: 'Which UPI apps and banks work', p: [
+        'Only UPI apps and banks listed by SEBI for public issues can be used. The lists are on SEBI\'s website (linked below). Use a UPI ID linked to a bank account in the investor\'s own name.',
+      ] },
+    ],
+    faqs: [
+      ['Is ASBA better than UPI?', 'Neither is better; both block the money in your account. UPI is quicker for bids up to ₹5 lakh, and ASBA via net banking is needed above that.'],
+      ['Can I use someone else\'s UPI ID for my IPO application?', 'Use a UPI ID linked to the investor\'s own bank account. Each investor applies with their own PAN, demat account and UPI ID.'],
+      ['What if I do not approve the UPI mandate?', 'If the mandate is not approved by 5 PM on the closing day, the application is not considered for allotment.'],
+    ],
+    sources: [SRC.sebiUpiApps, SRC.sebiUpiBanks, SRC.sebiAsbaBanks],
+  },
+  {
+    slug: 'ipo-application-limits',
+    title: 'IPO application limits: retail, HNI, UPI and one PAN rule',
+    description: 'The limits that apply when you apply for an IPO in India: one application per PAN, the ₹2 lakh retail limit, HNI categories, the ₹5 lakh UPI limit and minimum lots.',
+    updated: '2026-12-11',
+    answer: 'You can make one application per PAN in an IPO. Retail investors can bid up to ₹2 lakh; bids above that fall in the non-institutional (HNI) category. UPI can be used for bids up to ₹5 lakh. The minimum is one lot on mainboard IPOs, and a larger minimum application on SME IPOs.',
+    sections: [
+      { h: 'The limits at a glance', list: [
+        'One application per PAN per IPO. Duplicate applications with the same PAN are rejected.',
+        'Retail individual investor: total bid up to ₹2 lakh, worked out at the upper end of the price band. Can bid at the cut-off price.',
+        'Small non-institutional investor (sNII): above ₹2 lakh and up to ₹10 lakh. Must bid at a price.',
+        'Big non-institutional investor (bNII): above ₹10 lakh. Must bid at a price.',
+        'UPI: usable for bids up to ₹5 lakh; above that, apply through your bank\'s ASBA facility.',
+        'Minimum: one lot on mainboard IPOs; SME IPOs need a larger minimum application, usually two lots worth more than ₹2 lakh.',
+      ] },
+      { h: 'Applying for your family', p: [
+        'Each family member can apply with their own PAN, demat account and UPI ID. IPOLagao sends a separate application for each investor you choose, and each one follows the limits above.',
+      ] },
+      { h: 'Reserved categories', p: [
+        'Some IPOs have reserved portions, for example for employees or for shareholders of a parent company. The offer document lists any such reservation and its rules.',
+      ] },
+    ],
+    faqs: [
+      ['How many lots can a retail investor apply for?', 'As many lots as fit within ₹2 lakh at the upper end of the price band.'],
+      ['Does applying for more lots improve my chance of allotment?', 'Not in oversubscribed mainboard IPOs: retail allotment gives one lot to as many applicants as possible by lottery.'],
+      ['Can I apply from two apps with the same PAN?', 'No. Only one application per PAN counts; the others are rejected as duplicates.'],
+    ],
+    sources: [SRC.sebiInvestor, SRC.sebiUpiApps],
+  },
   {
     slug: 'how-to-apply-for-ipo-with-upi',
     title: 'How to apply for an IPO with UPI',
@@ -49,6 +159,7 @@ export const guides: Guide[] = [
       ['How many applications can I make in one IPO?', 'One application per PAN per IPO. A second application with the same PAN is treated as a duplicate and rejected.'],
       ['Is money deducted when I apply?', 'No. The amount is only blocked. It is debited for the shares you are allotted, and the rest is released.'],
     ],
+    sources: [SRC.sebiUpiApps, SRC.sebiUpiBanks, SRC.nseIpos],
   },
   {
     slug: 'ipo-allotment-status',
@@ -79,6 +190,7 @@ export const guides: Guide[] = [
       ['How long does the refund take if I am not allotted?', 'There is no refund to wait for: the money was only blocked. The bank releases the block, usually on T+2.'],
       ['Can I check allotment on IPOLagao?', 'Yes, for applications made with IPOLagao, in My applications. For other applications, use the registrar links on the Allotment page.'],
     ],
+    sources: [SRC.bseAllotment, SRC.sebiInvestor],
   },
   {
     slug: 'ipo-cut-off-price-retail-hni',
@@ -105,6 +217,7 @@ export const guides: Guide[] = [
       ['Can HNI investors bid at cut-off?', 'No. Non-institutional (HNI) bids above ₹2 lakh must state a price within the price band.'],
       ['What is the maximum a retail investor can apply for?', 'Up to ₹2 lakh per IPO per PAN, worked out at the upper end of the price band.'],
     ],
+    sources: [SRC.sebiInvestor, SRC.nseIpos],
   },
   {
     slug: 'mainboard-vs-sme-ipo',
@@ -129,5 +242,6 @@ export const guides: Guide[] = [
       ['Why is the minimum investment in SME IPOs so high?', 'SME IPOs are designed for investors who can commit a larger amount, so the minimum application is set much higher than one mainboard lot.'],
       ['Can I apply for SME IPOs with UPI?', 'Yes. UPI can be used for IPO bids up to ₹5 lakh, including SME IPOs within that amount.'],
     ],
+    sources: [SRC.nseIpos, SRC.sebiInvestor],
   },
 ];
