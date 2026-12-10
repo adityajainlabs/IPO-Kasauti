@@ -1,0 +1,10 @@
+// Cloudflare Workers (sirf static assets, koi Worker script nahi). Build: npm run build -> dist/.
+// VITE_* build variables Cloudflare ke Build settings me bharte hain (README / .env.example).
+{
+  "name": "ipolagao-admin-web",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
