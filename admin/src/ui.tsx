@@ -30,6 +30,7 @@ const tone: Record<string, string> = {
   submitted: 'pos', success: 'pos', open: 'pos', S: 'pos',
   failed: 'neg', F: 'neg',
   queued: 'acc', submitting: 'acc', pending: 'acc', P: 'acc', upcoming: 'acc',
+  running: 'info',
 }
 
 export function Badge({ value, label }: { value: string; label?: string }) {

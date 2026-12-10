@@ -3,12 +3,14 @@
   color-scheme: dark;
   --bg: #000; --surf: #111; --surf2: #1a1a1a; --line: #242424; --tx: #e8e8e8; --mut: #8e8e8e;
   --acc: #f27f3d; --tint: #2b1a10; --cta: #c94f0a; --pos: #3cc48d; --posbg: #0f2a20; --neg: #f2736a; --negbg: #2e1614;
+  --info: #6aa9f5; --infobg: #10233b;
 }
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
     --bg: #f6f6f6; --surf: #fff; --surf2: #efefef; --line: #e2e2e2; --tx: #161616; --mut: #666;
     --acc: #b8480a; --tint: #fbeadd; --pos: #0f7a52; --posbg: #e2f4ec; --neg: #b3261e; --negbg: #fbe9e7;
+    --info: #1558b0; --infobg: #e3eefb;
   }
 }
 * { box-sizing: border-box; }
@@ -80,6 +82,25 @@ tr.empty td { text-align: center; color: var(--mut); padding: 32px; }
 .badge.pos { background: var(--posbg); color: var(--pos); }
 .badge.neg { background: var(--negbg); color: var(--neg); }
 .badge.acc { background: var(--tint); color: var(--acc); }
+.badge.info { background: var(--infobg); color: var(--info); }
+
+/* Jobs page */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.tile { padding: 16px; display: flex; flex-direction: column; }
+.tilehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.tilehead h2 { margin: 0; font-size: 14px; }
+.tile > .sub { margin-bottom: 8px; }
+.facts { margin: 0; flex: 1; }
+.facts div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-top: 1px solid var(--line); }
+.facts dt { color: var(--mut); white-space: nowrap; }
+.facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.tileact { margin-top: 12px; }
+.notice { background: var(--surf2); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; overflow-wrap: anywhere; }
+.notice.pos { background: var(--posbg); color: var(--pos); }
+.notice.neg { background: var(--negbg); color: var(--neg); }
+.field { display: grid; gap: 4px; color: var(--mut); font-size: 11px; }
+.filters .field input, .filters .field select { width: auto; min-width: 140px; }
+td.wrap { max-width: 340px; overflow-wrap: anywhere; }
 .bar { height: 4px; border-radius: 2px; background: var(--surf2); margin-top: 4px; min-width: 80px; overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--acc); }
 .error {

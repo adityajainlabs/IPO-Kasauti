@@ -155,3 +155,37 @@ export type Audit = {
   old_value: string | null
   new_value: string | null
 }
+
+export type JobRun = {
+  id: string
+  job: string
+  trigger: 'schedule' | 'manual'
+  triggered_by: string | null
+  started_at: string
+  finished_at: string | null
+  status: 'running' | 'success' | 'failed' | 'skipped'
+  summary: Record<string, unknown> | null
+  error: string | null
+}
+
+export type JobCard = {
+  job: string
+  manual: boolean
+  running: boolean
+  schedule: string
+  next_at: string | null
+  last: JobRun | null
+  cooldown_seconds: number
+  blocked: '' | 'running' | 'busy' | 'cooldown' | 'nse_login_failed'
+}
+
+export type JobsOverview = {
+  now: string
+  manual_cooldown_seconds: number
+  jobs: JobCard[]
+  reconciler: { enabled: boolean; watching: number; every_seconds: number; last_tick_at: string | null; last_checked: number; last_settled: number }
+  queue: { enabled: boolean; queued: number; next_send_on: string | null }
+  session: { last_login_at: string | null; logins_today: number; failures_24h: number; failure_counter: number; manual_blocked: boolean }
+}
+
+export type JobRunList = { items: JobRun[]; next_cursor: string | null }

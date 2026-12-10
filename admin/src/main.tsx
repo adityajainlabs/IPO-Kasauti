@@ -4,11 +4,12 @@ import { api, auth, configError, type Ipo, type Me } from './api'
 import { Applications } from './Applications'
 import { Audit } from './Audit'
 import { Ipos } from './Ipos'
+import { Jobs } from './Jobs'
 import { ErrorBox, useLoad } from './ui'
 import { Users } from './Users'
 import './styles.css'
 
-const NAV = [['applications', 'Applications'], ['users', 'Users'], ['ipos', 'IPOs & series'], ['audit', 'Audit log']] as const
+const NAV = [['applications', 'Applications'], ['users', 'Users'], ['ipos', 'IPOs & series'], ['jobs', 'Jobs'], ['audit', 'Audit log']] as const
 
 /** #/applications?ipo=<id>&user=<id> jaisa chhota hash router. */
 function useRoute() {
@@ -53,6 +54,7 @@ function Shell({ me }: { me: Me }) {
             showApps={(id) => (location.hash = `#/applications?ipo=${id}`)} />
         )}
         {route.page === 'users' && <Users showApps={(id) => (location.hash = `#/applications?user=${id}`)} />}
+        {route.page === 'jobs' && <Jobs />}
         {route.page === 'audit' && <Audit ipos={list} />}
       </main>
     </div>

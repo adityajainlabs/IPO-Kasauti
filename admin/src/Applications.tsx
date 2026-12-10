@@ -158,6 +158,13 @@ function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; o
   const a = one.data
   const [busy, setBusy] = useState('')
   const [failed, setFailed] = useState('')
+  // NSE se refresh: ek application par ek minute me ek baar (server bhi yahi rokta hai).
+  const [wait, setWait] = useState(0)
+  useEffect(() => {
+    if (wait <= 0) return
+    const t = setTimeout(() => setWait((w) => w - 1), 1000)
+    return () => clearTimeout(t)
+  }, [wait])
 
   /** refresh = NSE se dobara poochho; cancel = user ki taraf se cancel. */
   async function act(name: 'refresh' | 'cancel') {
@@ -166,6 +173,7 @@ function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; o
     setFailed('')
     try {
       await api<AppDetail>(`/admin/applications/${id}/${name}`, { method: 'POST' })
+      if (name === 'refresh') setWait(60)
     } catch (e) {
       setFailed((e as Error).message)
     } finally {
@@ -216,7 +224,11 @@ function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; o
           </div>
           <div className="row">
             {a && !a.dry_run && (a.status === 'pending' || a.status === 'submitted') && (
-              <button onClick={() => act('refresh')} disabled={!!busy}>{busy === 'refresh' ? 'Checking…' : 'Re-check with NSE'}</button>
+              <span title={wait > 0 ? `Refreshed just now. Available again in ${wait}s (once a minute per application).` : 'Ask NSE for the latest status of this application.'}>
+                <button onClick={() => act('refresh')} disabled={!!busy || wait > 0}>
+                  {busy === 'refresh' ? 'Checking…' : wait > 0 ? `Refresh from NSE (${wait}s)` : 'Refresh from NSE'}
+                </button>
+              </span>
             )}
             {a && (a.status === 'queued' || a.status === 'submitted') && (
               <button className="danger" onClick={() => act('cancel')} disabled={!!busy}>{busy === 'cancel' ? 'Cancelling…' : 'Cancel application'}</button>
