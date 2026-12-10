@@ -1,0 +1,9 @@
+---
+import Base from '../layouts/Base.astro';
+import Dashboard from '../components/dashboard/Dashboard';
+---
+<Base title="My applications" noindex>
+  <section class="wrap pt-10 md:pt-14">
+    <Dashboard client:only="react" />
+  </section>
+</Base>

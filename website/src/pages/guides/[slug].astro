@@ -1,0 +1,85 @@
+---
+import Base from '../../layouts/Base.astro';
+import { guides, type Guide } from '../../lib/seo/guides';
+import { day } from '../../lib/utils/format';
+
+export function getStaticPaths() {
+  return guides.map((g) => ({ params: { slug: g.slug }, props: { g } }));
+}
+const { g } = Astro.props as { g: Guide };
+const url = new URL(Astro.url.pathname, Astro.site).toString();
+const more = guides.filter((o) => o.slug !== g.slug);
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://ipolagao.com/' },
+        { '@type': 'ListItem', position: 2, name: 'Guides', item: 'https://ipolagao.com/guides/' },
+        { '@type': 'ListItem', position: 3, name: g.title, item: url },
+      ],
+    },
+    {
+      '@type': 'Article',
+      headline: g.title,
+      description: g.description,
+      datePublished: g.updated,
+      dateModified: g.updated,
+      inLanguage: 'en-IN',
+      mainEntityOfPage: url,
+      image: 'https://ipolagao.com/assets/og.png',
+      author: { '@type': 'Organization', name: 'IPOLagao', url: 'https://ipolagao.com' },
+      publisher: { '@type': 'Organization', name: 'IPOLagao', logo: { '@type': 'ImageObject', url: 'https://ipolagao.com/assets/icon-512.png' } },
+    },
+    { '@type': 'FAQPage', mainEntity: g.faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ],
+};
+---
+<Base title={g.title} description={g.description} jsonLd={jsonLd}>
+  <p class="hi-only wrap max-w-3xl pt-10 text-mut">यह गाइड अभी अंग्रेज़ी में है।</p>
+  <article class="doc wrap max-w-3xl py-12" data-no-t>
+    <nav aria-label="Breadcrumb" class="text-sm text-mut mb-6"><a href="/guides/" class="!text-mut !no-underline hover:!text-tx">Guides</a> / <span>{g.title}</span></nav>
+    <h1>{g.title}</h1>
+    <p class="meta">Updated {day(g.updated, true)} · IPOLagao</p>
+    <p class="answer">{g.answer}</p>
+    {g.sections.map((s) => (
+      <section>
+        <h2>{s.h}</h2>
+        {s.p?.map((t) => <p>{t}</p>)}
+        {s.steps && <ol>{s.steps.map((t) => <li>{t}</li>)}</ol>}
+        {s.list && <ul>{s.list.map((t) => <li>{t}</li>)}</ul>}
+      </section>
+    ))}
+    <h2>Questions</h2>
+    {g.faqs.map(([q, a]) => (
+      <section>
+        <h3>{q}</h3>
+        <p>{a}</p>
+      </section>
+    ))}
+    <p class="disclaimer">IPOLagao does not give investment advice. Read the offer document before you apply.</p>
+    <h2>Next</h2>
+    <ul>
+      <li><a href="/ipos/?tab=open">See IPOs open now</a></li>
+      <li><a href="/calendar/">IPO calendar</a></li>
+      {more.map((o) => <li><a href={`/guides/${o.slug}/`}>{o.title}</a></li>)}
+    </ul>
+  </article>
+</Base>
+
+<style>
+  .doc :global(h1) { font-size: 2.25rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 1rem; }
+  .doc :global(h2) { font-size: 1.35rem; font-weight: 700; margin: 2.25rem 0 0.75rem; }
+  .doc :global(h3) { font-size: 1.1rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+  .doc :global(p), .doc :global(li) { color: var(--tx); line-height: 1.7; margin-bottom: 0.75rem; }
+  .doc :global(ul) { list-style: disc; padding-left: 1.5rem; }
+  .doc :global(ol) { list-style: decimal; padding-left: 1.5rem; }
+  .doc :global(.answer) { font-size: 1.1rem; background: var(--tint); border-radius: 12px; padding: 1rem 1.25rem; }
+  .doc :global(a) { color: var(--acc); text-decoration: underline; }
+  .doc :global(.meta) { color: var(--mut); }
+  .doc :global(code) { font-size: 0.9em; background: var(--surf2); border-radius: 6px; padding: 0.1em 0.35em; }
+  .doc :global(.disclaimer) { background: var(--tint); border-radius: 12px; padding: 1rem 1.25rem; }
+  .doc :global(table) { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem; }
+  .doc :global(th), .doc :global(td) { border: 1px solid var(--line); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
+</style>

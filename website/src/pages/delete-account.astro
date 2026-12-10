@@ -1,0 +1,56 @@
+---
+import Base from '../layouts/Base.astro';
+const mail = 'ipolagao@gmail.com';
+const subject = encodeURIComponent('Delete my IPOLagao account');
+---
+<Base title="Delete your account" description="How to delete your IPOLagao account (website and Android app), what is deleted, and what records are kept.">
+  <p class="hi-only wrap max-w-3xl pt-10 text-mut">यह पेज कानूनी जानकारी है, इसलिए अंग्रेज़ी में ही रखा गया है।</p>
+  <article class="doc wrap max-w-3xl py-12" data-no-t>
+    <h1>Delete your IPOLagao account</h1>
+    <p>This applies to your account on the IPOLagao website and the IPOLagao Android app (com.ipolagao.app); they share one account.</p>
+
+    <h2>How to ask</h2>
+    <ol>
+      <li>Email <a href={`mailto:${mail}?subject=${subject}`}>{mail}</a> from the Google account you sign in with.</li>
+      <li>Use the subject "Delete my IPOLagao account".</li>
+      <li>We reply to confirm, and close the account within 30 days.</li>
+    </ol>
+    <p>We only act on requests sent from the account's own email address, so nobody else can close your account.</p>
+
+    <h2>What is deleted</h2>
+    <ul>
+      <li>Your sign-in is disabled; you can no longer log in to the website or the app.</li>
+      <li>If you never submitted an application, your account details (Google account ID, email, name and picture link) are deleted.</li>
+    </ul>
+
+    <h2>What we keep</h2>
+    <p>
+      An IPO application is a financial record. If you submitted applications, we keep the records of
+      those applications (including the investor details sent to NSE, stored encrypted) after the account
+      is closed, for audit, dispute handling and regulatory record-keeping, for as long as those purposes require.
+    </p>
+
+    <h2>Data on your device</h2>
+    <ul>
+      <li><strong>App:</strong> remove saved PANs in the PANs screen, or clear the app's data or uninstall it.</li>
+      <li><strong>Website:</strong> remove saved investors in Profile, or clear this site's data in your browser.</li>
+    </ul>
+    <p>You can also remove IPOLagao's access to your Google account at <a href="https://myaccount.google.com/connections" rel="noopener">myaccount.google.com/connections</a>.</p>
+    <p>More detail is in the <a href="/privacy/">privacy policy</a>.</p>
+  </article>
+</Base>
+
+<style>
+  .doc :global(h1) { font-size: 2.25rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 1rem; }
+  .doc :global(h2) { font-size: 1.35rem; font-weight: 700; margin: 2.25rem 0 0.75rem; }
+  .doc :global(h3) { font-size: 1.1rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+  .doc :global(p), .doc :global(li) { color: var(--tx); line-height: 1.7; margin-bottom: 0.75rem; }
+  .doc :global(ul) { list-style: disc; padding-left: 1.5rem; }
+  .doc :global(ol) { list-style: decimal; padding-left: 1.5rem; }
+  .doc :global(a) { color: var(--acc); text-decoration: underline; }
+  .doc :global(.meta) { color: var(--mut); }
+  .doc :global(code) { font-size: 0.9em; background: var(--surf2); border-radius: 6px; padding: 0.1em 0.35em; }
+  .doc :global(.disclaimer) { background: var(--tint); border-radius: 12px; padding: 1rem 1.25rem; }
+  .doc :global(table) { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem; }
+  .doc :global(th), .doc :global(td) { border: 1px solid var(--line); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
+</style>

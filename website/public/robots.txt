@@ -1,0 +1,11 @@
+# IPOLagao: public pages are open to search engines and AI assistants.
+# Signed-in pages (apply, applications, profile, login) are private.
+User-agent: *
+Allow: /
+Disallow: /apply/
+Disallow: /dashboard/
+Disallow: /profile/
+Disallow: /login/
+Disallow: /api/
+
+Sitemap: https://ipolagao.com/sitemap-index.xml

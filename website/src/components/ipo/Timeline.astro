@@ -1,0 +1,41 @@
+---
+// IPO timeline from the API dates. Estimated dates are labelled "est.".
+import type { IpoDetail } from '../../types/api';
+import { day } from '../../lib/utils/format';
+interface Props { x: IpoDetail }
+const { x } = Astro.props;
+const steps = [
+  { label: 'Bidding opens', date: x.open_date, est: false },
+  { label: 'Bidding closes', date: x.close_date, est: false },
+  { label: 'Allotment', date: x.allotment_date ?? x.expected_allotment_date, est: !x.allotment_date },
+  { label: 'Listing on exchange', date: x.listing_date ?? x.expected_listing_date, est: !x.listing_date },
+];
+---
+<ol class="relative grid gap-0 sm:grid-cols-4" data-timeline>
+  {steps.map((s, i) => (
+    <li class="relative flex sm:flex-col gap-3 pb-6 sm:pb-0" data-date={s.date ?? ''}>
+      <div class="flex sm:flex-row flex-col items-center sm:w-full">
+        <span class="dot z-10 size-3.5 shrink-0 rounded-full border-2 border-bar bg-surf"></span>
+        {i < steps.length - 1 && <span class="bar flex-1 bg-bar sm:h-0.5 w-0.5 sm:w-auto min-h-8 sm:min-h-0"></span>}
+      </div>
+      <div class="sm:pr-4 -mt-1 sm:mt-0">
+        <div class="font-medium">{s.label}</div>
+        <div class="num text-sm text-mut">{day(s.date, true)}{s.est && s.date && <span> (est.)</span>}</div>
+      </div>
+    </li>
+  ))}
+</ol>
+<script>
+  // Mark the steps already reached (India date), so the timeline stays right without a rebuild.
+  // On every page view, including ones reached by a page transition.
+  document.addEventListener('astro:page-load', () => {
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    document.querySelectorAll<HTMLElement>('[data-timeline] li').forEach((li) => {
+      const d = li.dataset.date;
+      if (d && d <= today) {
+        li.querySelector('.dot')?.classList.add('!bg-acc', '!border-acc');
+        li.querySelector('.bar')?.classList.add('!bg-acc');
+      }
+    });
+  });
+</script>

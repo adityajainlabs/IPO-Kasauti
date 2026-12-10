@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+/* Fonts: the same files the app ships (Inter + Noto Sans Devanagari). */
+@font-face { font-family: Inter; src: url(/assets/Inter-Regular.ttf); font-weight: 400; font-display: swap; }
+@font-face { font-family: Inter; src: url(/assets/Inter-Medium.ttf); font-weight: 500; font-display: swap; }
+@font-face { font-family: Inter; src: url(/assets/Inter-SemiBold.ttf); font-weight: 600; font-display: swap; }
+@font-face { font-family: Inter; src: url(/assets/Inter-Bold.ttf); font-weight: 700; font-display: swap; }
+@font-face { font-family: Deva; src: url(/assets/NotoSansDevanagari-Regular.ttf); font-weight: 400; font-display: swap; }
+@font-face { font-family: Deva; src: url(/assets/NotoSansDevanagari-SemiBold.ttf); font-weight: 500 600; font-display: swap; }
+@font-face { font-family: Deva; src: url(/assets/NotoSansDevanagari-Bold.ttf); font-weight: 700; font-display: swap; }
+
+/* Colour tokens copied from app/lib/theme.dart. Dark is the app's default. */
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --surf: #111111; --surf2: #1a1a1a; --line: #242424; --bar: #333333;
+  --tx: #e8e8e8; --mut: #8e8e8e; --acc: #f27f3d; --tint: #2b1a10;
+  --cta: #c94f0a; --cta-h: #b34507;
+  --pos: #3cc48d; --posbg: #0f2a20; --neg: #f2736a; --negbg: #2e1614;
+  --warn: #e8b04a; --warnbg: #2a2210;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -16px rgb(0 0 0 / 0.8);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f6f6; --surf: #ffffff; --surf2: #efefef; --line: #e2e2e2; --bar: #cfcfcf;
+  --tx: #161616; --mut: #666666; --acc: #b8480a; --tint: #fbeadd;
+  --cta: #c94f0a; --cta-h: #b34507;
+  --pos: #0e7a52; --posbg: #e1f5ec; --neg: #c0392b; --negbg: #fbe7e5;
+  --warn: #8a5a00; --warnbg: #fbf0d9;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 28px -18px rgb(0 0 0 / 0.25);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surf: var(--surf);
+  --color-surf2: var(--surf2);
+  --color-line: var(--line);
+  --color-bar: var(--bar);
+  --color-tx: var(--tx);
+  --color-mut: var(--mut);
+  --color-acc: var(--acc);
+  --color-tint: var(--tint);
+  --color-cta: var(--cta);
+  --color-cta-h: var(--cta-h);
+  --color-pos: var(--pos);
+  --color-posbg: var(--posbg);
+  --color-neg: var(--neg);
+  --color-negbg: var(--negbg);
+  --color-warn: var(--warn);
+  --color-warnbg: var(--warnbg);
+  --font-sans: Inter, Deva, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --shadow-card: var(--shadow);
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 80px; }
+  body { @apply bg-bg text-tx font-sans antialiased; font-feature-settings: "tnum" 0; }
+  :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: var(--tint); color: var(--tx); }
+}
+
+@utility wrap { @apply mx-auto w-full max-w-[1200px] px-5 md:px-8; }
+@utility num { font-variant-numeric: tabular-nums; }
+@utility card { @apply rounded-2xl border border-line bg-surf; box-shadow: var(--shadow); }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 h-11 text-[15px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer; }
+@utility btn-cta { @apply btn bg-cta text-white hover:bg-cta-h; }
+@utility btn-ghost { @apply btn border border-line bg-transparent text-tx hover:border-mut; }
+@utility btn-sm { @apply h-9 px-3.5 text-sm rounded-lg; }
+@utility chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+@utility field { @apply w-full h-11 rounded-xl border border-line bg-surf2 px-3.5 text-[15px] text-tx placeholder:text-mut outline-none focus:border-acc; }
+@utility label { @apply block text-sm font-medium mb-1.5; }
+@utility skel { @apply rounded-lg bg-surf2 animate-pulse; }
+@utility h-sec { @apply text-2xl md:text-[28px] font-bold tracking-tight; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Faint ledger grid behind the hero, fading out toward the bottom. */
+.hero-grid {
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 80% 70% at 70% 30%, #000 20%, transparent 75%);
+  opacity: 0.55;
+}
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 40% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } 80% { transform: rotate(-4deg); } }
+
+/* Language */
+html[data-pending] body { opacity: 0; }
+html[lang="hi"] body { line-height: 1.65; }
+html[lang="hi"] .en-only, html:not([lang="hi"]) .hi-only { display: none; }

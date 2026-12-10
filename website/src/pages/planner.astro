@@ -1,0 +1,13 @@
+---
+import Base from '../layouts/Base.astro';
+import Planner from '../components/ipo/Planner';
+import { buildIpos } from '../lib/api/build';
+const ipos = await buildIpos();
+---
+<Base title="IPO money planner" description="Plan how much money to keep for open and upcoming IPOs for you and your family, and how long it stays blocked.">
+  <section class="wrap pt-10 md:pt-14">
+    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">Money planner</h1>
+    <p class="mt-2 text-mut text-lg max-w-2xl">Tick the IPOs you want, set lots and how many family members apply. See how much to keep in the bank, and until when.</p>
+    <div class="mt-8"><Planner client:load initial={ipos} /></div>
+  </section>
+</Base>

@@ -1,0 +1,20 @@
+---
+import Base from '../layouts/Base.astro';
+import LoginCard from '../components/forms/LoginCard';
+import { ShieldCheck } from 'lucide-react';
+---
+<Base title="Log in" noindex>
+  <section class="wrap grid gap-12 py-14 md:py-20 lg:grid-cols-2 items-center">
+    <div class="max-w-md">
+      <LoginCard client:load />
+    </div>
+    <div class="hidden lg:block">
+      <h2 class="text-3xl font-bold tracking-tight">Apply for IPOs, track every application</h2>
+      <ul class="mt-6 space-y-4 text-mut text-lg">
+        <li class="flex gap-3"><ShieldCheck className="size-6 text-pos shrink-0" aria-hidden="true" /> Apply with UPI for you and your family</li>
+        <li class="flex gap-3"><ShieldCheck className="size-6 text-pos shrink-0" aria-hidden="true" /> See each UPI mandate, NSE status and allotment</li>
+        <li class="flex gap-3"><ShieldCheck className="size-6 text-pos shrink-0" aria-hidden="true" /> PAN and demat stay in your browser</li>
+      </ul>
+    </div>
+  </section>
+</Base>
