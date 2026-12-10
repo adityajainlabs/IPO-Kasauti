@@ -1,12 +1,13 @@
 # Cloudflare Pages response headers (https://developers.cloudflare.com/pages/configuration/headers/).
+# script-src allows data: only for Astro's empty page-switch helper (<script src="data:application/javascript,">).
 
 /*
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://uqvdzseyeelygumndbby.supabase.co https://*.googleusercontent.com; font-src 'self'; connect-src 'self' https://uqvdzseyeelygumndbby.supabase.co https://cloudflareinsights.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' data: https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://uqvdzseyeelygumndbby.supabase.co https://*.googleusercontent.com; font-src 'self'; connect-src 'self' https://uqvdzseyeelygumndbby.supabase.co https://cloudflareinsights.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
 
 # Built files have a content hash in their name, so they never change: cache for a year.
 /_astro/*

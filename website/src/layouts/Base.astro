@@ -69,7 +69,8 @@ const fullTitle = title === 'IPOLagao' ? 'IPOLagao: Apply for IPOs Online with U
     <link rel="apple-touch-icon" href="/assets/icon-192.png" />
     <script is:inline>
       // Installable app: keep the browser's install prompt for the Install button, and register the offline helper.
-      addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__iplInstall = e; dispatchEvent(new Event('ipolagao:installable')); });
+      // Chrome may also show its own install banner; the event is kept so our Install button can open the same prompt.
+      addEventListener('beforeinstallprompt', (e) => { window.__iplInstall = e; dispatchEvent(new Event('ipolagao:installable')); });
       if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
     </script>
     <link rel="sitemap" href="/sitemap-index.xml" />
