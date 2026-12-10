@@ -1,0 +1,75 @@
+# Rebuilds ipolagao.com from live IPO data and publishes it to Cloudflare Pages:
+# 3 times a day (so new IPOs get their own page the same day), on website changes to main, or by hand.
+# Needs: secret CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit, this account only) and repository variables
+# CLOUDFLARE_ACCOUNT_ID, PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY (all public values).
+name: Website
+
+on:
+  schedule:
+    - cron: '30 2 * * *'   # 08:00 IST
+    - cron: '30 7 * * *'   # 13:00 IST
+    - cron: '30 12 * * *'  # 18:00 IST
+  push:
+    branches: [main]
+    paths: ['website/**', '.github/workflows/website.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: website-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: website
+    env:
+      API_BASE_URL: https://api.ipolagao.com
+      PUBLIC_DEMO: 'false'
+      PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL }}
+      PUBLIC_SUPABASE_ANON_KEY: ${{ vars.PUBLIC_SUPABASE_ANON_KEY }}
+      # Until the Cloudflare key is added, the job builds and checks but does not publish.
+      HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+
+      # Never publish a broken site: the API must have answered (IPO pages exist), demo mode must be off.
+      - name: Check the build
+        run: |
+          n=$(find dist/ipos -mindepth 2 -name index.html | wc -l)
+          echo "IPO pages: $n"
+          test "$n" -ge 1 || { echo "No IPO pages: the API did not answer during the build. Not publishing."; exit 1; }
+          test -f dist/hi/index.html || { echo "Hindi pages missing. Not publishing."; exit 1; }
+          if grep -l "Demo mode: sign-in" dist/*.html dist/*/index.html; then echo "Demo build. Not publishing."; exit 1; fi
+
+      - name: Publish to Cloudflare Pages
+        if: env.HAS_CF_TOKEN == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: website
+          command: pages deploy dist --project-name ipolagao-web --branch main --commit-hash ${{ github.sha }}
+
+      # Tell Bing and other IndexNow engines about the pages (new IPO pages get crawled sooner).
+      - name: Not published yet
+        if: env.HAS_CF_TOKEN != 'true'
+        run: echo "::warning::Build OK but not published - add the CLOUDFLARE_API_TOKEN secret to publish."
+
+      - name: Notify IndexNow
+        if: env.HAS_CF_TOKEN == 'true'
+        run: node scripts/indexnow.mjs || echo "IndexNow ping failed (not fatal)"
