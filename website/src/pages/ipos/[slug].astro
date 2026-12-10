@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { IpoLogo, BoardBadge } from '../../components/ipo/bits';
+import { ChevronDown } from 'lucide-react';
 import IpoActions from '../../components/ipo/IpoActions';
 import StickyApply from '../../components/ipo/StickyApply';
 import PriceBand from '../../components/ipo/PriceBand.astro';
@@ -10,18 +11,22 @@ import DemandChart from '../../components/charts/DemandChart';
 import Calculator from '../../components/charts/Calculator';
 import { buildIpo, buildIpos } from '../../lib/api/build';
 import { band, crore, day, issueValue, num, rupees, shares, slugOf } from '../../lib/utils/format';
-import type { IpoDetail } from '../../types/api';
+import type { IpoDetail, IpoSummary } from '../../types/api';
+import { ipoFaqs, ipoSummary } from '../../lib/seo/ipo';
 
 export async function getStaticPaths() {
   const all = await buildIpos();
   const out = [];
   for (const s of all) {
     const x = await buildIpo(s.id);
-    if (x) out.push({ params: { slug: slugOf(s.symbol) }, props: { x } });
+    // Other live IPOs to link to (open and upcoming first), so crawlers and readers find them.
+    const order = { open: 0, upcoming: 1, closed: 2, listed: 3, archived: 4 };
+    const others = all.filter((o) => o.id !== s.id).sort((a, b) => order[a.status] - order[b.status]).slice(0, 6);
+    if (x) out.push({ params: { slug: slugOf(s.symbol) }, props: { x, others } });
   }
   return out;
 }
-const { x } = Astro.props as { x: IpoDetail };
+const { x, others } = Astro.props as { x: IpoDetail; others: IpoSummary[] };
 const size = issueValue(x.issue_size_shares, x.price_max);
 const canApply = x.status === 'open' || x.status === 'upcoming';
 const facts: [string, string][] = [
@@ -39,30 +44,60 @@ const facts: [string, string][] = [
 if (x.issue_type && x.issue_type !== 'unknown') facts.push(['Issue type', x.issue_type]);
 if (x.issue_price != null) facts.push(['Final issue price', rupees(x.issue_price)]);
 const hasSplit = x.fresh_issue_shares != null || x.ofs_shares != null;
-const desc = `${x.company_name} IPO: price band ${band(x.price_min, x.price_max)}, lot ${x.lot_size ?? 'TBA'} shares, ${day(x.open_date)} to ${day(x.close_date, true)}. Demand by category and apply with UPI.`;
+const desc = `${x.company_name} IPO: ${day(x.open_date)} to ${day(x.close_date, true)}, price band ${band(x.price_min, x.price_max)}, lot ${x.lot_size ?? 'TBA'} shares, allotment and listing dates. Apply with UPI.`;
+const summary = ipoSummary(x);
+const faqs = ipoFaqs(x);
+const url = new URL(Astro.url.pathname, Astro.site).toString();
 const jsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'BreadcrumbList',
-  itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'IPOs', item: new URL('/ipos/', Astro.site).toString() },
-    { '@type': 'ListItem', position: 2, name: `${x.company_name} IPO`, item: new URL(Astro.url.pathname, Astro.site).toString() },
+  '@graph': [
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: new URL('/', Astro.site).toString() },
+        { '@type': 'ListItem', position: 2, name: 'IPOs', item: new URL('/ipos/', Astro.site).toString() },
+        { '@type': 'ListItem', position: 3, name: `${x.company_name} IPO`, item: url },
+      ],
+    },
+    {
+      '@type': 'WebPage',
+      '@id': url,
+      url,
+      name: `${x.company_name} IPO: date, price band, lot size and allotment`,
+      description: summary,
+      inLanguage: 'en-IN',
+      ...(x.updated_at ? { dateModified: x.updated_at } : {}),
+      isPartOf: { '@id': 'https://ipolagao.com/#website' },
+      about: { '@type': 'Corporation', name: x.company_name, ...(x.website ? { url: x.website } : {}), ...(x.isin ? { identifier: x.isin } : {}) },
+    },
+    { '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ],
 };
 ---
-<Base title={`${x.company_name} IPO`} description={desc} jsonLd={jsonLd}>
+<Base title={`${x.company_name} IPO Date, Price Band & Lot Size`} description={desc} jsonLd={jsonLd}>
   <div class="wrap pt-8">
     <nav aria-label="Breadcrumb" class="text-sm text-mut"><a href="/ipos/" class="hover:text-tx">IPOs</a> <span aria-hidden="true">/</span> <span class="text-tx">{x.symbol}</span></nav>
 
-    <header class="mt-6 relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-tint via-surf to-surf p-5 md:p-8 flex items-start gap-4">
+    <header class="mt-6 relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-tint via-surf to-surf p-5 md:p-8 flex flex-wrap items-start gap-4">
       <IpoLogo x={x} size={64} />
-      <div>
-        <h1 class="text-2xl md:text-[34px] font-bold tracking-tight leading-tight">{x.company_name}</h1>
+      <div class="min-w-0 flex-1">
+        <h1 class="text-2xl md:text-[34px] font-bold tracking-tight leading-tight">{x.company_name} IPO</h1>
         <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-mut">
           <BoardBadge b={x.board} />
           <span>{x.symbol}</span>
           {x.website && <a href={x.website} rel="noopener nofollow" class="text-acc hover:underline">Company website</a>}
           {x.rhp_url && <a href={x.rhp_url} rel="noopener nofollow" class="text-acc hover:underline">Offer document (RHP)</a>}
         </div>
+      </div>
+      <!-- Short on phones so Apply stays near the top; the same facts are in the sections below. -->
+      <div class="basis-full">
+        <!-- A hidden checkbox opens the full text on phones; no script needed. -->
+        <input type="checkbox" id="sum-more" class="peer sr-only" />
+        <p class="max-w-3xl text-[15px] leading-relaxed text-mut line-clamp-3 peer-checked:line-clamp-none md:line-clamp-none" data-no-t>{summary}</p>
+        <label for="sum-more" class="md:hidden mt-1 inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-acc peer-focus-visible:outline-2 peer-focus-visible:outline-acc rounded [&_.less]:hidden peer-checked:[&_.more]:hidden peer-checked:[&_.less]:inline peer-checked:[&_svg]:rotate-180">
+          <span class="more">Read more</span><span class="less">Show less</span>
+          <ChevronDown className="size-4 transition-transform" aria-hidden="true" />
+        </label>
       </div>
     </header>
 
@@ -108,6 +143,30 @@ const jsonLd = {
         </section>
 
         <DemandChart client:visible ipoId={x.id} status={x.status} />
+
+        <section class="card p-6" aria-labelledby="faq-h">
+          <h2 id="faq-h" class="text-lg font-semibold">{x.company_name} IPO: questions and answers</h2>
+          <div class="mt-3 divide-y divide-line" data-no-t>
+            {faqs.map(([q, a]) => (
+              <details class="group py-3">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">{q}<span class="text-mut transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+                <p class="mt-2 text-mut leading-relaxed">{a}</p>
+              </details>
+            ))}
+          </div>
+          <p class="mt-4 text-sm text-mut">New to IPOs? Read <a href="/guides/how-to-apply-for-ipo-with-upi/" class="text-acc hover:underline">how to apply for an IPO with UPI</a> and <a href="/guides/ipo-allotment-status/" class="text-acc hover:underline">how to check allotment status</a>.</p>
+        </section>
+
+        {others.length > 0 && (
+          <section class="card p-6" aria-labelledby="more-h">
+            <h2 id="more-h" class="text-lg font-semibold">More IPOs</h2>
+            <ul class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              {others.map((o) => (
+                <li><a href={`/ipos/${slugOf(o.symbol)}/`} class="flex items-center justify-between gap-3 rounded-lg py-1.5 hover:text-acc"><span class="min-w-0">{o.company_name} IPO</span><span class="shrink-0 text-sm text-mut capitalize">{o.status}</span></a></li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <ComingSoon
           heading="Not on IPOLagao yet"

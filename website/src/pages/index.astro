@@ -26,12 +26,40 @@ const faqs = [
   ['Retail or HNI: which category am I?', 'Bids up to ₹2 lakh are Retail and can be at cut-off. Bids above ₹2 lakh are HNI (non-institutional) and need a price. On SME IPOs the category is Individual. The server confirms the category from the amount.'],
   ['Can I apply before the IPO opens?', 'Yes. A pre-apply is checked right away and sent to NSE when bidding opens. The UPI mandate arrives that day.'],
   ['Does applying mean I get shares?', 'No. Allotment is decided by the registrar after the issue closes, often by lottery for retail. Check it under My applications or on the registrar\'s site.'],
+  ['When is IPO allotment and listing?', 'Under SEBI\'s T+3 timeline, allotment is usually finalised one working day after the IPO closes (T+1), shares reach demat accounts and unused money is released on T+2, and the shares list on T+3.'],
+  ['How do I check IPO allotment status?', 'If you applied with IPOLagao, open My applications. For any IPO, open its page on the registrar\'s website (for example MUFG Intime, KFin Technologies or Bigshare) and search with your PAN or application number. The Allotment page links to each registrar.'],
+  ['Can I apply more than once in the same IPO?', 'One application per PAN per IPO. To apply for family members, use their own PAN, demat account and UPI ID; IPOLagao sends a separate application for each.'],
   ['Does IPOLagao tell me which IPO to buy?', 'No. IPOLagao does not give investment advice. Read the offer document before you apply.'],
 ];
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
-    { '@type': 'Organization', name: 'IPOLagao', url: 'https://ipolagao.com', logo: 'https://ipolagao.com/assets/icon.png' },
+    {
+      '@type': 'Organization',
+      '@id': 'https://ipolagao.com/#org',
+      name: 'IPOLagao',
+      url: 'https://ipolagao.com',
+      logo: 'https://ipolagao.com/assets/icon-512.png',
+      email: 'ipolagao@gmail.com',
+      sameAs: [PLAY_URL],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': 'https://ipolagao.com/#website',
+      name: 'IPOLagao',
+      url: 'https://ipolagao.com',
+      inLanguage: 'en-IN',
+      publisher: { '@id': 'https://ipolagao.com/#org' },
+    },
+    {
+      '@type': 'MobileApplication',
+      name: 'IPOLagao',
+      operatingSystem: 'ANDROID',
+      applicationCategory: 'FinanceApplication',
+      url: PLAY_URL,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+      publisher: { '@id': 'https://ipolagao.com/#org' },
+    },
     { '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ],
 };

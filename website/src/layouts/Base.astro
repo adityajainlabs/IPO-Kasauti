@@ -15,12 +15,12 @@ interface Props {
 }
 const {
   title,
-  description = 'Discover IPOs in India, see live demand, and apply with UPI from your browser. IPOLagao, the IPO app.',
+  description = 'Live IPO list, calendar, price band, lot size, allotment status and listing dates for every mainboard and SME IPO in India. Apply online with UPI.',
   noindex = false,
   jsonLd,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const fullTitle = title === 'IPOLagao' ? 'IPOLagao: apply for IPOs with UPI' : `${title} | IPOLagao`;
+const fullTitle = title === 'IPOLagao' ? 'IPOLagao: Apply for IPOs Online with UPI | IPO List, Dates & Allotment' : `${title} | IPOLagao`;
 ---
 <!doctype html>
 <html lang="en" data-theme="dark">
@@ -30,14 +30,21 @@ const fullTitle = title === 'IPOLagao' ? 'IPOLagao: apply for IPOs with UPI' : `
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="robots" content={noindex ? 'noindex' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="IPOLagao" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL('/assets/icon.png', Astro.site)} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:image" content={new URL('/assets/og.png', Astro.site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="IPOLagao: apply for IPOs with UPI" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={new URL('/assets/og.png', Astro.site)} />
     <meta name="theme-color" content="#000000" />
     <link rel="icon" href="/assets/icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />

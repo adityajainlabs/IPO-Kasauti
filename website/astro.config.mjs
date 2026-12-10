@@ -13,7 +13,8 @@ export default defineConfig({
   integrations: [
     react(),
     // Signed-in pages are not for search engines.
-    sitemap({ filter: (p) => !/\/(dashboard|profile|login|apply|offline)\//.test(p) }),
+    // lastmod = build time: pages are rebuilt from live IPO data on every deploy.
+    sitemap({ filter: (p) => !/\/(dashboard|profile|login|apply|offline)\//.test(p), lastmod: new Date() }),
   ],
   vite: {
     plugins: [tailwindcss()],

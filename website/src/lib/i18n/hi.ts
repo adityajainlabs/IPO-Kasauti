@@ -231,6 +231,11 @@ export const HI: Record<string, string> = {
   'Allotment status': 'अलॉटमेंट की स्थिति',
   'Android app': 'Android ऐप',
   'Privacy policy': 'प्राइवेसी पॉलिसी',
+  'IPO guides': 'IPO गाइड',
+  'More IPOs': 'और IPO',
+  'Read more': 'और पढ़ें',
+  'Show less': 'कम दिखाएँ',
+  'Short answers to the questions people ask most about IPOs in India.': 'भारत में IPO के बारे में सबसे ज़्यादा पूछे जाने वाले सवालों के छोटे जवाब।',
   'Delete account': 'अकाउंट डिलीट करें',
   'FAQ': 'सवाल-जवाब',
 
