@@ -1,5 +1,6 @@
 // IPO calendar from GET /calendar: a month grid with event dots, and the day's events beside it.
-import { useMemo, useState } from 'react';
+import { useToday } from '../../lib/utils/time';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Calendar, CalendarDay } from '../../types/api';
 import { getCalendar } from '../../lib/api/ipos';
@@ -23,10 +24,16 @@ const addMonth = (m: string, n: number) => {
 
 export default function CalendarView({ initial, pre = '' }: { initial: Calendar | null; pre?: string }) {
   const { data, loading, error, reload } = useLive<Calendar | null>(initial, (s) => getCalendar(s));
-  const today = todayIST();
+  // Build day until mounted (so the HTML matches), then the real day.
+  const today = useToday() ?? initial?.from ?? todayIST();
   const byDate = useMemo(() => new Map((data?.days ?? []).map((d) => [d.date, d])), [data]);
   const [month, setMonth] = useState(ym(today));
   const [picked, setPicked] = useState(today);
+  // When the real day becomes known (or changes), show it.
+  useEffect(() => {
+    setPicked(today);
+    setMonth(ym(today));
+  }, [today]);
 
   const cells = useMemo(() => {
     const [y, m] = month.split('-').map(Number);

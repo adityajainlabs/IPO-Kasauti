@@ -16,6 +16,13 @@ export function useNow(ms = 30000) {
   return now;
 }
 
+/** Today's date in IST (YYYY-MM-DD) once mounted; null on the server and the first render, so the HTML
+ *  (built hours or days earlier) matches and React does not throw error #418. */
+export function useToday() {
+  const now = useNow(60000);
+  return now == null ? null : new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+
 /** "2d 4h", "3h 12m", "8m". */
 export function left(ms: number) {
   if (ms <= 0) return 'closed';

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useToday } from '../../lib/utils/time';
 import { LayoutGrid, List, Search, Star, RefreshCw } from 'lucide-react';
 import type { IpoSummary } from '../../types/api';
 import { listIpos } from '../../lib/api/ipos';
@@ -175,6 +176,7 @@ export default function IpoExplorer({ initial, pre = '' }: { initial: IpoSummary
 }
 
 function IpoTable({ rows, watched, pre }: { rows: IpoSummary[]; watched: string[]; pre: string }) {
+  const today = useToday();
   return (
     <div className="relative card overflow-x-auto">
       <table className="w-full text-sm">
@@ -213,7 +215,7 @@ function IpoTable({ rows, watched, pre }: { rows: IpoSummary[]; watched: string[
                 <td className="px-3 py-3 num text-right">{x.lot_size ?? '—'}</td>
                 <td className="px-3 py-3 num text-right">{rupees(x.min_investment)}</td>
                 <td className="px-3 py-3 num text-right whitespace-nowrap">{crore(issueValue(x.issue_size_shares, x.price_max))}</td>
-                <td className="px-3 py-3 whitespace-nowrap">{day(x.open_date)} – {day(x.close_date)}<span className="block text-xs text-mut">{whenLine(x)}</span></td>
+                <td className="px-3 py-3 whitespace-nowrap">{day(x.open_date)} – {day(x.close_date)}<span className="block text-xs text-mut">{whenLine(x, today)}</span></td>
                 <td className="px-3 py-3 whitespace-nowrap">{day(x.expected_listing_date)}</td>
               </tr>
             );

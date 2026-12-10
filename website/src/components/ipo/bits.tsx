@@ -31,7 +31,8 @@ export function WatchStar({ x, className = '' }: { x: Pick<IpoSummary, 'id' | 's
 /** Live time left to bid (open) or to opening (upcoming). Falls back to the date line before hydration. */
 export function Countdown({ x, bar = false }: { x: IpoSummary; bar?: boolean }) {
   const now = useNow();
-  if (now == null || !x.close_date || !x.open_date || !['open', 'upcoming'].includes(x.status)) return <>{whenLine(x)}</>;
+  if (now == null) return <>{whenLine(x, null)}</>;
+  if (!x.close_date || !x.open_date || !['open', 'upcoming'].includes(x.status)) return <>{whenLine(x)}</>;
   if (x.status === 'upcoming') return <>{`Opens in ${left(opensAt(x.open_date) - now)}`}</>;
   const end = closesAt(x.close_date), start = opensAt(x.open_date);
   const ms = end - now;
@@ -76,8 +77,9 @@ export const StatusBadge = ({ s }: { s: string }) => (
 export const BoardBadge = ({ b }: { b: string }) => <span className="chip border border-line text-mut">{boardLabel(b)}</span>;
 
 /** One line about timing: "Closes today", "Opens 12 Dec", "Allotment 11 Dec". */
-export function whenLine(x: IpoSummary) {
-  const t = todayIST();
+/** today = null before hydration: no "Closes today", only dates that do not depend on the day. */
+export function whenLine(x: IpoSummary, today: string | null = todayIST()) {
+  const t = today;
   if (x.status === 'open') return x.close_date === t ? 'Closes today' : `Closes ${day(x.close_date)}`;
   if (x.status === 'upcoming') return x.open_date ? `Opens ${day(x.open_date)}` : 'Dates to be announced';
   if (x.status === 'closed') return x.expected_allotment_date ? `Allotment ${day(x.expected_allotment_date)} (est.)` : 'Closed';

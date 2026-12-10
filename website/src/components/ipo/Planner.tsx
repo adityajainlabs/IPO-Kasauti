@@ -1,6 +1,7 @@
 // Money planner: pick open/upcoming IPOs, lots and how many family members apply,
 // and see how much money gets blocked in bank accounts and until when.
 // Uses the upper price (cut-off) and the estimated allotment date from the API.
+import { useToday } from '../../lib/utils/time';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, Users } from 'lucide-react';
 import type { IpoSummary } from '../../types/api';
@@ -39,7 +40,7 @@ export default function Planner({ initial }: { initial: IpoSummary[] }) {
   const chosen = ipos.filter((x) => pickOf(x).on);
   const total = chosen.reduce((s, x) => s + amountOf(x), 0);
   const apps = chosen.reduce((s, x) => s + pickOf(x).people, 0);
-  const today = todayIST();
+  const today = useToday() ?? '';
 
   // Each day: money blocked from the day you can apply until the estimated allotment day.
   const timeline = useMemo(() => {
