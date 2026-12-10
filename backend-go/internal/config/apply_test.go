@@ -230,3 +230,19 @@ func TestQueueSettings(t *testing.T) {
 	env["QUEUE_TICK_MAX"] = "2h"
 	mustFail(t, env, "QUEUE_TICK_MAX")
 }
+
+// CANCEL_ONLY_SIMPLE: default true; false tabhi jab saaf likha ho; galat value = error.
+func TestCancelOnlySimpleDefault(t *testing.T) {
+	if !mustLoad(t, applyEnv(t)).Apply.CancelOnlySimple {
+		t.Fatal("default true hona chahiye")
+	}
+	env := applyEnv(t)
+	env["CANCEL_ONLY_SIMPLE"] = "false"
+	if mustLoad(t, env).Apply.CancelOnlySimple {
+		t.Fatal("false nahi padha")
+	}
+	env["CANCEL_ONLY_SIMPLE"] = "shayad"
+	if _, err := fromMap(t, env); err == nil {
+		t.Fatal("galat value par error nahi")
+	}
+}

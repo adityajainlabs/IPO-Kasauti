@@ -65,6 +65,9 @@ func (s *Service) RefreshFor(ctx context.Context, userID, id string) error {
 	return nil
 }
 
+// CancelNotSupportedMsg: CANCEL_ONLY_SIMPLE ne roka (app yahi dikhati hai).
+const CancelNotSupportedMsg = "Is application ka cancel abhi app se nahi ho sakta, broker se sampark karein."
+
 func (s *Service) cancel(ctx context.Context, userID, id string) (*CancelResult, error) {
 	app, err := s.Store.Get(ctx, userID, strings.ToLower(id))
 	if errors.Is(err, ErrNotFound) {
@@ -107,6 +110,10 @@ func (s *Service) cancel(ctx context.Context, userID, id string) (*CancelResult,
 			}
 		}
 		return &CancelResult{App: app, Pending: app.Status != "cancelled"}, nil
+	}
+	// CANCEL_ONLY_SIMPLE: NSE par sirf ek cut-off bid ka cancel parkha hua hai (2026-12-09).
+	if s.CancelOnlySimple && !(len(app.Bids) == 1 && app.Bids[0].AtCutOff) {
+		return nil, errCancel(http.StatusUnprocessableEntity, "cancel_not_supported", CancelNotSupportedMsg)
 	}
 	if app.NSETimestamp == nil {
 		return nil, errCancel(http.StatusConflict, "cannot_cancel", "This application cannot be cancelled yet.")

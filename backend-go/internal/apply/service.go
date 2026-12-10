@@ -47,6 +47,8 @@ type Service struct {
 	Prefix         string
 	MaxAmountPaise int64
 	CancelEnabled  bool
+	// CancelOnlySimple: NSE cancel sirf ek cut-off bid wali application ka.
+	CancelOnlySimple bool
 	// QueueEnabled: bidding samay ke bahar = "queued" (QUEUE_ENABLED). QueueBatch/QueueTickMax: sender.
 	QueueEnabled bool
 	QueueBatch   int

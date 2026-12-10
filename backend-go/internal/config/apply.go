@@ -33,6 +33,8 @@ type ApplySettings struct {
 	EncryptionKey *Secret // base64 32 byte
 	AppDBURL      *Secret // ipo_app role
 	CancelEnabled bool
+	// CancelOnlySimple: CANCEL_ONLY_SIMPLE (default true). Sirf ek cut-off bid wali application cancel.
+	CancelOnlySimple bool
 	// Queue: bidding samay ke bahar ki applications "queued", sender agle bidding din bhejta hai.
 	// QueueBatch: ek DB query me kitni; QueueTickMax: ek tick ki kul seema (bachi agli tick me).
 	QueueEnabled bool
@@ -96,6 +98,9 @@ func (s *Settings) loadApply(get func(string) string, lookup Lookup) error {
 		return err
 	}
 	if a.OpenToAll, err = boolVar(get("APPLY_ALLOW_ALL"), false, "APPLY_ALLOW_ALL"); err != nil {
+		return err
+	}
+	if a.CancelOnlySimple, err = boolVar(get("CANCEL_ONLY_SIMPLE"), true, "CANCEL_ONLY_SIMPLE"); err != nil {
 		return err
 	}
 	if a.CancelEnabled, err = boolVar(get("CANCEL_ENABLED"), false, "CANCEL_ENABLED"); err != nil {

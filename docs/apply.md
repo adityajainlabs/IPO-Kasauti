@@ -189,6 +189,8 @@ Dry run me ya apply band ho to loop chalta hi nahi.
 
 ### Cancel (`POST /applications/{id}/cancel`, `CANCEL_ENABLED`, default false)
 
+`CANCEL_ONLY_SIMPLE` (default true): NSE par cancel sirf us application ka jisme ek hi bid ho aur wo cut-off par ho (yahi NSE production par parkha gaya hai). Baaki par 422 `cancel_not_supported`, message "Is application ka cancel abhi app se nahi ho sakta, broker se sampark karein."; NSE ko kuch nahi jaata. Queue wali application par yeh niyam nahi lagta.
+
 **Niyam kaam-chalau hai** (NSE ke asli cancel samples aane tak isiliye band):
 
 1. Sirf apni `submitted` application, us category ke bidding samay me (ipomaster se, IST).

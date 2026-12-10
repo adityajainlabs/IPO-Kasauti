@@ -413,5 +413,9 @@ func (c *Client) AllotmentWindow(ctx context.Context, from, to time.Time) ([]All
 	if err != nil {
 		return nil, err
 	}
+	// "No data found." / "Record not exist." = is window me abhi koi nateeja nahi (galti nahi).
+	if !strings.EqualFold(string(r.Status), "success") && noRecordReason(string(r.Reason)) {
+		return nil, nil
+	}
 	return rows[Allotment](op, r.Status, r.Reason, r.Transactions)
 }

@@ -282,12 +282,22 @@ func (c *Client) Login(ctx context.Context) error {
 // EnsureSession: token ho to kuch nahi; na ho to ek login. API ke andar ke jobs ise Login ki
 // jagah lete hain, taaki chalu session na toote (poore system me ek hi NSE session).
 func (c *Client) EnsureSession(ctx context.Context) error {
+	c.mu.Lock()
+	had := c.token != ""
+	c.mu.Unlock()
 	_, err := c.ensureToken(ctx, "login")
+	if err == nil && had {
+		c.log.InfoContext(ctx, "nse session ok", "session", "reuse")
+	}
 	return err
 }
 
 func (c *Client) loginLocked(ctx context.Context) error {
 	err := c.attemptLogin(ctx)
+	if err == nil {
+		// Din ke logins ginne ke liye. Token / login ID kabhi nahi.
+		c.log.InfoContext(ctx, "nse login ok", "session", "new")
+	}
 	if c.onLogin != nil {
 		var e *Error
 		switch {

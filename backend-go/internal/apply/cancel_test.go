@@ -2,6 +2,7 @@ package apply
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/humatest"
 
+	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/eipo"
 )
@@ -296,5 +298,58 @@ func TestReleaseDueRules(t *testing.T) {
 	recent := now.Add(-5 * time.Minute)
 	if reconcileDue("cancelled", false, p(100), openTime, &recent, &req, now) {
 		t.Error("5 min pehle dekha tha: abhi nahi")
+	}
+}
+
+// CANCEL_ONLY_SIMPLE: sirf ek cut-off bid wali application NSE par cancel hoti hai; baaki par
+// 422 aur NSE ko kuch nahi jaata.
+func TestCancelOnlySimple(t *testing.T) {
+	one := func(b BidInput) ApplyBody { x := body(); x.Bids = []BidInput{b}; return x }
+	for name, tc := range map[string]struct {
+		body ApplyBody
+		ok   bool
+	}{
+		"ek cut-off bid":      {one(BidInput{Quantity: 98, AtCutOff: true}), true},
+		"ek limit bid":        {one(BidInput{Quantity: 98, Price: price(150)}), false},
+		"do bids (cut-off+1)": {body(), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			nse := &fakeNSE{addFn: success}
+			s, _, _ := newService(t, nse)
+			s.CancelEnabled, s.CancelOnlySimple = true, true
+			r, err := s.Submit(context.Background(), alice, "key-00000001", tc.body)
+			if err != nil || r.App.Status != "submitted" {
+				t.Fatalf("submit: %v", err)
+			}
+			c, err := s.Cancel(context.Background(), alice, r.App.ID)
+			if tc.ok {
+				if err != nil || c.App.Status != "cancelled" || nse.adds.Load() != 2 {
+					t.Fatalf("%v adds=%d", err, nse.adds.Load())
+				}
+				return
+			}
+			var e *apierr.Error
+			if !errors.As(err, &e) || e.GetStatus() != http.StatusUnprocessableEntity || e.Code() != "cancel_not_supported" ||
+				!strings.Contains(e.Error(), "broker se sampark karein") {
+				t.Fatalf("%v", err)
+			}
+			if nse.adds.Load() != 1 {
+				t.Fatalf("NSE ko cancel gaya: adds=%d", nse.adds.Load())
+			}
+			// Application jaisi thi waisi: dobara bhi wahi jawab.
+			if _, err := s.Cancel(context.Background(), alice, r.App.ID); apiCode(err) != "cancel_not_supported" {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// Queue wali application (NSE ko gayi hi nahi) par guard nahi lagta.
+func TestCancelOnlySimpleOffKeepsOldRule(t *testing.T) {
+	nse := &fakeNSE{addFn: success}
+	s, _, app := submitted(t, nse) // do bids
+	s.CancelOnlySimple = false
+	if r, err := s.Cancel(context.Background(), alice, app.ID); err != nil || r.App.Status != "cancelled" {
+		t.Fatal(err)
 	}
 }

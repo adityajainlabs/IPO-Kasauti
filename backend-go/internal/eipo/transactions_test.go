@@ -481,3 +481,56 @@ func TestAddEmptyOKIsUnknownAndDropsSession(t *testing.T) {
 		t.Fatalf("err=%v logins=%d", err, nse.count("/v1/login"))
 	}
 }
+
+// Window call: "No data found." / "Record not exist." = abhi nateeja nahi (khaali, error nahi).
+func TestAllotmentWindowNoDataIsEmpty(t *testing.T) {
+	for _, reason := range []string{"No data found.", "Record not exist.", "No Records Found"} {
+		c, _, _ := newClient(t, routes{
+			"/v1/login": loginOK("t1"),
+			"/v1/allotment/": func(w http.ResponseWriter, _ *http.Request, _ int) {
+				writeJSON(w, map[string]any{"status": "failed", "reason": reason})
+			},
+		}, WithMinInterval(0))
+		from := time.Date(2026, 12, 12, 9, 30, 0, 0, IST)
+		rows, err := c.AllotmentWindow(context.Background(), from, from.Add(time.Hour))
+		if err != nil || len(rows) != 0 {
+			t.Fatalf("%q: %v %d", reason, err, len(rows))
+		}
+	}
+	// Koi aur "failed" ab bhi error.
+	c, _, _ := newClient(t, routes{
+		"/v1/login": loginOK("t1"),
+		"/v1/allotment/": func(w http.ResponseWriter, _ *http.Request, _ int) {
+			writeJSON(w, map[string]any{"status": "failed", "reason": "Invalid date"})
+		},
+	}, WithMinInterval(0))
+	from := time.Date(2026, 12, 12, 9, 30, 0, 0, IST)
+	if _, err := c.AllotmentWindow(context.Background(), from, from.Add(time.Hour)); err == nil {
+		t.Fatal("asli failure nigal gaya")
+	}
+}
+
+// Har asli login par ek "nse login ok" (session=new); EnsureSession dobara = reuse, login nahi.
+// Log me token, login ID, member, password kabhi nahi.
+func TestLoginLogLine(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&buf, nil))
+	c, nse, _ := newClient(t, routes{"/v1/login": loginOK("tok-secret-1", "tok-secret-2")}, WithMinInterval(0), WithLogger(log))
+	for i := 0; i < 3; i++ {
+		if err := c.EnsureSession(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := buf.String()
+	if n := strings.Count(out, `"msg":"nse login ok"`); n != 1 || nse.count("/v1/login") != 1 {
+		t.Fatalf("login lines %d, logins %d\n%s", n, nse.count("/v1/login"), out)
+	}
+	if !strings.Contains(out, `"session":"new"`) || strings.Count(out, `"session":"reuse"`) != 2 {
+		t.Fatal(out)
+	}
+	for _, bad := range []string{"tok-secret", "U0001", "M0001", password} {
+		if strings.Contains(out, bad) {
+			t.Fatalf("log me %q", bad)
+		}
+	}
+}
