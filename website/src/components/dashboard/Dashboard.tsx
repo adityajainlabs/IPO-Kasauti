@@ -144,7 +144,7 @@ function Inner({ name }: { name: string | null }) {
                 );
               })}
             </ul>
-            <div className="hidden sm:block card overflow-x-auto">
+            <div className="relative hidden sm:block card overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-mut"><tr className="border-b border-line">
                   <th className="px-4 py-3 font-medium">IPO</th><th className="px-4 py-3 font-medium">Status</th>

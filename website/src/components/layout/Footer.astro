@@ -28,6 +28,9 @@ const year = new Date().getFullYear();
     <nav aria-label="Company" class="flex flex-col gap-2">
       <h2 class="font-semibold mb-1">IPOLagao</h2>
       <a class="text-mut hover:text-tx" href={PLAY_URL} rel="noopener">Android app</a>
+      <a class="text-mut hover:text-tx" href="/about/">About</a>
+      <a class="text-mut hover:text-tx" href="/contact/">Contact</a>
+      <a class="text-mut hover:text-tx" href="/disclaimer/">Disclaimer</a>
       <a class="text-mut hover:text-tx" href="/privacy/">Privacy policy</a>
       <a class="text-mut hover:text-tx" href="/delete-account/">Delete account</a>
       <a class="text-mut hover:text-tx" href="/guides/">IPO guides</a>
@@ -36,8 +39,9 @@ const year = new Date().getFullYear();
   </div>
   <div class="border-t border-line">
     <p class="wrap py-6 text-sm text-mut">
-      © {year} IPOLagao. IPO investments are subject to market risks; read the offer document before investing.
-      Applying does not mean you will get shares: allotment is decided by the registrar.
+      © {year} IPOLagao. Investments in securities markets are subject to market risks; read all related documents carefully before investing.
+      IPOLagao does not give investment advice. Applying does not mean you will get shares: allotment is decided by the registrar.
+      <a href="/disclaimer/" class="underline hover:text-tx">Disclaimer</a>
     </p>
   </div>
 </footer>

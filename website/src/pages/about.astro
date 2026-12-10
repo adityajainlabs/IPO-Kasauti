@@ -1,0 +1,93 @@
+---
+import DocPage from '../components/common/DocPage.astro';
+import { ORG } from '../lib/seo/org';
+import { PLAY_URL } from '../lib/links';
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  url: 'https://ipolagao.com/about/',
+  name: 'About IPOLagao',
+  about: { '@id': 'https://ipolagao.com/#org' },
+  mainEntity: {
+    '@type': 'Organization',
+    '@id': 'https://ipolagao.com/#org',
+    name: ORG.name,
+    ...(ORG.legalName ? { legalName: ORG.legalName } : {}),
+    url: 'https://ipolagao.com',
+    email: ORG.email,
+    logo: 'https://ipolagao.com/assets/icon-512.png',
+    sameAs: [PLAY_URL],
+  },
+};
+---
+<DocPage title="About IPOLagao: how it works" description="What IPOLagao is, who runs it, how applications reach NSE, how your money and data are handled, and what IPOLagao does not do." jsonLd={jsonLd}>
+  <h1>About IPOLagao</h1>
+  <p class="answer">IPOLagao is a website and Android app for following IPOs in India and applying for them with UPI, for yourself and your family. It shows every mainboard and SME IPO with its dates, price band, lot size and live demand, and sends your applications to NSE's electronic IPO platform.</p>
+
+  <h2>Who runs IPOLagao</h2>
+  {ORG.legalName ? <p>IPOLagao is run by {ORG.legalName}{ORG.location ? `, ${ORG.location}` : ''}.</p> : <p>IPOLagao is an independent service built in India.</p>}
+  {ORG.member && <p>Applications are placed on NSE through {ORG.member}{ORG.memberSebiReg ? ` (SEBI registration ${ORG.memberSebiReg})` : ''}, a registered exchange member.</p>}
+  <p>You can reach us at <a href={`mailto:${ORG.email}`}>{ORG.email}</a>. See the <a href="/contact/">contact page</a> for where to go with each kind of question.</p>
+
+  <h2>How an application works</h2>
+  <ol>
+    <li>You log in with Google and save each investor's PAN, demat account and UPI ID.</li>
+    <li>You choose the IPO and the lots, and confirm with your device's fingerprint, face or PIN.</li>
+    <li>IPOLagao sends the application to NSE's electronic IPO platform through a registered exchange member.</li>
+    <li>NSE's sponsor bank sends a UPI mandate request to your UPI app. When you approve it, your bank blocks the amount.</li>
+    <li>After the IPO closes, the registrar decides the allotment. Your bank debits only the amount for shares allotted and releases the rest.</li>
+  </ol>
+
+  <h2>Your money</h2>
+  <p>IPOLagao never receives or holds your money, and never asks for your UPI PIN, card or bank login. The amount stays in your bank account, blocked by a mandate that you approve in your own UPI app.</p>
+
+  <h2>Your data</h2>
+  <p>Investor details you save stay on your device. They reach our servers only inside an application you submit, where PAN, demat and UPI details are stored encrypted and shown back only in masked form. We do not sell data or use it for advertising. Details are in the <a href="/privacy/">privacy policy</a>.</p>
+
+  <h2>Where the information comes from</h2>
+  <p>IPO details and live demand come from NSE's electronic IPO platform and are refreshed through the day. Allotment and listing dates marked "est." are estimates from the standard SEBI timeline; the offer document and the registrar are the final source.</p>
+
+  <h2>What IPOLagao does not do</h2>
+  <ul>
+    <li>It does not give investment advice or recommend any IPO.</li>
+    <li>It does not decide or influence allotment; the registrar does.</li>
+    <li>It does not publish grey market premium (GMP), which is unofficial.</li>
+  </ul>
+  <p>Please read the <a href="/disclaimer/">disclaimer</a> before you apply.</p>
+
+  <Fragment slot="hi">
+    <h1>IPOLagao के बारे में</h1>
+    <p class="answer">IPOLagao एक वेबसाइट और Android ऐप है, जिससे आप भारत के IPO देख सकते हैं और अपने व परिवार के लिए UPI से आवेदन कर सकते हैं। इसमें हर मेनबोर्ड और SME IPO की तारीख़ें, प्राइस बैंड, लॉट साइज़ और लाइव मांग दिखती है, और आपका आवेदन NSE के इलेक्ट्रॉनिक IPO प्लेटफ़ॉर्म पर भेजा जाता है।</p>
+
+    <h2>IPOLagao कौन चलाता है</h2>
+    {ORG.legalName ? <p>IPOLagao को {ORG.legalName}{ORG.location ? `, ${ORG.location}` : ''} चलाते हैं।</p> : <p>IPOLagao भारत में बनी एक स्वतंत्र सेवा है।</p>}
+    {ORG.member && <p>आवेदन NSE पर {ORG.member}{ORG.memberSebiReg ? ` (SEBI रजिस्ट्रेशन ${ORG.memberSebiReg})` : ''} के ज़रिए भेजे जाते हैं, जो एक रजिस्टर्ड एक्सचेंज मेंबर है।</p>}
+    <p>हमसे <a href={`mailto:${ORG.email}`}>{ORG.email}</a> पर संपर्क करें। किस सवाल के लिए कहाँ जाएँ, यह <a href="/contact/">संपर्क पेज</a> पर है।</p>
+
+    <h2>आवेदन कैसे होता है</h2>
+    <ol>
+      <li>आप Google से लॉग इन करते हैं और हर निवेशक का PAN, डीमैट अकाउंट और UPI ID सेव करते हैं।</li>
+      <li>IPO और लॉट चुनते हैं, और अपने फ़ोन या कंप्यूटर के फ़िंगरप्रिंट, फ़ेस या PIN से पुष्टि करते हैं।</li>
+      <li>IPOLagao आवेदन को एक रजिस्टर्ड एक्सचेंज मेंबर के ज़रिए NSE के इलेक्ट्रॉनिक IPO प्लेटफ़ॉर्म पर भेजता है।</li>
+      <li>NSE का स्पॉन्सर बैंक आपके UPI ऐप में मैंडेट रिक्वेस्ट भेजता है। उसे मंज़ूर करने पर आपका बैंक रकम ब्लॉक कर देता है।</li>
+      <li>IPO बंद होने के बाद रजिस्ट्रार अलॉटमेंट तय करता है। बैंक सिर्फ़ अलॉट हुए शेयरों की रकम काटता है और बाक़ी छोड़ देता है।</li>
+    </ol>
+
+    <h2>आपका पैसा</h2>
+    <p>IPOLagao कभी आपका पैसा नहीं लेता या रखता, और कभी आपका UPI PIN, कार्ड या बैंक लॉगिन नहीं माँगता। रकम आपके ही बैंक अकाउंट में रहती है, उस मैंडेट से ब्लॉक होकर जिसे आप अपने UPI ऐप में मंज़ूर करते हैं।</p>
+
+    <h2>आपका डेटा</h2>
+    <p>आप जो निवेशक विवरण सेव करते हैं, वे आपके डिवाइस पर रहते हैं। वे हमारे सर्वर पर सिर्फ़ आपके भेजे आवेदन के साथ आते हैं, जहाँ PAN, डीमैट और UPI विवरण एन्क्रिप्ट करके रखे जाते हैं और सिर्फ़ छिपे रूप (जैसे XXXXXX234F) में दिखाए जाते हैं। हम डेटा न बेचते हैं, न विज्ञापन के लिए इस्तेमाल करते हैं। पूरी जानकारी <a href="/privacy/">प्राइवेसी पॉलिसी</a> में है।</p>
+
+    <h2>जानकारी कहाँ से आती है</h2>
+    <p>IPO का विवरण और लाइव मांग NSE के इलेक्ट्रॉनिक IPO प्लेटफ़ॉर्म से आती है और दिन भर अपडेट होती है। "अनुमानित" लिखी अलॉटमेंट और लिस्टिंग तारीख़ें SEBI की सामान्य समय-सीमा से निकाला गया अनुमान हैं; अंतिम जानकारी ऑफ़र डॉक्यूमेंट और रजिस्ट्रार की होती है।</p>
+
+    <h2>IPOLagao क्या नहीं करता</h2>
+    <ul>
+      <li>निवेश की सलाह नहीं देता, न किसी IPO की सिफ़ारिश करता है।</li>
+      <li>अलॉटमेंट तय नहीं करता और न उस पर असर डालता है; यह रजिस्ट्रार करता है।</li>
+      <li>ग्रे मार्केट प्रीमियम (GMP) नहीं दिखाता, क्योंकि वह अनौपचारिक है।</li>
+    </ul>
+    <p>आवेदन से पहले <a href="/disclaimer/">डिस्क्लेमर</a> ज़रूर पढ़ें।</p>
+  </Fragment>
+</DocPage>

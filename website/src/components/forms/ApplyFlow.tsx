@@ -151,14 +151,14 @@ function Flow() {
   return (
     <div className="grid gap-8 grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_340px]">
       <div className="min-w-0">
-        <ol className="flex items-center gap-2 text-sm" aria-label="Steps">
+        <ol className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-sm" aria-label="Steps">
           {STEPS.map((s, i) => (
-            <li key={s} className="flex items-center gap-2" aria-current={i === step ? 'step' : undefined}>
+            <li key={s} className="flex items-center gap-1.5 sm:gap-2" aria-current={i === step ? 'step' : undefined}>
               <span className={`grid size-7 place-items-center rounded-full text-xs font-bold ${i < step ? 'bg-pos text-white' : i === step ? 'bg-acc text-white' : 'bg-surf2 text-mut'}`}>
                 {i < step ? <Check className="size-4" /> : i + 1}
               </span>
               <span className={i === step ? 'font-semibold' : 'text-mut'}>{s}</span>
-              {i < STEPS.length - 1 && <span className="w-6 sm:w-10 h-px bg-line" aria-hidden />}
+              {i < STEPS.length - 1 && <span className="w-3 sm:w-10 h-px bg-line" aria-hidden />}
             </li>
           ))}
         </ol>
@@ -303,7 +303,7 @@ function Flow() {
                   <div key={k} className="flex justify-between gap-4 py-3"><dt className="text-mut">{k}</dt><dd className="text-right font-medium num">{v}</dd></div>
                 ))}
               </dl>
-              <div className="mt-4 overflow-x-auto rounded-xl border border-line">
+              <div className="relative mt-4 overflow-x-auto rounded-xl border border-line">
                 <table className="w-full text-sm">
                   <thead className="text-left text-mut bg-surf2"><tr><th className="px-3 py-2 font-medium">Investor</th><th className="px-3 py-2 font-medium">Demat</th><th className="px-3 py-2 font-medium">UPI</th><th className="px-3 py-2 font-medium text-right">Blocked</th></tr></thead>
                   <tbody>

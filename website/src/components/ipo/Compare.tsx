@@ -102,7 +102,7 @@ export default function Compare({ initial }: { initial: IpoSummary[] }) {
         <div className="mt-8"><Empty title="Pick IPOs to compare">Add up to three from the list above.</Empty></div>
       ) : (
         <>
-          <div className="mt-8 card overflow-x-auto">
+          <div className="relative mt-8 card overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-line">

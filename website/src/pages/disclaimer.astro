@@ -1,0 +1,83 @@
+---
+import DocPage from '../components/common/DocPage.astro';
+import { ORG } from '../lib/seo/org';
+---
+<DocPage title="Disclaimer and risk disclosure" description="IPOLagao is not investment advice. IPO investments carry market risk. How information is sourced, its limits, and where to raise complaints, including SEBI SCORES.">
+  <h1>Disclaimer and risk disclosure</h1>
+  <p class="meta">Last updated 11 Dec 2026</p>
+  <p class="answer">Investments in securities markets are subject to market risks. Read all the related documents, including the offer document (RHP), carefully before investing. IPOLagao does not give investment advice.</p>
+
+  <h2>Not investment advice</h2>
+  <p>IPOLagao is not a SEBI-registered investment adviser or research analyst. Nothing on the website or app is a recommendation to apply for, buy, hold or sell any security. Decide on your own judgement, or consult a SEBI-registered investment adviser.</p>
+
+  <h2>Market risk</h2>
+  <ul>
+    <li>Shares can list below the issue price, and you can lose part or all of the amount invested.</li>
+    <li>SME IPOs are smaller and usually less liquid, so their prices can move sharply and they can be harder to sell.</li>
+    <li>Past listing performance of other IPOs does not indicate how any IPO will perform.</li>
+  </ul>
+
+  <h2>No guarantee of allotment</h2>
+  <p>Submitting an application does not mean you will receive shares. Allotment is decided by the issue's registrar under SEBI rules; in oversubscribed IPOs retail allotment is by lottery.</p>
+
+  <h2>Accuracy of information</h2>
+  <p>IPO details and demand figures come from NSE's electronic IPO platform and may be delayed or change. Dates marked "est." are estimates. We try to keep everything accurate but cannot guarantee it; the offer document, the exchange and the registrar are the final source.</p>
+
+  <h2>Applications and payments</h2>
+  <p>Applications are placed on NSE's electronic IPO platform through a registered exchange member{ORG.member ? ` (${ORG.member}${ORG.memberSebiReg ? `, SEBI registration ${ORG.memberSebiReg}` : ''})` : ''}. Payment is a UPI mandate that you approve in your own UPI app; your bank blocks and debits the amount. IPOLagao never holds your money. An application whose mandate is not approved by 5 PM on the closing day is not considered.</p>
+
+  <h2>Third-party sites</h2>
+  <p>Links to registrars, exchanges, company websites and offer documents lead to sites we do not control. Their content and availability are their responsibility.</p>
+
+  <h2>Complaints</h2>
+  <ul>
+    <li>Write to us first at <a href={`mailto:${ORG.email}`}>{ORG.email}</a>.</li>
+    <li>UPI mandate or blocked amount: your UPI app or bank.</li>
+    <li>Allotment: the issue's registrar.</li>
+    <li>If a complaint is not resolved, you can raise it on SEBI's <a href="https://scores.sebi.gov.in" rel="noopener">SCORES</a> portal, and then use SEBI's online dispute resolution portal, <a href="https://smartodr.in" rel="noopener">SMART ODR</a>.</li>
+  </ul>
+
+  <h2>Limitation of liability</h2>
+  <p>To the extent the law allows, IPOLagao is not liable for losses from investment decisions, market movements, allotment outcomes, or delays and outages of exchanges, banks, UPI apps, registrars or other third parties.</p>
+
+  <Fragment slot="hi">
+    <h1>डिस्क्लेमर और जोखिम की जानकारी</h1>
+    <p class="meta">आख़िरी अपडेट 11 दिसंबर 2026</p>
+    <p class="answer">शेयर बाज़ार में निवेश बाज़ार जोखिम के अधीन है। निवेश से पहले ऑफ़र डॉक्यूमेंट (RHP) समेत सभी संबंधित दस्तावेज़ ध्यान से पढ़ें। IPOLagao निवेश की सलाह नहीं देता।</p>
+
+    <h2>यह निवेश सलाह नहीं है</h2>
+    <p>IPOLagao SEBI में रजिस्टर्ड इन्वेस्टमेंट एडवाइज़र या रिसर्च एनालिस्ट नहीं है। वेबसाइट या ऐप पर कुछ भी किसी शेयर में आवेदन करने, ख़रीदने, रखने या बेचने की सिफ़ारिश नहीं है। फ़ैसला अपनी समझ से लें, या किसी SEBI-रजिस्टर्ड इन्वेस्टमेंट एडवाइज़र से सलाह लें।</p>
+
+    <h2>बाज़ार का जोखिम</h2>
+    <ul>
+      <li>शेयर इश्यू प्राइस से नीचे लिस्ट हो सकते हैं, और लगाई गई रकम का कुछ हिस्सा या पूरा नुक़सान हो सकता है।</li>
+      <li>SME IPO छोटे होते हैं और उनमें आमतौर पर कम ख़रीद-बिक्री होती है, इसलिए उनके भाव तेज़ी से बदल सकते हैं और उन्हें बेचना मुश्किल हो सकता है।</li>
+      <li>दूसरे IPO की पिछली लिस्टिंग से यह पता नहीं चलता कि कोई IPO कैसा करेगा।</li>
+    </ul>
+
+    <h2>अलॉटमेंट की कोई गारंटी नहीं</h2>
+    <p>आवेदन करने का मतलब यह नहीं कि शेयर मिलेंगे। अलॉटमेंट इश्यू का रजिस्ट्रार SEBI के नियमों के तहत तय करता है; ज़्यादा सब्सक्राइब हुए IPO में रिटेल अलॉटमेंट लॉटरी से होता है।</p>
+
+    <h2>जानकारी की सटीकता</h2>
+    <p>IPO का विवरण और मांग के आँकड़े NSE के इलेक्ट्रॉनिक IPO प्लेटफ़ॉर्म से आते हैं और देर से आ सकते हैं या बदल सकते हैं। "अनुमानित" लिखी तारीख़ें अनुमान हैं। हम सब कुछ सही रखने की कोशिश करते हैं पर इसकी गारंटी नहीं दे सकते; अंतिम जानकारी ऑफ़र डॉक्यूमेंट, एक्सचेंज और रजिस्ट्रार की होती है।</p>
+
+    <h2>आवेदन और भुगतान</h2>
+    <p>आवेदन NSE के इलेक्ट्रॉनिक IPO प्लेटफ़ॉर्म पर एक रजिस्टर्ड एक्सचेंज मेंबर के ज़रिए भेजे जाते हैं{ORG.member ? ` (${ORG.member}${ORG.memberSebiReg ? `, SEBI रजिस्ट्रेशन ${ORG.memberSebiReg}` : ''})` : ''}। भुगतान UPI मैंडेट से होता है जिसे आप अपने UPI ऐप में मंज़ूर करते हैं; आपका बैंक रकम ब्लॉक करता है और काटता है। IPOLagao कभी आपका पैसा नहीं रखता। जिस आवेदन का मैंडेट आख़िरी दिन शाम 5 बजे तक मंज़ूर नहीं होता, उस पर विचार नहीं किया जाता।</p>
+
+    <h2>दूसरी वेबसाइटें</h2>
+    <p>रजिस्ट्रार, एक्सचेंज, कंपनी की वेबसाइट और ऑफ़र डॉक्यूमेंट के लिंक ऐसी साइटों पर ले जाते हैं जो हमारे नियंत्रण में नहीं हैं। उनकी जानकारी और उपलब्धता उनकी ज़िम्मेदारी है।</p>
+
+    <h2>शिकायत</h2>
+    <ul>
+      <li>पहले हमें <a href={`mailto:${ORG.email}`}>{ORG.email}</a> पर लिखें।</li>
+      <li>UPI मैंडेट या ब्लॉक हुई रकम: अपना UPI ऐप या बैंक।</li>
+      <li>अलॉटमेंट: इश्यू का रजिस्ट्रार।</li>
+      <li>शिकायत हल न हो तो SEBI के <a href="https://scores.sebi.gov.in" rel="noopener">SCORES</a> पोर्टल पर दर्ज करें, और फिर SEBI के ऑनलाइन विवाद समाधान पोर्टल <a href="https://smartodr.in" rel="noopener">SMART ODR</a> का इस्तेमाल करें।</li>
+    </ul>
+
+    <h2>ज़िम्मेदारी की सीमा</h2>
+    <p>क़ानून जितनी अनुमति देता है, उस हद तक IPOLagao निवेश के फ़ैसलों, बाज़ार के उतार-चढ़ाव, अलॉटमेंट के नतीजों, या एक्सचेंज, बैंक, UPI ऐप, रजिस्ट्रार या दूसरी पार्टियों की देरी या रुकावट से हुए नुक़सान के लिए ज़िम्मेदार नहीं है।</p>
+
+    <p class="meta">किसी भी अंतर की स्थिति में अंग्रेज़ी संस्करण मान्य होगा।</p>
+  </Fragment>
+</DocPage>

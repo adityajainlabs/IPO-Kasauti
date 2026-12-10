@@ -134,7 +134,7 @@ export default function MarketOverview({ initial }: { initial: IpoSummary[] }) {
           </div>
           <a href="/allotment/" className="btn-ghost btn-sm shrink-0">Check allotment</a>
         </div>
-        <div className="card overflow-x-auto">
+        <div className="relative card overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-mut"><tr className="border-b border-line">
               <th className="px-4 py-3 font-medium">Company</th><th className="px-4 py-3 font-medium text-right">Price band</th>

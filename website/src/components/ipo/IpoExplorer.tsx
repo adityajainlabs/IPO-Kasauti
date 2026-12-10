@@ -176,7 +176,7 @@ export default function IpoExplorer({ initial }: { initial: IpoSummary[] }) {
 
 function IpoTable({ rows, watched }: { rows: IpoSummary[]; watched: string[] }) {
   return (
-    <div className="card overflow-x-auto">
+    <div className="relative card overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-left text-mut">
           <tr className="border-b border-line">

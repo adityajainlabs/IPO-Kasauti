@@ -1,0 +1,33 @@
+---
+import DocPage from '../components/common/DocPage.astro';
+import { ORG } from '../lib/seo/org';
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ContactPage',
+  url: 'https://ipolagao.com/contact/',
+  name: 'Contact IPOLagao',
+  mainEntity: {
+    '@type': 'Organization',
+    '@id': 'https://ipolagao.com/#org',
+    name: ORG.name,
+    url: 'https://ipolagao.com',
+    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: ORG.email, availableLanguage: ['English', 'Hindi'] },
+  },
+};
+---
+<DocPage title="Contact IPOLagao" description="Contact IPOLagao by email, and where to go for help with UPI mandates, allotment, account deletion and complaints." jsonLd={jsonLd}>
+  <h1>Contact IPOLagao</h1>
+  <p class="answer">Email <a href={`mailto:${ORG.email}`}>{ORG.email}</a>. Write from the email you sign in with and include the IPO name and application number if your question is about an application. We reply in English or Hindi.</p>
+  {ORG.legalName && <p>{ORG.legalName}{ORG.location ? `, ${ORG.location}` : ''}</p>}
+
+  <h2>Where to go for help</h2>
+  <ul>
+    <li><strong>Application status:</strong> open <a href="/dashboard/">My applications</a>, or email us with the application number.</li>
+    <li><strong>UPI mandate not received or money still blocked:</strong> your UPI app or bank, then email us.</li>
+    <li><strong>Allotment:</strong> the issue's registrar; links are on the <a href="/allotment/">allotment page</a>.</li>
+    <li><strong>Delete your account:</strong> see <a href="/delete-account/">Delete account</a>.</li>
+    <li><strong>Privacy questions:</strong> see the <a href="/privacy/">privacy policy</a> or email us.</li>
+    <li><strong>Unresolved complaints:</strong> SEBI <a href="https://scores.sebi.gov.in" rel="noopener">SCORES</a>; details in the <a href="/disclaimer/">disclaimer</a>.</li>
+  </ul>
+  <p>We will never ask for your UPI PIN, OTP, card or bank password. Do not share them with anyone claiming to be from IPOLagao.</p>
+</DocPage>

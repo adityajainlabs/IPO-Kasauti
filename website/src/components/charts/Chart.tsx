@@ -42,7 +42,7 @@ export default function Chart({ config, label, height = 260 }: Props) {
   }, [config]);
   return (
     <div style={{ height }} className="relative">
-      <canvas ref={ref} role="img" aria-label={label} />
+      <canvas ref={ref} role="img" aria-label={label} className="block max-w-full" />
     </div>
   );
 }

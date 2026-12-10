@@ -1,0 +1,35 @@
+---
+// Shared layout for plain text pages (about, disclaimer, contact).
+import Base from '../../layouts/Base.astro';
+interface Props { title: string; description: string; jsonLd?: object }
+const { title, description, jsonLd } = Astro.props;
+// A page with a "hi" slot has its own Hindi text; the language switch shows one or the other.
+const hasHi = Astro.slots.has('hi');
+---
+<Base title={title} description={description} jsonLd={jsonLd}>
+  {!hasHi && <p class="hi-only wrap max-w-3xl pt-10 text-mut">यह पेज अभी अंग्रेज़ी में है।</p>}
+  <article class:list={['doc wrap max-w-3xl py-12', hasHi && 'en-only']} data-no-t>
+    <slot />
+  </article>
+  {hasHi && (
+    <article class="doc wrap max-w-3xl py-12 hi-only" lang="hi" data-no-t>
+      <slot name="hi" />
+    </article>
+  )}
+</Base>
+
+<style>
+  .doc :global(h1) { font-size: 2.25rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 1rem; }
+  .doc :global(h2) { font-size: 1.35rem; font-weight: 700; margin: 2.25rem 0 0.75rem; }
+  .doc :global(h3) { font-size: 1.1rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+  .doc :global(p), .doc :global(li) { color: var(--tx); line-height: 1.7; margin-bottom: 0.75rem; }
+  .doc :global(ul) { list-style: disc; padding-left: 1.5rem; }
+  .doc :global(ol) { list-style: decimal; padding-left: 1.5rem; }
+  .doc :global(.answer) { font-size: 1.1rem; background: var(--tint); border-radius: 12px; padding: 1rem 1.25rem; }
+  .doc :global(a) { color: var(--acc); text-decoration: underline; }
+  .doc :global(.meta) { color: var(--mut); }
+  .doc :global(code) { font-size: 0.9em; background: var(--surf2); border-radius: 6px; padding: 0.1em 0.35em; }
+  .doc :global(.disclaimer) { background: var(--tint); border-radius: 12px; padding: 1rem 1.25rem; }
+  .doc :global(table) { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem; }
+  .doc :global(th), .doc :global(td) { border: 1px solid var(--line); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
+</style>

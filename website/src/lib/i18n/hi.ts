@@ -233,6 +233,9 @@ export const HI: Record<string, string> = {
   'Privacy policy': 'प्राइवेसी पॉलिसी',
   'IPO guides': 'IPO गाइड',
   'More IPOs': 'और IPO',
+  'About': 'हमारे बारे में',
+  'Contact': 'संपर्क',
+  'Disclaimer': 'डिस्क्लेमर',
   'Read more': 'और पढ़ें',
   'Show less': 'कम दिखाएँ',
   'Short answers to the questions people ask most about IPOs in India.': 'भारत में IPO के बारे में सबसे ज़्यादा पूछे जाने वाले सवालों के छोटे जवाब।',
@@ -596,7 +599,7 @@ export const HI: Record<string, string> = {
   'Sort:': 'क्रम:',
   'a lot': 'प्रति लॉट',
   '© ': '© ',
-  'IPOLagao. IPO investments are subject to market risks; read the offer document before investing. Applying does not mean you will get shares: allotment is decided by the registrar.': 'IPOLagao. IPO में निवेश बाज़ार जोखिम के अधीन है; निवेश से पहले ऑफ़र डॉक्यूमेंट पढ़ें। आवेदन करने से शेयर मिलना पक्का नहीं: अलॉटमेंट रजिस्ट्रार तय करता है।',
+  'IPOLagao. Investments in securities markets are subject to market risks; read all related documents carefully before investing. IPOLagao does not give investment advice. Applying does not mean you will get shares: allotment is decided by the registrar.': 'IPOLagao. शेयर बाज़ार में निवेश बाज़ार जोखिम के अधीन है; निवेश से पहले सभी संबंधित दस्तावेज़ ध्यान से पढ़ें। IPOLagao निवेश की सलाह नहीं देता। आवेदन करने से शेयर मिलना पक्का नहीं: अलॉटमेंट रजिस्ट्रार तय करता है।',
 };
 
 const FULL: Record<string, string> = {

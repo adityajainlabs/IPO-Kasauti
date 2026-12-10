@@ -37,6 +37,9 @@ ${upcoming.join('\n') || '- None announced right now.'}
 ${closed.join('\n') || '- None.'}
 
 ## Policies
+- [About IPOLagao](https://ipolagao.com/about/): who runs it and how applications reach NSE
+- [Disclaimer](https://ipolagao.com/disclaimer/)
+- [Contact](https://ipolagao.com/contact/)
 - [Privacy policy](https://ipolagao.com/privacy/)
 - [Delete account](https://ipolagao.com/delete-account/)
 - Contact: ipolagao@gmail.com

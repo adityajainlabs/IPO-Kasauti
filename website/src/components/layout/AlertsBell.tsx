@@ -60,7 +60,8 @@ export default function AlertsBell() {
 
   const I = fresh ? BellRing : Bell;
   return (
-    <div ref={ref} className="relative">
+    // Phones: not positioned here, so the panel anchors to the sticky header and spans the screen.
+    <div ref={ref} className="sm:relative">
       <button type="button" onClick={toggle} aria-expanded={open} aria-haspopup="dialog"
         aria-label={fresh ? `Alerts, ${fresh} new` : 'Alerts'}
         className="relative grid size-9 place-items-center rounded-lg border border-line text-mut hover:text-tx cursor-pointer">
@@ -68,7 +69,7 @@ export default function AlertsBell() {
         {fresh > 0 && <span className="absolute -top-1 -right-1 grid min-w-4 h-4 place-items-center rounded-full bg-neg px-1 text-[10px] font-bold text-white num">{fresh}</span>}
       </button>
       {open && (
-        <div role="dialog" aria-label="Alerts" className="absolute right-0 top-11 z-50 w-[min(360px,calc(100vw-24px))] card p-2">
+        <div role="dialog" aria-label="Alerts" className="absolute inset-x-3 top-full mt-2 z-50 card p-2 sm:inset-x-auto sm:right-0 sm:top-11 sm:mt-0 sm:w-[360px]">
           <div className="px-3 py-2 font-semibold">Alerts</div>
           {alerts.length === 0 ? (
             <p className="px-3 pb-4 text-sm text-mut">You're all caught up. Star IPOs with Watch to get alerts when they open, close or allot.</p>
