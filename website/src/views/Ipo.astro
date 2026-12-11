@@ -211,10 +211,13 @@ const jsonLd = {
           <div class="num text-sm text-mut mt-1">{x.lot_size ?? '—'} shares per lot · min. {rupees(x.min_investment)}</div>
           <div class="mt-5"><IpoActions client:load initial={x} /></div>
         </div>
-        <div class="card p-6 order-last lg:order-none">
-          <h2 class="text-lg font-semibold mb-4">Investment calculator</h2>
-          <Calculator client:visible x={x} canApply={canApply} />
-        </div>
+        <!-- Calculator only while you can still apply; a closed or listed IPO has nothing left to plan. -->
+        {canApply && (
+          <div class="card p-6 order-last lg:order-none">
+            <h2 class="text-lg font-semibold mb-4">Investment calculator</h2>
+            <Calculator client:visible x={x} canApply={canApply} />
+          </div>
+        )}
       </aside>
     </div>
   </div>
