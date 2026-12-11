@@ -89,14 +89,14 @@ export default function IpoExplorer({ initial, pre = '' }: { initial: IpoSummary
 
   return (
     <div>
-      <div role="tablist" aria-label="IPO status" className="grid grid-cols-4 sm:flex sm:gap-1 overflow-x-auto border-b border-line">
+      <div role="tablist" aria-label="IPO status" className="flex justify-between sm:justify-start sm:gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-line">
         {TABS.map((t) => (
           <button
             key={t.k}
             role="tab"
             aria-selected={tab === t.k}
             onClick={() => setTab(t.k)}
-            className={`relative px-1 sm:px-4 py-3 text-sm sm:text-[15px] font-medium whitespace-nowrap cursor-pointer transition-colors ${tab === t.k ? 'text-tx' : 'text-mut hover:text-tx'}`}
+            className={`relative shrink-0 px-1.5 sm:px-4 py-3 text-sm sm:text-[15px] font-medium whitespace-nowrap cursor-pointer transition-colors ${tab === t.k ? 'text-tx' : 'text-mut hover:text-tx'}`}
           >
             {t.label}
             <span className="ml-1 sm:ml-1.5 num text-xs text-mut">{counts[t.k] ?? 0}</span>
@@ -105,25 +105,27 @@ export default function IpoExplorer({ initial, pre = '' }: { initial: IpoSummary
         ))}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <label className="relative w-full sm:flex-1 sm:w-auto sm:min-w-[220px]">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:flex-wrap">
+        <label className="relative min-w-0 sm:flex-1 sm:min-w-[220px]">
           <span className="sr-only">Search IPOs</span>
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-mut" aria-hidden />
           <input className="field pl-10" placeholder="Search company or symbol" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
+        <div className="col-span-2 row-start-2 grid grid-cols-2 gap-3 sm:contents">
         <label className="sr-only" htmlFor="board">Board</label>
-        <select id="board" className="field flex-1 min-w-0 sm:flex-none sm:w-auto" value={board} onChange={(e) => setBoard(e.target.value as typeof board)}>
+        <select id="board" className="field min-w-0 sm:w-auto" value={board} onChange={(e) => setBoard(e.target.value as typeof board)}>
           <option value="all">All boards</option>
           <option value="mainboard">Mainboard</option>
           <option value="sme">SME</option>
         </select>
         <label className="sr-only" htmlFor="sort">Sort by</label>
-        <select id="sort" className="field flex-1 min-w-0 sm:flex-none sm:w-auto" value={sort} onChange={(e) => setSort(e.target.value)}>
+        <select id="sort" className="field min-w-0 sm:w-auto" value={sort} onChange={(e) => setSort(e.target.value)}>
           {Object.entries(SORTS).map(([k, s]) => (
             <option key={k} value={k}>Sort: {s.label}</option>
           ))}
         </select>
-        <div className="flex shrink-0 rounded-xl border border-line p-1" role="group" aria-label="View">
+        </div>
+        <div className="col-start-2 row-start-1 flex shrink-0 rounded-xl border border-line p-1 sm:order-last" role="group" aria-label="View">
           {(['cards', 'table'] as const).map((v) => {
             const I = v === 'cards' ? LayoutGrid : List;
             return (
@@ -136,17 +138,17 @@ export default function IpoExplorer({ initial, pre = '' }: { initial: IpoSummary
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick filters">
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Quick filters">
         {Object.entries(QUICK).map(([k, f]) => {
           const on = quick.includes(k);
           return (
             <button key={k} aria-pressed={on} onClick={() => setQuick((l) => (on ? l.filter((y) => y !== k) : [...l, k]))}
-              className={`chip px-3 py-1.5 text-sm cursor-pointer border transition-colors ${on ? 'border-acc bg-tint text-acc' : 'border-line text-mut hover:text-tx hover:border-mut'}`}>
+              className={`chip justify-center whitespace-nowrap px-3 py-1.5 text-sm cursor-pointer border transition-colors ${on ? 'border-acc bg-tint text-acc' : 'border-line text-mut hover:text-tx hover:border-mut'}`}>
               {f.label}
             </button>
           );
         })}
-        {quick.length > 0 && <button className="text-sm text-acc hover:underline px-2 cursor-pointer" onClick={() => setQuick([])}>Clear</button>}
+        {quick.length > 0 && <button className="col-span-2 justify-self-start text-sm text-acc hover:underline px-2 cursor-pointer" onClick={() => setQuick([])}>Clear</button>}
       </div>
 
       {error && (
