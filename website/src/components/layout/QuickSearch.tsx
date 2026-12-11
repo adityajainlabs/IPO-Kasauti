@@ -15,7 +15,7 @@ const PAGES: Item[] = [
   { key: 'p-plan', label: 'Money planner', hint: 'How much gets blocked, and when', href: '/planner/', icon: Calculator },
   { key: 'p-cmp', label: 'Compare IPOs', href: '/compare/', icon: GitCompare },
   { key: 'p-allot', label: 'Check allotment', href: '/allotment/', icon: BadgeCheck },
-  { key: 'p-prof', label: 'Profile and investors', href: '/profile/', icon: User },
+  { key: 'p-prof', label: 'Profile and PANs', href: '/profile/', icon: User },
   {
     key: 'p-theme', label: 'Switch light or dark theme', icon: Moon,
     run: () => document.getElementById('theme')?.click(),

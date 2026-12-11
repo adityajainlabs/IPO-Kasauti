@@ -84,18 +84,18 @@ function Inner({ p }: { p: ReturnType<typeof profileOf> }) {
       <section className="card p-6 md:p-8" aria-labelledby="inv-h">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 id="inv-h" className="text-xl font-semibold">Saved investors</h2>
+            <h2 id="inv-h" className="text-xl font-semibold">Saved PANs</h2>
             <p className="text-sm text-mut mt-1">You and your family. Kept only in this browser; sent only inside an application.</p>
           </div>
-          {!edit && <button className="btn-cta btn-sm" onClick={() => setEdit('new')}><UserPlus className="size-4" /> Add investor</button>}
+          {!edit && <button className="btn-cta btn-sm" onClick={() => setEdit('new')}><UserPlus className="size-4" /> Add PAN</button>}
         </div>
 
         {edit ? (
           <div className="mt-6">
-            <InvestorForm start={edit === 'new' ? undefined : edit} onDone={() => (setEdit(null), toast('Investor saved', 'ok'))} onCancel={() => setEdit(null)} />
+            <InvestorForm start={edit === 'new' ? undefined : edit} onDone={() => (setEdit(null), toast('PAN saved', 'ok'))} onCancel={() => setEdit(null)} />
           </div>
         ) : list.length === 0 ? (
-          <div className="mt-6 rounded-xl border border-dashed border-line p-8 text-center text-mut">No investors saved yet. Add one to apply faster.</div>
+          <div className="mt-6 rounded-xl border border-dashed border-line p-8 text-center text-mut">No PAN saved yet. Add yours and your family's to apply faster.</div>
         ) : (
           <ul className="mt-6 divide-y divide-line">
             {list.map((x) => (
@@ -109,7 +109,7 @@ function Inner({ p }: { p: ReturnType<typeof profileOf> }) {
                 <button className="btn-ghost btn-sm text-neg" aria-label={`Delete ${x.name}`} onClick={() => {
                   if (confirm(`Remove ${x.name} from this browser?`)) {
                     investors.remove(x.id);
-                    toast('Investor removed', 'ok');
+                    toast('PAN removed', 'ok');
                   }
                 }}><Trash2 className="size-4" /></button>
               </li>

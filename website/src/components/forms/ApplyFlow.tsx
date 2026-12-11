@@ -17,7 +17,7 @@ import InvestorForm from './InvestorForm';
 import RequireAuth from '../common/RequireAuth';
 import { L, useHi } from '../../lib/i18n/lang';
 
-const STEPS = ['Investors', 'Bid', 'Review'] as const;
+const STEPS = ['PANs', 'Bid', 'Review'] as const;
 type Outcome = { app: Application } | { err: string; retry: boolean };
 const ready = (p: Investor) => Object.keys(checkInvestor(p)).length === 0;
 
@@ -182,16 +182,16 @@ function Flow() {
                       setPicked((c) => (c.includes(p.id) ? c : [...c, p.id]));
                       setAdding(false);
                       setEditing(null);
-                      toast('Investor saved in this browser', 'ok');
+                      toast('PAN saved in this browser', 'ok');
                     }}
                     onCancel={list.length ? () => (setAdding(false), setEditing(null)) : undefined}
                   />
                 </div>
               ) : list.length === 0 ? (
                 <div className="mt-5 rounded-xl border border-dashed border-line p-8 text-center">
-                  <p className="font-medium">Add the investor's PAN, demat and UPI</p>
+                  <p className="font-medium">Add a PAN with its demat and UPI</p>
                   <p className="text-sm text-mut mt-1">Saved in this browser for next time.</p>
-                  <button className="btn-cta mt-4" onClick={() => setAdding(true)}><UserPlus className="size-4" /> Add investor</button>
+                  <button className="btn-cta mt-4" onClick={() => setAdding(true)}><UserPlus className="size-4" /> Add PAN</button>
                 </div>
               ) : (
                 <fieldset className="mt-5">
@@ -214,8 +214,8 @@ function Flow() {
                       );
                     })}
                   </div>
-                  <button className="btn-ghost btn-sm mt-3" onClick={() => setAdding(true)}><UserPlus className="size-4" /> Add another investor</button>
-                  {errs.inv && <p className="mt-2 text-sm text-neg" role="alert">Tick at least one investor with complete details.</p>}
+                  <button className="btn-ghost btn-sm mt-3" onClick={() => setAdding(true)}><UserPlus className="size-4" /> Add another PAN</button>
+                  {errs.inv && <p className="mt-2 text-sm text-neg" role="alert">Tick at least one PAN with complete details.</p>}
                   {chosen.length > 1 && <p className="mt-3 text-sm text-acc">{L(h, `${chosen.length} applications, one passkey check.`, `${chosen.length} आवेदन, एक पासकी जाँच।`)}</p>}
                 </fieldset>
               )}

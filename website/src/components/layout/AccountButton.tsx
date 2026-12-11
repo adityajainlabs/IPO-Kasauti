@@ -54,7 +54,7 @@ export default function AccountButton() {
             <LayoutDashboard className="size-4 text-mut" /> My applications
           </a>
           <a role="menuitem" href="/profile/" className="flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-surf2">
-            <User className="size-4 text-mut" /> Profile and investors
+            <User className="size-4 text-mut" /> Profile and PANs
           </a>
           <button role="menuitem" type="button" onClick={() => signOut()} className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-surf2 cursor-pointer text-left">
             <LogOut className="size-4 text-mut" /> Log out
