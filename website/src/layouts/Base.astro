@@ -115,6 +115,22 @@ const fullTitle = title === 'IPOLagao' ? 'IPOLagao: Apply for IPOs Online with U
         }
       } catch {}
     </script>
+    <script is:inline>
+      // Google Analytics (GA4). Loaded after the page has finished, so it never slows the first paint.
+      // Page changes inside the site are counted by GA's own history tracking (enhanced measurement).
+      if (!window.gtag) {
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { dataLayer.push(arguments); };
+        gtag('js', new Date());
+        gtag('config', 'G-XGQ7P475QZ');
+        addEventListener('load', () => setTimeout(() => {
+          const s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://www.googletagmanager.com/gtag/js?id=G-XGQ7P475QZ';
+          document.head.appendChild(s);
+        }, 1500), { once: true });
+      }
+    </script>
   </head>
   <body class="min-h-dvh flex flex-col pb-16 md:pb-0">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn-cta">Skip to content</a>
