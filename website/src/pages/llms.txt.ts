@@ -4,6 +4,7 @@ import { buildIpos } from '../lib/api/build';
 import { band, day, rupees, slugOf } from '../lib/utils/format';
 import { guides } from '../lib/seo/guides';
 import { terms } from '../lib/seo/glossary';
+import { gains, listings, signed } from '../lib/listings';
 
 export const GET: APIRoute = async () => {
   const ipos = await buildIpos();
@@ -25,6 +26,7 @@ Data below is as of ${day(new Date().toISOString().slice(0, 10), true)}. Each IP
 - [IPO allotment status](https://ipolagao.com/allotment/): registrar links for every IPO
 - [Money planner](https://ipolagao.com/planner/): how much to keep in the bank for upcoming IPOs
 - [Compare IPOs](https://ipolagao.com/compare/)
+- [IPO listing performance](https://ipolagao.com/ipos/listed/): listing price and day-1 gain of recently listed IPOs
 - [Android app](https://play.google.com/store/apps/details?id=com.ipolagao.app)
 
 ## Guides
@@ -43,6 +45,9 @@ ${upcoming.join('\n') || '- None announced right now.'}
 
 ## Recently closed IPOs
 ${closed.join('\n') || '- None.'}
+
+## Recent listings (NSE, listing day)
+${listings.slice(0, 30).map((l) => { const g = gains(l); return `- ${l.name} (${l.board === 'sme' ? 'SME' : 'mainboard'}): listed ${day(l.date, true)}, issue price ₹${l.issue}, opened ₹${l.open} (${signed(g.openPct)}), closed day one ₹${l.close} (${signed(g.closePct)})`; }).join('\n') || '- None recorded yet.'}
 
 ## Policies
 - [About IPOLagao](https://ipolagao.com/about/): who runs it and how applications reach NSE

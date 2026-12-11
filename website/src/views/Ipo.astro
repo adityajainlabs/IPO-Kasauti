@@ -12,6 +12,7 @@ import Calculator from '../components/charts/Calculator';
 import { band, crore, day, issueValue, num, rupees, shares, slugOf, statusLabel } from '../lib/utils/format';
 import type { IpoDetail, IpoSummary } from '../types/api';
 import { ipoFaqs, ipoSummary } from '../lib/seo/ipo';
+import { gains, listingOf, signed, signedRupees } from '../lib/listings';
 import { dayHi, ipoFaqsHi, ipoSummaryHi } from '../lib/seo/ipo.hi';
 
 const { x, others, lang = 'en' } = Astro.props as { x: IpoDetail; others: IpoSummary[]; lang?: 'en' | 'hi' };
@@ -34,6 +35,10 @@ const facts: [string, string][] = [
 ];
 if (x.issue_type && x.issue_type !== 'unknown') facts.push(['Issue type', x.issue_type]);
 if (x.issue_price != null) facts.push(['Final issue price', rupees(x.issue_price)]);
+// Listing-day prices from NSE, once the IPO has listed.
+const lst = listingOf(x.symbol);
+const lg = lst && gains(lst);
+const tone = (n: number) => (n > 0 ? 'text-pos' : n < 0 ? 'text-neg' : '');
 const hasSplit = x.fresh_issue_shares != null || x.ofs_shares != null;
 const desc = isHi
   ? `${x.company_name} IPO: ${dayHi(x.open_date) ?? 'तारीख़ घोषित नहीं'} से ${dayHi(x.close_date) ?? 'घोषित नहीं'}, प्राइस बैंड ${band(x.price_min, x.price_max)}, लॉट ${x.lot_size ?? 'घोषित नहीं'} शेयर, अलॉटमेंट और लिस्टिंग की तारीख़। UPI से आवेदन करें।`
@@ -134,6 +139,30 @@ const jsonLd = {
           <h2 id="band-h" class="text-lg font-semibold">Price band</h2>
           <PriceBand lo={x.price_min} hi={x.price_max} issue={x.issue_price} face={x.face_value} />
         </section>
+
+        {lst && lg && (
+          <section class="card p-6" aria-labelledby="listing-h" data-no-t>
+            <h2 id="listing-h" class="text-lg font-semibold">{isHi ? 'लिस्टिंग के दिन का प्रदर्शन' : 'Listing day performance'}</h2>
+            <p class="mt-1 text-sm text-mut">{isHi ? `${dayHi(lst.date)} को NSE पर लिस्ट हुआ।` : `Listed on NSE on ${day(lst.date, true)}.`}</p>
+            <dl class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-5">
+              <div><dt class="text-sm text-mut">{isHi ? 'इश्यू प्राइस' : 'Issue price'}</dt><dd class="num font-semibold mt-0.5">{rupees(lst.issue)}</dd></div>
+              <div><dt class="text-sm text-mut">{isHi ? 'लिस्टिंग (खुलने का भाव)' : 'Listing price (open)'}</dt><dd class="num font-semibold mt-0.5">{rupees(lst.open)} <span class={tone(lg.openPct)}>{signed(lg.openPct)}</span></dd></div>
+              <div><dt class="text-sm text-mut">{isHi ? 'पहले दिन का बंद भाव' : 'Day 1 close'}</dt><dd class="num font-semibold mt-0.5">{rupees(lst.close)} <span class={tone(lg.closePct)}>{signed(lg.closePct)}</span></dd></div>
+              <div><dt class="text-sm text-mut">{isHi ? 'पहले दिन ऊँचा / नीचा' : 'Day 1 high / low'}</dt><dd class="num font-semibold mt-0.5">{rupees(lst.high)} / {rupees(lst.low)}</dd></div>
+            </dl>
+            {lst.lot ? (
+              <p class="mt-5 pt-5 border-t border-line">
+                {isHi
+                  ? <>एक लॉट ({num(lst.lot)} शेयर) पर: खुलने पर <strong class={tone(lg.openLot)}>{signedRupees(lg.openLot)}</strong>, दिन के अंत में <strong class={tone(lg.closeLot)}>{signedRupees(lg.closeLot)}</strong>।</>
+                  : <>On one lot ({num(lst.lot)} shares): <strong class={tone(lg.openLot)}>{signedRupees(lg.openLot)}</strong> at the open, <strong class={tone(lg.closeLot)}>{signedRupees(lg.closeLot)}</strong> at the close.</>}
+              </p>
+            ) : null}
+            <p class="mt-3 text-sm text-mut">
+              {isHi ? 'NSE के दिन के अंत के भाव; ब्रोकरेज और टैक्स से पहले। ' : 'NSE end-of-day prices; before brokerage and taxes. '}
+              <a href={`${pre}/ipos/listed/`} class="text-acc hover:underline">{isHi ? 'हाल के सभी IPO की लिस्टिंग देखें' : 'See all recent IPO listings'}</a>
+            </p>
+          </section>
+        )}
 
         <DemandChart client:visible ipoId={x.id} status={x.status} />
 

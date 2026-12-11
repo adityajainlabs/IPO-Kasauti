@@ -40,6 +40,7 @@ const jsonLd = {
         </>
       )}
     </div>
+    <p class="mt-3" data-no-t><a href={`${pre}/ipos/listed/`} class="text-acc underline">{isHi ? 'हाल के IPO की लिस्टिंग: पहले दिन कितना फ़ायदा या नुक़सान' : 'Recent listings: how much IPOs gained or lost on day one'}</a></p>
     <div class="mt-8">
       <IpoExplorer client:load initial={ipos} pre={pre} />
     </div>

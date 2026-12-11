@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write # to save new listing prices (src/data/listings.json) back to main
 
 jobs:
   deploy:
@@ -45,6 +45,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      # Listing-day prices of newly listed IPOs from NSE (never fails the job).
+      - run: node scripts/listings.mjs
       - run: npm run build
 
       # Never publish a broken site: the API must have answered (IPO pages exist), demo mode must be off.
@@ -69,6 +71,19 @@ jobs:
       - name: Not published yet
         if: env.HAS_CF_TOKEN != 'true'
         run: echo "::warning::Build OK but not published - add the CLOUDFLARE_API_TOKEN secret to publish."
+
+      # Keep the listing history: the API drops listed IPOs after a few days. A push made with the
+      # workflow's own token does not start this workflow again.
+      - name: Save new listing prices
+        if: env.HAS_CF_TOKEN == 'true'
+        run: |
+          git diff --quiet -- src/data/listings.json && { echo "No new listings."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898583+github-actions[bot]@users.noreply.github.com"
+          git add src/data/listings.json
+          git commit -m "chore(website): save listing prices from NSE"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          echo "::warning::Could not save listing prices; the next run will fetch them again while the API still has the IPO."
 
       - name: Notify IndexNow
         if: env.HAS_CF_TOKEN == 'true'

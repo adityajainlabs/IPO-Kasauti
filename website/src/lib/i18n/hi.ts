@@ -233,6 +233,7 @@ export const HI: Record<string, string> = {
   'Privacy policy': 'प्राइवेसी पॉलिसी',
   'IPO guides': 'IPO गाइड',
   'IPO glossary': 'IPO शब्दकोश',
+  'IPO listing gains': 'IPO लिस्टिंग गेन',
   'More IPOs': 'और IPO',
   'When is IPO allotment and listing?': 'IPO का अलॉटमेंट और लिस्टिंग कब होती है?',
   'Under SEBI\'s T+3 timeline, allotment is usually finalised one working day after the IPO closes (T+1), shares reach demat accounts and unused money is released on T+2, and the shares list on T+3.': 'SEBI की T+3 समय-सीमा में अलॉटमेंट आमतौर पर IPO बंद होने के एक कामकाजी दिन बाद (T+1) तय होता है, T+2 को शेयर डीमैट अकाउंट में आते हैं और बची रकम छूट जाती है, और T+3 को शेयर लिस्ट होते हैं।',

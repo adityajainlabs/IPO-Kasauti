@@ -1,0 +1,50 @@
+[
+ {
+  "symbol": "INTEGRIS",
+  "name": "Integris Medtech Limited",
+  "board": "mainboard",
+  "lot": 31,
+  "date": "2026-12-11",
+  "issue": 473,
+  "open": 480,
+  "high": 526.8,
+  "low": 480,
+  "close": 503.55
+ },
+ {
+  "symbol": "SBTAPES",
+  "name": "SHREE BALAJEE TAPES AND PACKAGING LIMITED",
+  "board": "sme",
+  "lot": 1200,
+  "date": "2026-12-11",
+  "issue": 114,
+  "open": 114,
+  "high": 119.7,
+  "low": 114,
+  "close": 119.7
+ },
+ {
+  "symbol": "TMCINDIA",
+  "name": "TMC Transformers (India) Limited",
+  "board": "mainboard",
+  "lot": 23,
+  "date": "2026-12-11",
+  "issue": 642,
+  "open": 700,
+  "high": 770,
+  "low": 700,
+  "close": 770
+ },
+ {
+  "symbol": "TRAVELPLUS",
+  "name": "Travelstack Tech Limited",
+  "board": "mainboard",
+  "lot": 85,
+  "date": "2026-12-11",
+  "issue": 175,
+  "open": 173.9,
+  "high": 174.89,
+  "low": 142.2,
+  "close": 169.09
+ }
+]
