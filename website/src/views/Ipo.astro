@@ -13,6 +13,7 @@ import { band, crore, day, issueValue, num, rupees, shares, slugOf, statusLabel 
 import type { IpoDetail, IpoSummary } from '../types/api';
 import { ipoFaqs, ipoSummary } from '../lib/seo/ipo';
 import { gains, listingOf, signed, signedRupees } from '../lib/listings';
+import { REGISTRARS } from '../components/ipo/AllotmentPicker';
 import { dayHi, ipoFaqsHi, ipoSummaryHi } from '../lib/seo/ipo.hi';
 
 const { x, others, lang = 'en' } = Astro.props as { x: IpoDetail; others: IpoSummary[]; lang?: 'en' | 'hi' };
@@ -29,7 +30,6 @@ const facts: [string, string][] = [
   ['Minimum bid', x.min_bid_quantity ? `${num(x.min_bid_quantity)} shares` : '—'],
   ['Face value', rupees(x.face_value)],
   ['Board', x.board === 'sme' ? 'SME' : 'Mainboard'],
-  ['Registrar', x.registrar_name ?? x.registrar ?? '—'],
   ['ISIN', x.isin ?? '—'],
   ['Symbol', x.symbol],
 ];
@@ -39,6 +39,9 @@ if (x.issue_price != null) facts.push(['Final issue price', rupees(x.issue_price
 const lst = listingOf(x.symbol);
 const lg = lst && gains(lst);
 const tone = (n: number) => (n > 0 ? 'text-pos' : n < 0 ? 'text-neg' : '');
+// The registrar's own allotment page (same list as /allotment/); BSE works for any IPO.
+const regName = x.registrar_name ?? x.registrar;
+const reg = regName ? REGISTRARS.find(([, , re]) => re.test(regName)) : undefined;
 const hasSplit = x.fresh_issue_shares != null || x.ofs_shares != null;
 const desc = isHi
   ? `${x.company_name} IPO: ${dayHi(x.open_date) ?? 'तारीख़ घोषित नहीं'} से ${dayHi(x.close_date) ?? 'घोषित नहीं'}, प्राइस बैंड ${band(x.price_min, x.price_max)}, लॉट ${x.lot_size ?? 'घोषित नहीं'} शेयर, अलॉटमेंट और लिस्टिंग की तारीख़। UPI से आवेदन करें।`
@@ -120,6 +123,17 @@ const jsonLd = {
               <div class="mt-1">{x.lead_managers.join(', ')}</div>
             </div>
           ) : null}
+          {regName && (
+            <div class="mt-5 pt-5 border-t border-line" data-no-t>
+              <div class="text-sm text-mut">{isHi ? 'रजिस्ट्रार (अलॉटमेंट तय करता है)' : 'Registrar (decides the allotment)'}</div>
+              <div class="mt-1 font-medium">{regName}</div>
+              <div class="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                {reg && <a href={reg[1]} rel="noopener nofollow" class="text-acc hover:underline">{isHi ? `${reg[0]} पर अलॉटमेंट स्टेटस` : `Allotment status on ${reg[0]}`}</a>}
+                <a href="https://www.bseindia.com/investors/appli_check.aspx" rel="noopener nofollow" class="text-acc hover:underline">{isHi ? 'BSE पर अलॉटमेंट स्टेटस' : 'Allotment status on BSE'}</a>
+              </div>
+              <p class="mt-1 text-sm text-mut">{isHi ? 'अलॉटमेंट या पैसा अनब्लॉक होने के सवाल रजिस्ट्रार से पूछें, अपना PAN या एप्लिकेशन नंबर साथ रखें।' : 'Ask the registrar about allotment or unblocked money; keep your PAN or application number ready.'}</p>
+            </div>
+          )}
           {hasSplit && (
             <div class="mt-5 pt-5 border-t border-line">
               <div class="text-sm text-mut mb-2">Fresh issue vs offer for sale</div>

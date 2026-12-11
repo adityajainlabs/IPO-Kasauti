@@ -1,6 +1,6 @@
 // Home: market numbers, featured open IPOs, upcoming and recently closed, and the issue-size chart.
 // All from the IPO list API.
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { IpoSummary } from '../../types/api';
 import { liveIpos } from '../../lib/api/ipos';
 import { useLive } from '../../lib/api/useLive';
@@ -12,12 +12,30 @@ import { closesAt, left, useNow } from '../../lib/utils/time';
 import { AlarmClock } from 'lucide-react';
 import { L, t as tr, useHi } from '../../lib/i18n/lang';
 
+// Home tabs: switch between open, upcoming, closed and listed IPOs, and mainboard or SME, in one tap.
+const TABS = [
+  { k: 'open', label: 'Open', empty: 'No IPO is open today' },
+  { k: 'upcoming', label: 'Upcoming', empty: 'No upcoming IPO announced yet' },
+  { k: 'closed', label: 'Closed', empty: 'No recently closed IPO' },
+  { k: 'listed', label: 'Listed', empty: 'No recently listed IPO' },
+] as const;
+const BOARDS = [
+  { k: 'all', label: 'All' },
+  { k: 'mainboard', label: 'Mainboard' },
+  { k: 'sme', label: 'SME' },
+] as const;
+
 export default function MarketOverview({ initial, pre = '' }: { initial: IpoSummary[]; pre?: string }) {
   const { data, error } = useLive(initial, () => liveIpos());
+  const [tab, setTab] = useState<(typeof TABS)[number]['k']>('open');
+  const [board, setBoard] = useState<(typeof BOARDS)[number]['k']>('all');
   const by = (s: string) => data.filter((x) => x.status === s);
   const open = by('open').sort((a, b) => (a.close_date ?? '').localeCompare(b.close_date ?? ''));
   const upcoming = by('upcoming').sort((a, b) => (a.open_date ?? '9').localeCompare(b.open_date ?? '9'));
   const closed = [...by('closed'), ...by('listed')].sort((a, b) => (b.close_date ?? '').localeCompare(a.close_date ?? '')).slice(0, 6);
+  const listed = by('listed').sort((a, b) => (b.close_date ?? '').localeCompare(a.close_date ?? ''));
+  const lists = { open, upcoming, closed: by('closed').sort((a, b) => (b.close_date ?? '').localeCompare(a.close_date ?? '')), listed };
+  const shown = lists[tab].filter((x) => board === 'all' || x.board === board);
   const raising = open.reduce((s, x) => s + (issueValue(x.issue_size_shares, x.price_max) ?? 0), 0);
   const sme = open.filter((x) => x.board === 'sme').length;
 
@@ -87,18 +105,37 @@ export default function MarketOverview({ initial, pre = '' }: { initial: IpoSumm
       </section>
 
       <section aria-labelledby="open-h">
-        <div className="flex items-end justify-between gap-4 mb-6">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
           <div>
-            <h2 id="open-h" className="h-sec">Open for bidding</h2>
-            <p className="text-mut mt-1">Closing soonest first. Apply before 5 PM on the last day.</p>
+            <h2 id="open-h" className="h-sec">IPOs right now</h2>
+            <p className="text-mut mt-1">{tab === 'open' ? 'Closing soonest first. Apply before 5 PM on the last day.' : tab === 'upcoming' ? 'Opening soonest first.' : 'Latest first.'}</p>
           </div>
-          <a href={`${pre}/ipos/?tab=open`} className="btn-ghost btn-sm shrink-0">See all</a>
+          <a href={`${pre}/ipos/?tab=${tab}`} className="btn-ghost btn-sm shrink-0">See all</a>
         </div>
-        {open.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{open.slice(0, 6).map((x) => <IpoCard key={x.id} x={x} pre={pre} />)}</div>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div role="tablist" aria-label="IPO status" className="grid w-full grid-cols-2 min-[370px]:grid-cols-4 gap-1 rounded-xl border border-line bg-surf p-1 sm:flex sm:w-auto">
+            {TABS.map((t) => (
+              <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)}
+                className={`whitespace-nowrap rounded-lg px-1 py-1.5 text-[13px] sm:px-3 sm:text-sm font-medium transition-colors ${tab === t.k ? 'bg-acc text-white' : 'text-mut hover:text-tx'}`}>
+                {t.label} <span className="num opacity-80">{lists[t.k].length}</span>
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="Board" className="flex gap-1">
+            {BOARDS.map((b) => (
+              <button key={b.k} aria-pressed={board === b.k} onClick={() => setBoard(b.k)}
+                className={`chip border px-3 py-1.5 ${board === b.k ? 'border-acc text-acc bg-tint' : 'border-line text-mut hover:text-tx'}`}>
+                {b.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {shown.length ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{shown.slice(0, 6).map((x) => <IpoCard key={x.id} x={x} pre={pre} />)}</div>
         ) : (
-          <Empty title="No IPO is open today">The upcoming list below shows what opens next.</Empty>
+          <Empty title={TABS.find((t) => t.k === tab)!.empty}>{board === 'all' ? 'Try another tab.' : 'Try "All" or another tab.'}</Empty>
         )}
+        {tab === 'listed' && <p className="mt-4"><a href={`${pre}/ipos/listed/`} className="text-acc hover:underline">How recent IPOs did on listing day</a></p>}
       </section>
 
       <section className="grid gap-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-[1.3fr_1fr]">

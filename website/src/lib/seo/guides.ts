@@ -244,4 +244,46 @@ export const guides: Guide[] = [
     ],
     sources: [SRC.nseIpos, SRC.sebiInvestor],
   },
+  {
+    slug: 'apply-ipo-for-family-multiple-pan',
+    title: 'How to apply for an IPO for your family (multiple PANs and demat accounts)',
+    description: 'Apply for the same IPO for your spouse, parents and children: one application per PAN, each with their own demat account and UPI ID, why it raises the family\'s chance of allotment, and how to do it in one go.',
+    updated: '2026-12-12',
+    answer: 'Each family member can apply for the same IPO with their own PAN, their own demat account and a UPI ID or bank account in their own name. One PAN can make only one application per IPO, so a family of four can make four applications. In an oversubscribed mainboard IPO each retail application is a separate entry in the allotment lottery, so more family applications mean more chances that someone in the family gets a lot. On IPOLagao you add each member once and apply for all of them together.',
+    sections: [
+      { h: 'What each family member needs', list: [
+        'Their own PAN. One application per PAN per IPO; a second application with the same PAN is rejected as a duplicate.',
+        'Their own demat account with NSDL or CDSL, held in the same name as the PAN (as first holder if the account is joint).',
+        'A UPI ID or bank account in their own name. The money must come from the applicant\'s own account; an application paid from someone else\'s account can be rejected.',
+        'Enough balance in each member\'s own bank account for their bid, blocked until allotment.',
+      ] },
+      { h: 'Why applying for the whole family helps', p: [
+        'When the retail portion of a mainboard IPO is oversubscribed, the registrar gives one minimum lot to as many applicants as possible, chosen by lottery. Applying for more lots from one PAN does not raise the chance of getting that first lot, but each separate PAN is a separate entry.',
+        'Example: if the retail portion is 20 times subscribed, roughly 1 in 20 applicants may get a lot. Four family members applying separately have four entries instead of one. Allotment is still not guaranteed.',
+      ] },
+      { h: 'How to apply for the family on IPOLagao', steps: [
+        'Log in with Google and open Profile.',
+        'Add each family member once: name as on PAN, PAN, demat account details (DP ID and client ID, or BO ID) and their own UPI ID.',
+        'Open an IPO that is open (or upcoming, to pre-apply) and tap Apply.',
+        'Tick the family members to apply for and choose the number of lots; the same bid is made for each member. Retail investors can bid at the cut-off price.',
+        'Confirm once with your device\'s fingerprint, face or PIN. One application per member goes to NSE.',
+        'Each member gets a UPI mandate request in their own UPI app. Each one must approve it before 5 PM on the closing day.',
+      ] },
+      { h: 'Rules to keep in mind', list: [
+        'Several demat accounts with the same PAN still allow only one application per IPO.',
+        'A minor can apply only through a demat account and bank account in the minor\'s own name, operated by a parent or guardian.',
+        'An HUF with its own PAN and demat account can apply as a separate applicant.',
+        'Retail limit: each PAN can bid up to ₹2 lakh. UPI works for bids up to ₹5 lakh.',
+        'If a member does not approve their UPI mandate by 5 PM on the last day, only that member\'s application drops out; the others are not affected.',
+      ] },
+    ],
+    faqs: [
+      ['Can I apply for an IPO for my wife or parents from my account?', 'No. Each person applies with their own PAN, their own demat account and a UPI ID or bank account in their own name. You can submit all of their applications together on IPOLagao, but each one approves the payment in their own UPI app.'],
+      ['Can I use my UPI ID to pay for my family\'s IPO applications?', 'No. The UPI ID must be linked to the applicant\'s own bank account. Applications paid from a third party\'s account can be rejected.'],
+      ['Does applying from more PANs increase the chance of allotment?', 'In oversubscribed mainboard IPOs, yes: each retail application is a separate entry in the lottery, so more genuine family applications mean more chances that someone gets a lot. Allotment is never guaranteed.'],
+      ['Can I apply twice in the same IPO with two demat accounts?', 'No. Only one application per PAN is allowed in an IPO, whatever the number of demat accounts. The second one is rejected as a duplicate.'],
+      ['Can a minor apply for an IPO?', 'Yes, through a demat account and a bank account in the minor\'s own name, operated by a parent or guardian.'],
+    ],
+    sources: [SRC.sebiInvestor, SRC.sebiUpiApps, SRC.nseIpos],
+  },
 ];
