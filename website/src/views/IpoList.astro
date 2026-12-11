@@ -11,7 +11,6 @@ const pre = isHi ? '/hi' : '';
 const ipos = await buildIpos();
 const openNow = ipos.filter((x) => x.status === 'open');
 const upcoming = ipos.filter((x) => x.status === 'upcoming');
-const list = (xs: typeof ipos, what: (x: (typeof ipos)[number]) => string) => xs.map((x) => `${x.company_name} (${what(x)})`).join(', ');
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
@@ -27,19 +26,26 @@ const jsonLd = {
     <h1 class="text-3xl md:text-4xl font-bold tracking-tight">IPOs</h1>
     <p class="mt-2 text-mut text-lg max-w-2xl">Live from NSE's IPO platform. Open an IPO for its details, demand by investor category and to apply.</p>
     <!-- A short answer for "which IPOs are open now", as of this build; the list below refreshes live. -->
-    <div class="mt-4 max-w-3xl text-[15px] leading-relaxed text-mut space-y-1" data-no-t>
-      {isHi ? (
-        <>
-          <p><strong class="text-tx">अभी खुले ({monthYearHi()}):</strong> {openNow.length ? list(openNow, (x) => `${band(x.price_min, x.price_max)}, ${dayHi(x.close_date) ?? ''} को बंद`) : 'अभी कोई IPO बोली के लिए खुला नहीं है।'}</p>
-          {upcoming.length > 0 && <p><strong class="text-tx">आने वाले:</strong> {list(upcoming, (x) => (x.open_date ? `${dayHi(x.open_date)} को खुलेगा` : 'तारीख़ घोषित नहीं'))}</p>}
-        </>
-      ) : (
-        <>
-          <p><strong class="text-tx">Open now ({monthYear()}):</strong> {openNow.length ? list(openNow, (x) => `${band(x.price_min, x.price_max)}, closes ${day(x.close_date)}`) : 'no IPO is open for bidding.'}</p>
-          {upcoming.length > 0 && <p><strong class="text-tx">Upcoming:</strong> {list(upcoming, (x) => x.open_date ? `opens ${day(x.open_date)}` : 'dates to be announced')}</p>}
-        </>
-      )}
-    </div>
+    {(openNow.length > 0 || upcoming.length > 0) && (
+      <div class="mt-6 grid gap-4 md:grid-cols-2 max-w-5xl" data-no-t>
+        {[
+          { h: isHi ? `अभी खुले (${monthYearHi()})` : `Open now (${monthYear()})`, xs: openNow, when: (x: (typeof ipos)[number]) => (isHi ? `${dayHi(x.close_date) ?? ''} को बंद` : `closes ${day(x.close_date)}`) },
+          { h: isHi ? 'आने वाले' : 'Upcoming', xs: upcoming, when: (x: (typeof ipos)[number]) => (x.open_date ? (isHi ? `${dayHi(x.open_date)} को खुलेगा` : `opens ${day(x.open_date)}`) : isHi ? 'तारीख़ घोषित नहीं' : 'dates to be announced') },
+        ].filter((g) => g.xs.length).map((g) => (
+          <section class="card p-4 md:p-5">
+            <h2 class="text-sm font-semibold text-mut">{g.h} <span class="num">· {g.xs.length}</span></h2>
+            <ul class="mt-2 divide-y divide-line">
+              {g.xs.map((x) => (
+                <li class="py-2.5 sm:flex sm:items-baseline sm:justify-between sm:gap-4">
+                  <a href={`${pre}/ipos/${slugOf(x.symbol)}/`} class="block min-w-0 font-medium leading-snug hover:text-acc sm:truncate">{x.company_name}</a>
+                  <span class="block text-sm text-mut num whitespace-nowrap">{band(x.price_min, x.price_max)} · {g.when(x)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    )}
     <p class="mt-3" data-no-t><a href={`${pre}/ipos/listed/`} class="text-acc underline">{isHi ? 'हाल के IPO की लिस्टिंग: पहले दिन कितना फ़ायदा या नुक़सान' : 'Recent listings: how much IPOs gained or lost on day one'}</a></p>
     <div class="mt-8">
       <IpoExplorer client:load initial={ipos} pre={pre} />

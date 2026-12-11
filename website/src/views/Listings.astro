@@ -83,18 +83,45 @@ const jsonLd = {
     <nav aria-label="Breadcrumb" class="text-sm text-mut"><a href={`${pre}/ipos/`} class="hover:text-tx">{T.ipos}</a> <span aria-hidden="true">/</span> <span class="text-tx">{T.h1}</span></nav>
     <h1 class="mt-4 text-3xl md:text-4xl font-bold tracking-tight">{T.h1}</h1>
     <p class="mt-2 text-mut text-lg max-w-2xl">{T.lead}</p>
-    <p class="mt-6 max-w-3xl rounded-xl bg-tint px-5 py-4 text-[16px] leading-relaxed">{answer}</p>
-
-    {split.length > 1 && (
-      <dl class="mt-6 grid gap-4 sm:grid-cols-2 max-w-3xl">
-        {split.map(([name, x]) => (
-          <div class="card p-5">
-            <dt class="text-sm text-mut">{name}: {x.count} IPO{!isHi && x.count > 1 ? 's' : ''}</dt>
-            <dd class="mt-1 text-2xl font-bold num"><span class={tone(x.avgClose)}>{signed(x.avgClose)}</span></dd>
-            <dd class="text-sm text-mut">{isHi ? `औसत, पहले दिन के अंत में · ${x.up}/${x.count} फ़ायदे में` : `average at day-1 close · ${x.up} of ${x.count} in profit`}</dd>
+    {!s ? (
+      <p class="mt-6 max-w-3xl rounded-xl bg-tint px-5 py-4">{T.none}</p>
+    ) : (
+      <>
+        <!-- The summary as numbers; the same facts as one sentence are in the page data (answer). -->
+        <dl class="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-2xl border border-line bg-line">
+          <div class="bg-surf p-4 md:p-5">
+            <dt class="text-sm text-mut">{isHi ? 'लिस्ट हुए IPO' : 'IPOs listed'}</dt>
+            <dd class="mt-1 text-3xl font-bold num">{s.count}</dd>
+            <dd class="text-sm text-mut">{isHi ? `${d(s.since)} से` : `since ${d(s.since)}`}</dd>
           </div>
-        ))}
-      </dl>
+          <div class="bg-surf p-4 md:p-5">
+            <dt class="text-sm text-mut">{isHi ? 'पहले दिन फ़ायदे में' : 'In profit on day 1'}</dt>
+            <dd class="mt-1 text-3xl font-bold num">{s.up}<span class="text-lg text-mut font-semibold"> / {s.count}</span></dd>
+            <dd class="text-sm text-mut">{isHi ? `${s.openedAbove} इश्यू प्राइस से ऊपर खुले` : `${s.openedAbove} opened above issue price`}</dd>
+          </div>
+          <div class="col-span-2 lg:col-span-1 bg-surf p-4 md:p-5">
+            <dt class="text-sm text-mut">{isHi ? 'औसत लिस्टिंग गेन' : 'Average listing gain'}</dt>
+            <dd class={`mt-1 text-3xl font-bold num ${tone(s.avgClose)}`}>{signed(s.avgClose)}</dd>
+            <dd class="text-sm text-mut num">{isHi ? `दिन के अंत में · खुलने पर ${signed(s.avgOpen)}` : `at day-1 close · ${signed(s.avgOpen)} at open`}</dd>
+          </div>
+          <div class="col-span-2 lg:col-span-1 bg-surf p-4 md:p-5 min-w-0">
+            <dt class="text-sm text-mut">{isHi ? 'सबसे अच्छा / सबसे कमज़ोर' : 'Best / weakest'}</dt>
+            <dd class="mt-1.5 flex items-baseline justify-between gap-2 text-sm"><span class="line-clamp-2 font-medium leading-snug">{s.best.l.name}</span><span class={`num font-semibold ${tone(s.best.closePct)}`}>{signed(s.best.closePct)}</span></dd>
+            <dd class="mt-1 flex items-baseline justify-between gap-2 text-sm"><span class="line-clamp-2 font-medium leading-snug">{s.worst.l.name}</span><span class={`num font-semibold ${tone(s.worst.closePct)}`}>{signed(s.worst.closePct)}</span></dd>
+          </div>
+        </dl>
+        {split.length > 1 && (
+          <ul class="mt-3 flex flex-wrap gap-2 text-sm">
+            {split.map(([name, x]) => (
+              <li class="chip border border-line bg-surf px-3 py-1.5">
+                <span class="font-medium">{name}</span>
+                <span class={`num font-semibold ${tone(x.avgClose)}`}>{signed(x.avgClose)}</span>
+                <span class="text-mut num">{isHi ? `· ${x.up}/${x.count} फ़ायदे में` : `· ${x.up} of ${x.count} in profit`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
     )}
 
     {rows.length > 0 && (
