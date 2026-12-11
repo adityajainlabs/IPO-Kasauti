@@ -113,13 +113,13 @@ export default function IpoExplorer({ initial, pre = '' }: { initial: IpoSummary
         </label>
         <div className="col-span-2 row-start-2 grid grid-cols-2 gap-3 sm:contents">
         <label className="sr-only" htmlFor="board">Board</label>
-        <select id="board" className="field min-w-0 sm:w-auto" value={board} onChange={(e) => setBoard(e.target.value as typeof board)}>
+        <select id="board" className="field min-w-0 text-center [text-align-last:center] sm:w-auto sm:text-left sm:[text-align-last:auto]" value={board} onChange={(e) => setBoard(e.target.value as typeof board)}>
           <option value="all">All boards</option>
           <option value="mainboard">Mainboard</option>
           <option value="sme">SME</option>
         </select>
         <label className="sr-only" htmlFor="sort">Sort by</label>
-        <select id="sort" className="field min-w-0 sm:w-auto" value={sort} onChange={(e) => setSort(e.target.value)}>
+        <select id="sort" className="field min-w-0 text-center [text-align-last:center] sm:w-auto sm:text-left sm:[text-align-last:auto]" value={sort} onChange={(e) => setSort(e.target.value)}>
           {Object.entries(SORTS).map(([k, s]) => (
             <option key={k} value={k}>Sort: {s.label}</option>
           ))}
