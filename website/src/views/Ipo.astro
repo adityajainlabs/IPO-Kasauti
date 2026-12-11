@@ -12,8 +12,9 @@ import Calculator from '../components/charts/Calculator';
 import { band, crore, day, issueValue, num, rupees, shares, slugOf, statusLabel } from '../lib/utils/format';
 import type { IpoDetail, IpoSummary } from '../types/api';
 import { ipoFaqs, ipoSummary } from '../lib/seo/ipo';
-import { gains, listingOf, signed, signedRupees } from '../lib/listings';
+import { gains, latest, listingOf, signed, signedRupees, type Prices } from '../lib/listings';
 import { REGISTRARS } from '../components/ipo/AllotmentPicker';
+import { lotTable } from '../lib/ipo/plan';
 import { dayHi, ipoFaqsHi, ipoSummaryHi } from '../lib/seo/ipo.hi';
 
 const { x, others, lang = 'en' } = Astro.props as { x: IpoDetail; others: IpoSummary[]; lang?: 'en' | 'hi' };
@@ -38,10 +39,17 @@ if (x.issue_price != null) facts.push(['Final issue price', rupees(x.issue_price
 // Listing-day prices from NSE, once the IPO has listed.
 const lst = listingOf(x.symbol);
 const lg = lst && gains(lst);
+const prices = Object.values(import.meta.glob<Prices>('../data/prices.json', { eager: true, import: 'default' }))[0];
+const now = lst ? latest(lst, prices) : null;
 const tone = (n: number) => (n > 0 ? 'text-pos' : n < 0 ? 'text-neg' : '');
 // The registrar's own allotment page (same list as /allotment/); BSE works for any IPO.
 const regName = x.registrar_name ?? x.registrar;
 const reg = regName ? REGISTRARS.find(([, , re]) => re.test(regName)) : undefined;
+// Bid limits by category (mainboard; SME rules differ, so SME shows only its minimum).
+const lots = x.board === 'mainboard' ? lotTable(x.lot_size, x.price_max, x.min_bid_quantity) : null;
+const LOT_NAME = isHi
+  ? { retailMin: 'रिटेल (न्यूनतम)', retailMax: 'रिटेल (अधिकतम)', shniMin: 'छोटे HNI (न्यूनतम)', shniMax: 'छोटे HNI (अधिकतम)', bhniMin: 'बड़े HNI (न्यूनतम)' }
+  : { retailMin: 'Retail (min)', retailMax: 'Retail (max)', shniMin: 'Small HNI (min)', shniMax: 'Small HNI (max)', bhniMin: 'Big HNI (min)' };
 const hasSplit = x.fresh_issue_shares != null || x.ofs_shares != null;
 const desc = isHi
   ? `${x.company_name} IPO: ${dayHi(x.open_date) ?? 'तारीख़ घोषित नहीं'} से ${dayHi(x.close_date) ?? 'घोषित नहीं'}, प्राइस बैंड ${band(x.price_min, x.price_max)}, लॉट ${x.lot_size ?? 'घोषित नहीं'} शेयर, अलॉटमेंट और लिस्टिंग की तारीख़। UPI से आवेदन करें।`
@@ -128,6 +136,7 @@ const jsonLd = {
               <div class="text-sm text-mut">{isHi ? 'रजिस्ट्रार (अलॉटमेंट तय करता है)' : 'Registrar (decides the allotment)'}</div>
               <div class="mt-1 font-medium">{regName}</div>
               <div class="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                <a href={`${pre}/ipos/${slugOf(x.symbol)}/allotment/`} class="text-acc font-medium hover:underline">{isHi ? 'अलॉटमेंट स्टेटस और तारीख़ें' : 'Allotment status and dates'}</a>
                 {reg && <a href={reg[1]} rel="noopener nofollow" class="text-acc hover:underline">{isHi ? `${reg[0]} पर अलॉटमेंट स्टेटस` : `Allotment status on ${reg[0]}`}</a>}
                 <a href="https://www.bseindia.com/investors/appli_check.aspx" rel="noopener nofollow" class="text-acc hover:underline">{isHi ? 'BSE पर अलॉटमेंट स्टेटस' : 'Allotment status on BSE'}</a>
               </div>
@@ -154,6 +163,33 @@ const jsonLd = {
           <PriceBand lo={x.price_min} hi={x.price_max} issue={x.issue_price} face={x.face_value} />
         </section>
 
+        {lots && (
+          <section class="card p-6" aria-labelledby="lots-h" data-no-t>
+            <h2 id="lots-h" class="text-lg font-semibold">{isHi ? 'कौन कितने लॉट ले सकता है' : 'Lots by investor category'}</h2>
+            <p class="mt-1 text-sm text-mut">{isHi ? `ऊपरी प्राइस ${rupees(x.price_max)} पर। रिटेल ₹2 लाख तक, छोटे HNI ₹2–10 लाख, बड़े HNI ₹10 लाख से ऊपर।` : `At the upper price of ${rupees(x.price_max)}. Retail up to ₹2 lakh, small HNI ₹2–10 lakh, big HNI above ₹10 lakh.`}</p>
+            <table class="mt-4 w-full text-sm">
+              <thead class="text-left text-mut">
+                <tr class="border-b border-line">
+                  <th class="py-2 pr-3 font-medium">{isHi ? 'आवेदन' : 'Application'}</th>
+                  <th class="py-2 px-2 font-medium text-right">{isHi ? 'लॉट' : 'Lots'}</th>
+                  <th class="py-2 px-2 font-medium text-right">{isHi ? 'शेयर' : 'Shares'}</th>
+                  <th class="py-2 pl-2 font-medium text-right">{isHi ? 'रकम' : 'Amount'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lots.map((r) => (
+                  <tr class="border-b border-line last:border-0">
+                    <td class="py-2 pr-3">{LOT_NAME[r.key]}</td>
+                    <td class="py-2 px-2 text-right num">{num(r.lots)}</td>
+                    <td class="py-2 px-2 text-right num">{num(r.shares)}</td>
+                    <td class="py-2 pl-2 text-right num font-medium whitespace-nowrap">{rupees(r.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
         {lst && lg && (
           <section class="card p-6" aria-labelledby="listing-h" data-no-t>
             <h2 id="listing-h" class="text-lg font-semibold">{isHi ? 'लिस्टिंग के दिन का प्रदर्शन' : 'Listing day performance'}</h2>
@@ -171,6 +207,9 @@ const jsonLd = {
                   : <>On one lot ({num(lst.lot)} shares): <strong class={tone(lg.openLot)}>{signedRupees(lg.openLot)}</strong> at the open, <strong class={tone(lg.closeLot)}>{signedRupees(lg.closeLot)}</strong> at the close.</>}
               </p>
             ) : null}
+            {now && now.date > lst.date && (
+              <p class="mt-3">{isHi ? `ताज़ा भाव (${dayHi(now.date)}): ` : `Latest price (${day(now.date, true)}): `}<strong class="num">{rupees(now.price)}</strong> <span class={`num font-semibold ${tone(now.pct)}`}>{signed(now.pct)}</span> <span class="text-mut text-sm">{isHi ? 'इश्यू प्राइस से' : 'vs issue price'}</span></p>
+            )}
             <p class="mt-3 text-sm text-mut">
               {isHi ? 'NSE के दिन के अंत के भाव; ब्रोकरेज और टैक्स से पहले। ' : 'NSE end-of-day prices; before brokerage and taxes. '}
               <a href={`${pre}/ipos/listed/`} class="text-acc hover:underline">{isHi ? 'हाल के सभी IPO की लिस्टिंग देखें' : 'See all recent IPO listings'}</a>

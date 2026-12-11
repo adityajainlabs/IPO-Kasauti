@@ -2,16 +2,22 @@
 // IPO timeline from the API dates. Estimated dates are labelled "est.".
 import type { IpoDetail } from '../../types/api';
 import { day } from '../../lib/utils/format';
+import { creditDate } from '../../lib/ipo/plan';
 interface Props { x: IpoDetail }
 const { x } = Astro.props;
+const allot = x.allotment_date ?? x.expected_allotment_date;
+const listing = x.listing_date ?? x.expected_listing_date;
+// T+2: money for unallotted shares unblocked and allotted shares credited to demat.
+const credit = creditDate(allot, listing);
 const steps = [
-  { label: 'Bidding opens', date: x.open_date, est: false },
-  { label: 'Bidding closes', date: x.close_date, est: false },
-  { label: 'Allotment', date: x.allotment_date ?? x.expected_allotment_date, est: !x.allotment_date },
-  { label: 'Listing on exchange', date: x.listing_date ?? x.expected_listing_date, est: !x.listing_date },
-];
+  { label: 'Bidding opens', date: x.open_date, est: false, note: null },
+  { label: 'Bidding closes', date: x.close_date, est: false, note: 'UPI mandate by 5 PM' },
+  { label: 'Allotment', date: allot, est: !x.allotment_date, note: null },
+  { label: 'Refund and demat credit', date: credit, est: true, note: null },
+  { label: 'Listing on exchange', date: listing, est: !x.listing_date, note: null },
+].filter((s) => s.label !== 'Refund and demat credit' || s.date);
 ---
-<ol class="relative grid gap-0 sm:grid-cols-4" data-timeline>
+<ol class={`relative grid gap-0 ${steps.length === 5 ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`} data-timeline>
   {steps.map((s, i) => (
     <li class="relative flex sm:flex-col gap-3 pb-6 sm:pb-0" data-date={s.date ?? ''}>
       <div class="flex sm:flex-row flex-col items-center sm:w-full">
@@ -21,6 +27,7 @@ const steps = [
       <div class="sm:pr-4 -mt-1 sm:mt-0">
         <div class="font-medium">{s.label}</div>
         <div class="num text-sm text-mut">{day(s.date, true)}{s.est && s.date && <span> (est.)</span>}</div>
+        {s.note && <div class="text-xs text-acc mt-0.5">{s.note}</div>}
       </div>
     </li>
   ))}

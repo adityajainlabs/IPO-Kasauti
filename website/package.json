@@ -6,7 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node --experimental-strip-types src/lib/apply/rules.test.ts && node --experimental-strip-types src/lib/utils/alerts.test.ts && node --experimental-strip-types src/lib/i18n/hi.test.ts && node --experimental-strip-types src/lib/seo/ipo.test.ts && node --experimental-strip-types src/lib/i18n/routes.test.ts && node --experimental-strip-types src/integrations/hindi-html.test.ts && node --experimental-strip-types src/lib/listings.test.ts && node scripts/listings.test.mjs",
+    "test": "node --experimental-strip-types src/lib/apply/rules.test.ts && node --experimental-strip-types src/lib/utils/alerts.test.ts && node --experimental-strip-types src/lib/i18n/hi.test.ts && node --experimental-strip-types src/lib/seo/ipo.test.ts && node --experimental-strip-types src/lib/i18n/routes.test.ts && node --experimental-strip-types src/integrations/hindi-html.test.ts && node --experimental-strip-types src/lib/listings.test.ts && node scripts/listings.test.mjs && node --experimental-strip-types src/lib/ipo/plan.test.ts",
     "check": "astro sync && tsc --noEmit -p ."
   },
   "dependencies": {

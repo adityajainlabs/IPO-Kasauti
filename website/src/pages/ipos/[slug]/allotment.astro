@@ -1,0 +1,6 @@
+---
+import IpoAllotment from '../../../views/IpoAllotment.astro';
+import { ipoPaths } from '../../../lib/api/paths';
+export const getStaticPaths = ipoPaths;
+---
+<IpoAllotment x={(Astro.props as any).x} />

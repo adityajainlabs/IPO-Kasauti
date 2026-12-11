@@ -10,6 +10,7 @@ assert.equal(hiPath('/glossary/'), '/hi/glossary/');
 assert.equal(hiPath('/dashboard/'), null);
 assert.equal(hiPath('/privacy/'), null);
 assert.equal(hiPath('/ipos/a/b/'), null);
+assert.equal(hiPath('/ipos/fibe/allotment/'), '/hi/ipos/fibe/allotment/');
 assert.equal(enPath('/hi/ipos/incrdfin/'), '/ipos/incrdfin/');
 assert.equal(enPath('/hi/'), '/');
 assert.ok(isHiPath('/hi/calendar/') && !isHiPath('/history/'));

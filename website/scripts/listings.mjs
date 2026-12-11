@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { addDays, parseBhav, toEntry } from './listings-lib.mjs';
 
 const FILE = 'src/data/listings.json';
+// Latest NSE close of every saved listing, rewritten on every build (not kept in git).
+const PRICES = 'src/data/prices.json';
 const API = `${process.env.API_BASE_URL ?? 'https://api.ipolagao.com'}/api/v1`;
 const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); // IST
 
@@ -62,6 +64,16 @@ try {
     writeFileSync(FILE, `${JSON.stringify(saved, null, 1)}\n`);
   }
   console.log(`[listings] ${added} new, ${saved.length} in total`);
+
+  // Latest close: the newest NSE file in the last 7 days.
+  for (let i = 0, d = today; i < 8; i++, d = addDays(d, -1)) {
+    const rows = await bhavFor(d);
+    if (!rows) continue;
+    const close = Object.fromEntries(saved.filter((l) => rows.has(l.symbol)).map((l) => [l.symbol, rows.get(l.symbol).close]));
+    writeFileSync(PRICES, `${JSON.stringify({ date: d, close })}\n`);
+    console.log(`[listings] latest prices from ${d} for ${Object.keys(close).length} listings`);
+    break;
+  }
 } catch (e) {
   console.warn(`[listings] skipped, keeping the saved file: ${e?.message ?? e}`);
 } finally {

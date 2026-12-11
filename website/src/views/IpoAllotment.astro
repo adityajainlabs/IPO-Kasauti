@@ -1,0 +1,157 @@
+---
+// /ipos/<slug>/allotment/: one page per IPO for "<IPO> allotment status" searches: dates, the
+// registrar's own status page, BSE, and what happens next. Links only; registrar sites are never scraped.
+import Base from '../layouts/Base.astro';
+import { REGISTRARS } from '../components/ipo/AllotmentPicker';
+import { creditDate } from '../lib/ipo/plan';
+import { dayHi } from '../lib/seo/ipo.hi';
+import { day, slugOf } from '../lib/utils/format';
+import type { IpoDetail } from '../types/api';
+
+const { x, lang = 'en' } = Astro.props as { x: IpoDetail; lang?: 'en' | 'hi' };
+const isHi = lang === 'hi';
+const pre = isHi ? '/hi' : '';
+const ipoUrl = `${pre}/ipos/${slugOf(x.symbol)}/`;
+const url = `https://ipolagao.com${ipoUrl}allotment/`;
+const d = (s: string | null) => (s ? (isHi ? dayHi(s) : day(s, true)) : isHi ? 'घोषित नहीं' : 'to be announced');
+const allot = x.allotment_date ?? x.expected_allotment_date;
+const listing = x.listing_date ?? x.expected_listing_date;
+const credit = creditDate(allot, listing);
+const est = (real: string | null) => (real ? '' : isHi ? ' (अनुमान)' : ' (est.)');
+const regName = x.registrar_name ?? x.registrar;
+const reg = regName ? REGISTRARS.find(([, , re]) => re.test(regName)) : undefined;
+const BSE = 'https://www.bseindia.com/investors/appli_check.aspx';
+const n = x.company_name;
+
+const T = isHi
+  ? {
+      title: `${n} IPO अलॉटमेंट स्टेटस: तारीख़ और चेक करने का लिंक`,
+      desc: `${n} IPO का अलॉटमेंट स्टेटस कैसे देखें: अलॉटमेंट की तारीख़ ${d(allot)}${est(x.allotment_date)}, रजिस्ट्रार ${regName ?? ''} का लिंक, BSE, पैसा अनब्लॉक और लिस्टिंग की तारीख़।`,
+      h1: `${n} IPO अलॉटमेंट स्टेटस`,
+      answer: `${n} IPO का अलॉटमेंट ${d(allot)}${est(x.allotment_date)} को तय होगा। स्टेटस आमतौर पर उसी दिन शाम से ${regName ? `रजिस्ट्रार ${regName} की वेबसाइट और ` : ''}BSE पर PAN या एप्लिकेशन नंबर से देख सकते हैं। जिनको शेयर नहीं मिले, उनका पैसा ${d(credit)}${est(null)} तक अनब्लॉक हो जाता है, और शेयर ${d(listing)}${est(x.listing_date)} को लिस्ट होंगे।`,
+      dates: 'ज़रूरी तारीख़ें', closed: 'बोली बंद', allot: 'अलॉटमेंट', credit: 'पैसा अनब्लॉक और डीमैट में शेयर', list: 'लिस्टिंग',
+      check: 'अलॉटमेंट स्टेटस देखें', onReg: `${reg?.[0] ?? regName} पर देखें`, onBse: 'BSE पर देखें',
+      how: 'रजिस्ट्रार की साइट पर कैसे देखें',
+      steps: [
+        `ऊपर दिए लिंक से ${regName ?? 'रजिस्ट्रार'} का अलॉटमेंट पेज खोलें।`,
+        `कंपनियों की लिस्ट में ${n} चुनें।`,
+        'PAN, एप्लिकेशन नंबर या DP/क्लाइंट ID में से एक चुनें और भरें।',
+        'कैप्चा भरें और सबमिट करें। अलॉट हुए शेयरों की संख्या दिखेगी।',
+      ],
+      bse: 'BSE पर: इश्यू टाइप "Equity" चुनें, इश्यू के नाम में कंपनी चुनें, फिर एप्लिकेशन नंबर या PAN डालें।',
+      after: 'अलॉटमेंट के बाद क्या होता है',
+      yes: `शेयर मिले: ${d(credit)} तक शेयर आपके डीमैट में आ जाते हैं और ${d(listing)} को इनमें ट्रेडिंग शुरू होती है। ब्लॉक पैसे में से सिर्फ़ मिले शेयरों की रकम कटती है।`,
+      no: `शेयर नहीं मिले: कुछ करने की ज़रूरत नहीं। ब्लॉक पैसा ${d(credit)} तक अपने आप अनब्लॉक हो जाता है।`,
+      faq: 'सवाल-जवाब',
+      faqs: [
+        [`${n} IPO का अलॉटमेंट कब आएगा?`, `${n} IPO का अलॉटमेंट ${d(allot)}${est(x.allotment_date)} को तय होना है, IPO बंद होने के एक कामकाजी दिन बाद।`],
+        [`${n} IPO का रजिस्ट्रार कौन है?`, regName ? `${regName} इस IPO का रजिस्ट्रार है। अलॉटमेंट स्टेटस उसकी वेबसाइट पर देखा जा सकता है।` : 'रजिस्ट्रार का नाम अभी घोषित नहीं हुआ है। BSE पर अलॉटमेंट देखा जा सकता है।'],
+        ['अलॉटमेंट नहीं हुआ तो पैसा कब मिलेगा?', `पैसा आपके अकाउंट में ही ब्लॉक था, ${d(credit)} तक अनब्लॉक हो जाता है। देर हो तो अपने बैंक या रजिस्ट्रार से पूछें।`],
+        [`${n} के शेयर कब लिस्ट होंगे?`, `लिस्टिंग की तारीख़ ${d(listing)}${est(x.listing_date)} है।`],
+      ] as [string, string][],
+      more: 'आगे', ipo: `${n} IPO की पूरी जानकारी`, guide: 'अलॉटमेंट स्टेटस गाइड', all: 'सभी IPO का अलॉटमेंट', ipos: 'IPO', home: 'होम', crumb: 'अलॉटमेंट',
+    }
+  : {
+      title: `${n} IPO Allotment Status: Date and Link to Check`,
+      desc: `How to check ${n} IPO allotment status: allotment date ${d(allot)}${est(x.allotment_date)}, link to registrar ${regName ?? ''}, BSE, refund and listing dates.`,
+      h1: `${n} IPO allotment status`,
+      answer: `The allotment for ${n} IPO is due on ${d(allot)}${est(x.allotment_date)}. You can usually check the status from that evening ${regName ? `on the website of the registrar, ${regName}, or ` : ''}on BSE with your PAN or application number. If you are not allotted shares, the blocked money is released by ${d(credit)}${est(null)}, and the shares list on ${d(listing)}${est(x.listing_date)}.`,
+      dates: 'Key dates', closed: 'Bidding closed', allot: 'Allotment', credit: 'Refund and demat credit', list: 'Listing',
+      check: 'Check allotment status', onReg: `Check on ${reg?.[0] ?? regName}`, onBse: 'Check on BSE',
+      how: "How to check on the registrar's site",
+      steps: [
+        `Open the ${regName ?? 'registrar'} allotment page from the link above.`,
+        `Pick ${n} from the list of companies.`,
+        'Choose PAN, application number or DP/client ID, and enter it.',
+        'Fill the captcha and submit. The number of shares allotted is shown.',
+      ],
+      bse: 'On BSE: choose issue type "Equity", pick the company in issue name, then enter your application number or PAN.',
+      after: 'What happens after allotment',
+      yes: `Allotted: the shares reach your demat by ${d(credit)} and start trading on ${d(listing)}. Only the amount for the allotted shares is taken from the blocked money.`,
+      no: `Not allotted: nothing to do. The blocked money is released automatically by ${d(credit)}.`,
+      faq: 'Questions',
+      faqs: [
+        [`When is the ${n} IPO allotment?`, `The allotment for ${n} IPO is due on ${d(allot)}${est(x.allotment_date)}, one working day after the issue closes.`],
+        [`Who is the registrar of ${n} IPO?`, regName ? `${regName} is the registrar of this IPO. You can check allotment status on its website.` : 'The registrar has not been announced yet. You can check allotment on BSE.'],
+        ['When do I get my money back if I am not allotted?', `The money was only blocked in your account. It is released by ${d(credit)}. If it is late, ask your bank or the registrar.`],
+        [`When will ${n} shares list?`, `The listing date is ${d(listing)}${est(x.listing_date)}.`],
+      ] as [string, string][],
+      more: 'Next', ipo: `${n} IPO details`, guide: 'Guide: how to check IPO allotment status', all: 'Allotment status of all IPOs', ipos: 'IPOs', home: 'Home', crumb: 'Allotment',
+    };
+
+const rows: [string, string][] = [
+  [T.closed, d(x.close_date)],
+  [T.allot, `${d(allot)}${est(x.allotment_date)}`],
+  [T.credit, `${d(credit)}${est(null)}`],
+  [T.list, `${d(listing)}${est(x.listing_date)}`],
+];
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: T.ipos, item: `https://ipolagao.com${pre}/ipos/` },
+        { '@type': 'ListItem', position: 2, name: `${n} IPO`, item: `https://ipolagao.com${ipoUrl}` },
+        { '@type': 'ListItem', position: 3, name: T.crumb, item: url },
+      ],
+    },
+    { '@type': 'FAQPage', mainEntity: T.faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ],
+};
+---
+<Base title={T.title} description={T.desc} jsonLd={jsonLd}>
+  <article class="wrap max-w-3xl pt-8 pb-12" data-no-t>
+    <nav aria-label="Breadcrumb" class="text-sm text-mut"><a href={`${pre}/ipos/`} class="hover:text-tx">{T.ipos}</a> / <a href={ipoUrl} class="hover:text-tx">{x.symbol}</a> / <span class="text-tx">{T.crumb}</span></nav>
+    <h1 class="mt-4 text-3xl md:text-4xl font-bold tracking-tight">{T.h1}</h1>
+    <p class="mt-5 rounded-xl bg-tint px-5 py-4 text-[16px] leading-relaxed">{T.answer}</p>
+
+    <section class="mt-6 card p-5 md:p-6" aria-labelledby="check-h">
+      <h2 id="check-h" class="text-lg font-semibold">{T.check}</h2>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        {reg && <a href={reg[1]} rel="noopener nofollow" target="_blank" class="btn-cta justify-center">{T.onReg}</a>}
+        <a href={BSE} rel="noopener nofollow" target="_blank" class={`${reg ? 'btn-ghost' : 'btn-cta'} justify-center`}>{T.onBse}</a>
+      </div>
+      {regName && <p class="mt-3 text-sm text-mut">{isHi ? `रजिस्ट्रार: ${regName}` : `Registrar: ${regName}`}</p>}
+    </section>
+
+    <section class="mt-6 card p-5 md:p-6" aria-labelledby="dates-h">
+      <h2 id="dates-h" class="text-lg font-semibold">{T.dates}</h2>
+      <dl class="mt-3 divide-y divide-line">
+        {rows.map(([k, v]) => (
+          <div class="flex items-baseline justify-between gap-4 py-2.5"><dt class="text-mut">{k}</dt><dd class="num font-medium text-right">{v}</dd></div>
+        ))}
+      </dl>
+    </section>
+
+    <section class="mt-6" aria-labelledby="how-h">
+      <h2 id="how-h" class="text-xl font-semibold">{T.how}</h2>
+      <ol class="mt-3 list-decimal pl-6 space-y-1.5 leading-relaxed">{T.steps.map((s) => <li>{s}</li>)}</ol>
+      <p class="mt-3 text-mut leading-relaxed">{T.bse}</p>
+    </section>
+
+    <section class="mt-8" aria-labelledby="after-h">
+      <h2 id="after-h" class="text-xl font-semibold">{T.after}</h2>
+      <ul class="mt-3 space-y-2 leading-relaxed">
+        <li class="rounded-xl border border-line px-4 py-3">{T.yes}</li>
+        <li class="rounded-xl border border-line px-4 py-3">{T.no}</li>
+      </ul>
+    </section>
+
+    <section class="mt-8" aria-labelledby="faq-h">
+      <h2 id="faq-h" class="text-xl font-semibold">{T.faq}</h2>
+      {T.faqs.map(([q, a]) => (
+        <div class="mt-4"><h3 class="font-semibold">{q}</h3><p class="mt-1 text-mut leading-relaxed">{a}</p></div>
+      ))}
+    </section>
+
+    <section class="mt-8" aria-labelledby="more-h">
+      <h2 id="more-h" class="text-xl font-semibold">{T.more}</h2>
+      <ul class="mt-3 space-y-1.5">
+        <li><a href={ipoUrl} class="text-acc underline">{T.ipo}</a></li>
+        <li><a href={`${pre}/guides/ipo-allotment-status/`} class="text-acc underline">{T.guide}</a></li>
+        <li><a href={`${pre}/allotment/`} class="text-acc underline">{T.all}</a></li>
+      </ul>
+    </section>
+  </article>
+</Base>

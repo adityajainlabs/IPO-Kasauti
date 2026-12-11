@@ -3,7 +3,7 @@
 import Base from '../layouts/Base.astro';
 import { BoardBadge } from '../components/ipo/bits';
 import { buildAllIpos } from '../lib/api/build';
-import { gains, listings, signed, signedRupees, stats } from '../lib/listings';
+import { gains, latest, listings, signed, signedRupees, stats, type Prices } from '../lib/listings';
 import { dayHi } from '../lib/seo/ipo.hi';
 import { year } from '../lib/seo/when';
 import { day, rupees, slugOf } from '../lib/utils/format';
@@ -14,7 +14,9 @@ const pre = isHi ? '/hi' : '';
 const url = `https://ipolagao.com${pre}/ipos/listed/`;
 // Link a row to its IPO page only while that page exists.
 const pages = new Set((await buildAllIpos()).map((x) => x.symbol));
-const rows = listings.map((l) => ({ l, g: gains(l), href: pages.has(l.symbol) ? `${pre}/ipos/${slugOf(l.symbol)}/` : null }));
+// Latest NSE close, written by scripts/listings.mjs before the build (missing in a plain local build).
+const prices = Object.values(import.meta.glob<Prices>('../data/prices.json', { eager: true, import: 'default' }))[0];
+const rows = listings.map((l) => ({ l, g: gains(l), now: latest(l, prices), href: pages.has(l.symbol) ? `${pre}/ipos/${slugOf(l.symbol)}/` : null }));
 const s = stats(listings);
 const main = stats(listings.filter((l) => l.board === 'mainboard'));
 const sme = stats(listings.filter((l) => l.board === 'sme'));
@@ -28,7 +30,7 @@ const T = isHi
       h1: 'IPO लिस्टिंग प्रदर्शन',
       lead: 'हाल में लिस्ट हुए IPO ने पहले दिन कैसा किया: इश्यू प्राइस, लिस्टिंग (खुलने का) भाव, दिन का बंद भाव और एक लॉट पर फ़ायदा या नुक़सान।',
       none: 'अभी कोई लिस्टिंग दर्ज नहीं है। अगला IPO लिस्ट होते ही यहाँ दिखेगा।',
-      ipo: 'IPO', date: 'लिस्टिंग', issue: 'इश्यू प्राइस', open: 'लिस्टिंग भाव', close: 'पहले दिन बंद', lot: 'एक लॉट पर (बंद)',
+      ipo: 'IPO', date: 'लिस्टिंग', issue: 'इश्यू प्राइस', open: 'लिस्टिंग भाव', close: 'पहले दिन बंद', lot: 'एक लॉट पर (बंद)', now: 'ताज़ा भाव',
       note: 'आँकड़े: लिस्टिंग के दिन के NSE के दिन के अंत के भाव (बीएसई के भाव थोड़े अलग हो सकते हैं)। फ़ायदा ब्रोकरेज और टैक्स से पहले। पुरानी लिस्टिंग से आगे का अंदाज़ा नहीं लगता; IPOLagao निवेश की सलाह नहीं देता।',
       gloss: 'लिस्टिंग गेन क्या है?', all: 'खुले और आने वाले IPO', home: 'होम', ipos: 'IPO',
       board: (b: string) => (b === 'sme' ? 'SME' : 'मेनबोर्ड'),
@@ -39,7 +41,7 @@ const T = isHi
       h1: 'IPO listing performance',
       lead: 'How recently listed IPOs did on their first day: issue price, listing (opening) price, closing price and the profit or loss on one lot.',
       none: 'No listings recorded yet. The next IPO to list will show here.',
-      ipo: 'IPO', date: 'Listed', issue: 'Issue price', open: 'Listing price', close: 'Day 1 close', lot: 'On 1 lot (close)',
+      ipo: 'IPO', date: 'Listed', issue: 'Issue price', open: 'Listing price', close: 'Day 1 close', lot: 'On 1 lot (close)', now: 'Latest price',
       note: 'Data: NSE end-of-day prices on the listing day (BSE prices can differ slightly). Gains are before brokerage and taxes. Past listings do not predict future ones; IPOLagao does not give investment advice.',
       gloss: 'What is a listing gain?', all: 'Open and upcoming IPOs', home: 'Home', ipos: 'IPOs',
       board: (b: string) => (b === 'sme' ? 'SME' : 'Mainboard'),
@@ -135,22 +137,25 @@ const jsonLd = {
               <th class="px-3 sm:px-4 py-3 font-medium text-right">{T.open}</th>
               <th class="px-3 sm:px-4 py-3 font-medium text-right">{T.close}</th>
               <th class="hidden sm:table-cell px-4 py-3 font-medium text-right">{T.lot}</th>
+              {prices && <th class="hidden md:table-cell px-4 py-3 font-medium text-right">{T.now}<div class="text-xs font-normal">{d(prices.date)}</div></th>}
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ l, g, href }) => (
+            {rows.map(({ l, g, now, href }) => (
               <tr class="border-b border-line last:border-0">
                 <td class="px-3 sm:px-4 py-3">
                   {href ? <a href={href} class="font-medium hover:text-acc">{l.name}</a> : <span class="font-medium">{l.name}</span>}
                   <div class="mt-1"><BoardBadge b={l.board} /></div>
                   <div class="sm:hidden mt-1 text-xs text-mut">{d(l.date)} · {T.issue} {rupees(l.issue)}</div>
                   {l.lot ? <div class="sm:hidden text-xs">{T.lot}: <strong class={`whitespace-nowrap ${tone(g.closeLot)}`}>{signedRupees(g.closeLot)}</strong></div> : null}
+                  {now && <div class="md:hidden text-xs">{T.now}: <strong class="num">{rupees(now.price)}</strong> <span class={`num ${tone(now.pct)}`}>{signed(now.pct)}</span></div>}
                 </td>
                 <td class="hidden sm:table-cell px-4 py-3 whitespace-nowrap">{d(l.date)}</td>
                 <td class="hidden sm:table-cell px-4 py-3 text-right num">{rupees(l.issue)}</td>
                 <td class="px-3 sm:px-4 py-3 text-right num whitespace-nowrap">{rupees(l.open)}<div class={tone(g.openPct)}>{signed(g.openPct)}</div></td>
                 <td class="px-3 sm:px-4 py-3 text-right num whitespace-nowrap">{rupees(l.close)}<div class={tone(g.closePct)}>{signed(g.closePct)}</div></td>
                 <td class={`hidden sm:table-cell px-4 py-3 text-right num whitespace-nowrap font-semibold ${tone(g.closeLot)}`}>{l.lot ? signedRupees(g.closeLot) : '—'}</td>
+                {prices && <td class="hidden md:table-cell px-4 py-3 text-right num whitespace-nowrap">{now ? <>{rupees(now.price)}<div class={tone(now.pct)}>{signed(now.pct)}</div></> : '—'}</td>}
               </tr>
             ))}
           </tbody>

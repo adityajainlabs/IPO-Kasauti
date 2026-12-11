@@ -234,6 +234,8 @@ export const HI: Record<string, string> = {
   'IPO guides': 'IPO गाइड',
   'IPO glossary': 'IPO शब्दकोश',
   'IPO listing gains': 'IPO लिस्टिंग गेन',
+  'Refund and demat credit': 'पैसा अनब्लॉक और डीमैट में शेयर',
+  'UPI mandate by 5 PM': 'UPI मैंडेट शाम 5 बजे तक',
   'Add a PAN with its demat and UPI': 'PAN, उसका डीमैट और UPI जोड़ें',
   'PANs': 'PAN',
   'Saved PANs': 'सेव किए PAN',

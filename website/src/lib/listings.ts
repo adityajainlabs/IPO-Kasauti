@@ -53,3 +53,11 @@ export function stats(ls: Listing[]) {
 export const signed = (n: number) => (n > 0 ? `+${n}%` : n < 0 ? `−${Math.abs(n)}%` : '0%');
 /** "+₹2,714" / "−₹502". */
 export const signedRupees = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}₹${new Intl.NumberFormat('en-IN').format(Math.abs(n))}`;
+
+/** Latest NSE close saved by scripts/listings.mjs (src/data/prices.json, made on every build). */
+export interface Prices { date: string; close: Record<string, number> }
+/** Latest price and % change from the issue price, or null when no newer price is saved. */
+export function latest(l: Listing, p: Prices | undefined) {
+  const price = p?.close[l.symbol];
+  return price == null ? null : { price, pct: pct(price, l.issue), date: p!.date };
+}
