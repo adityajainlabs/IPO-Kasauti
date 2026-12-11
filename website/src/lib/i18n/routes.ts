@@ -1,6 +1,6 @@
 // Which pages also exist in Hindi at /hi/... (real pages Google can index), and how to map between them.
 /** English paths that have a Hindi copy. */
-const HAS_HI = /^\/(?:|ipos\/(?:[a-z0-9-]+\/)?|calendar\/|allotment\/|guides\/(?:[a-z0-9-]+\/)?)$/;
+const HAS_HI = /^\/(?:|ipos\/(?:[a-z0-9-]+\/)?|calendar\/|allotment\/|guides\/(?:[a-z0-9-]+\/)?|glossary\/)$/;
 const norm = (p: string) => (p.endsWith('/') ? p : `${p}/`);
 
 export const isHiPath = (p: string) => norm(p).startsWith('/hi/');

@@ -1,0 +1,130 @@
+---
+import Base from '../layouts/Base.astro';
+import { GLOSSARY_UPDATED, GROUPS, terms, type GroupId } from '../lib/seo/glossary';
+import { guides } from '../lib/seo/guides';
+import { guidesHi } from '../lib/seo/guides.hi';
+import { dayHi } from '../lib/seo/ipo.hi';
+import { day } from '../lib/utils/format';
+
+const { lang = 'en' } = Astro.props as { lang?: 'en' | 'hi' };
+const isHi = lang === 'hi';
+const pre = isHi ? '/hi' : '';
+const url = `https://ipolagao.com${pre}/glossary/`;
+const t = (x: (typeof terms)[number]) => (isHi ? x.hi : x.en);
+const guideTitle = (slug: string) => (isHi ? guidesHi[slug]?.title : undefined) ?? guides.find((g) => g.slug === slug)?.title ?? slug;
+const groups = Object.keys(GROUPS) as GroupId[];
+const T = isHi
+  ? {
+      title: `IPO शब्दकोश: ${terms.length} IPO शब्द आसान भाषा में`,
+      description: 'IPO के ज़रूरी शब्दों का आसान मतलब, उदाहरण के साथ: GMP, RHP, OFS, लॉट साइज़, कट-ऑफ़ प्राइस, एंकर निवेशक, ASBA, UPI मैंडेट, सब्सक्रिप्शन, अलॉटमेंट, लिस्टिंग गेन और बहुत कुछ।',
+      h1: 'IPO शब्दकोश',
+      intro: `IPO में इस्तेमाल होने वाले ${terms.length} शब्द, आसान हिंदी में और जहाँ ज़रूरी हो वहाँ रुपयों के उदाहरण के साथ। किसी शब्द पर क्लिक करके सीधे उसके मतलब पर जाएँ।`,
+      home: 'होम', updated: `अपडेट ${dayHi(GLOSSARY_UPDATED)}`, by: 'लेखन और समीक्षा: IPOLagao टीम',
+      jump: 'सभी शब्द', example: 'उदाहरण', more: 'विस्तार से पढ़ें', top: 'ऊपर जाएँ',
+      advice: 'IPOLagao निवेश की सलाह नहीं देता। आवेदन से पहले ऑफ़र डॉक्यूमेंट (RHP) पढ़ें।',
+      next: 'आगे', open: 'अभी खुले IPO देखें', guides: 'सभी IPO गाइड',
+    }
+  : {
+      title: `IPO glossary: ${terms.length} IPO terms explained simply`,
+      description: 'Plain-English meanings of IPO terms with examples: GMP, RHP, OFS, lot size, cut-off price, anchor investor, ASBA, UPI mandate, subscription, allotment, listing gain and more.',
+      h1: 'IPO glossary',
+      intro: `${terms.length} words you meet when applying for an IPO in India, explained in plain English with rupee examples where they help. Tap a term to jump to its meaning.`,
+      home: 'Home', updated: `Updated ${day(GLOSSARY_UPDATED, true)}`, by: 'Written and reviewed by the IPOLagao team',
+      jump: 'All terms', example: 'Example', more: 'Read more', top: 'Back to top',
+      advice: 'IPOLagao does not give investment advice. Read the offer document (RHP) before you apply.',
+      next: 'Next', open: 'See IPOs open now', guides: 'All IPO guides',
+    };
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: T.home, item: `https://ipolagao.com${pre}/` },
+        { '@type': 'ListItem', position: 2, name: T.h1, item: url },
+      ],
+    },
+    {
+      '@type': 'DefinedTermSet',
+      '@id': `${url}#set`,
+      name: T.title,
+      description: T.description,
+      url,
+      inLanguage: isHi ? 'hi-IN' : 'en-IN',
+      dateModified: GLOSSARY_UPDATED,
+      publisher: { '@id': 'https://ipolagao.com/#org' },
+      hasDefinedTerm: terms.map((x) => ({
+        '@type': 'DefinedTerm',
+        '@id': `${url}#${x.id}`,
+        name: t(x).term,
+        description: t(x).def,
+        url: `${url}#${x.id}`,
+        inDefinedTermSet: `${url}#set`,
+      })),
+    },
+  ],
+};
+---
+<Base title={T.title} description={T.description} jsonLd={jsonLd}>
+  <article id="top" class="doc wrap max-w-3xl py-12" data-no-t>
+    <nav aria-label="Breadcrumb" class="text-sm text-mut mb-6"><a href={`${pre}/`} class="!text-mut !no-underline hover:!text-tx">{T.home}</a> / <span>{T.h1}</span></nav>
+    <h1>{T.h1}</h1>
+    <p class="meta">{T.updated} · <a href="/about/" class="!text-mut">{T.by}</a></p>
+    <p class="answer">{T.intro}</p>
+
+    <nav aria-label={T.jump} class="jump">
+      {groups.map((gid) => (
+        <div>
+          <p class="jump-h">{GROUPS[gid][lang]}</p>
+          <ul>
+            {terms.filter((x) => x.group === gid).map((x) => <li><a href={`#${x.id}`}>{t(x).term.replace(/ \(.*\)$/, '')}</a></li>)}
+          </ul>
+        </div>
+      ))}
+    </nav>
+
+    {groups.map((gid) => (
+      <section>
+        <h2>{GROUPS[gid][lang]}</h2>
+        {terms.filter((x) => x.group === gid).map((x) => (
+          <section id={x.id} class="term">
+            <h3><a href={`#${x.id}`} class="!no-underline !text-tx">{t(x).term}</a></h3>
+            <p>{t(x).def}</p>
+            {t(x).example && <p class="ex"><strong>{T.example}:</strong> {t(x).example}</p>}
+            {x.guide && <p class="more"><a href={`${pre}/guides/${x.guide}/`}>{T.more}: {guideTitle(x.guide)}</a></p>}
+          </section>
+        ))}
+        <p class="more"><a href="#top">{T.top}</a></p>
+      </section>
+    ))}
+
+    <p class="disclaimer">{T.advice}</p>
+    <h2>{T.next}</h2>
+    <ul>
+      <li><a href={`${pre}/ipos/?tab=open`}>{T.open}</a></li>
+      <li><a href={`${pre}/guides/`}>{T.guides}</a></li>
+    </ul>
+  </article>
+</Base>
+
+<style>
+  .doc :global(h1) { font-size: 2.25rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 1rem; }
+  .doc :global(h2) { font-size: 1.35rem; font-weight: 700; margin: 2.5rem 0 0.5rem; }
+  .doc :global(h3) { font-size: 1.1rem; font-weight: 600; margin: 0 0 0.4rem; }
+  .doc :global(p), .doc :global(li) { color: var(--tx); line-height: 1.7; }
+  .doc > :global(ul) { list-style: disc; padding-left: 1.5rem; }
+  .doc :global(a) { color: var(--acc); text-decoration: underline; }
+  .doc :global(.meta) { color: var(--mut); margin-bottom: 0.75rem; }
+  .doc :global(.answer), .doc :global(.disclaimer) { background: var(--tint); border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; }
+  .answer { font-size: 1.1rem; }
+  .jump { display: grid; gap: 1rem; margin: 1.5rem 0 0.5rem; }
+  .jump-h { font-weight: 600; color: var(--mut); font-size: 0.9rem; margin-bottom: 0.4rem; }
+  .jump ul { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .jump a { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.8rem; font-size: 0.9rem; color: var(--tx); text-decoration: none; }
+  .jump a:hover { border-color: var(--acc); color: var(--acc); }
+  .term { border-top: 1px solid var(--line); padding: 1.1rem 0; scroll-margin-top: 5rem; }
+  .term:target { background: var(--tint); border-radius: 12px; padding-inline: 1rem; }
+  .ex { background: var(--surf2); border-radius: 10px; padding: 0.6rem 0.9rem; margin-top: 0.6rem; font-size: 0.95rem; }
+  .more { margin-top: 0.4rem; font-size: 0.95rem; }
+</style>

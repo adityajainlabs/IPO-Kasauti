@@ -3,6 +3,7 @@ import type { APIRoute } from 'astro';
 import { buildIpos } from '../lib/api/build';
 import { band, day, rupees, slugOf } from '../lib/utils/format';
 import { guides } from '../lib/seo/guides';
+import { terms } from '../lib/seo/glossary';
 
 export const GET: APIRoute = async () => {
   const ipos = await buildIpos();
@@ -28,6 +29,11 @@ Data below is as of ${day(new Date().toISOString().slice(0, 10), true)}. Each IP
 
 ## Guides
 ${guides.map((g) => `- [${g.title}](https://ipolagao.com/guides/${g.slug}/): ${g.description}`).join('\n')}
+
+- [IPO glossary](https://ipolagao.com/glossary/): ${terms.length} IPO terms in plain English (Hindi: https://ipolagao.com/hi/glossary/)
+
+## IPO terms
+${terms.map((x) => `- ${x.en.term}: ${x.en.def}`).join('\n')}
 
 ## Open IPOs
 ${open.join('\n') || '- None open right now.'}

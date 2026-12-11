@@ -22,5 +22,6 @@ const items = guides.map((g) => (isHi ? { ...g, ...guidesHi[g.slug] } : g));
         </li>
       ))}
     </ul>
+    <p class="mt-8"><a href={`${isHi ? '/hi' : ''}/glossary/`} class="text-acc underline" data-no-t>{isHi ? 'IPO शब्दकोश: GMP, RHP, OFS जैसे शब्दों का आसान मतलब' : 'IPO glossary: GMP, RHP, OFS and other terms explained simply'}</a></p>
   </section>
 </Base>
