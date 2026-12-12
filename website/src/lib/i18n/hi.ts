@@ -234,6 +234,7 @@ export const HI: Record<string, string> = {
   'IPO guides': 'IPO गाइड',
   'IPO glossary': 'IPO शब्दकोश',
   'IPO listing gains': 'IPO लिस्टिंग गेन',
+  'Listing gain calculator': 'लिस्टिंग गेन कैलकुलेटर',
   'Saved to your IPOLagao account, encrypted, so the same list shows in the app and on the website.': 'आपके IPOLagao अकाउंट पर एन्क्रिप्ट करके सेव होता है, ताकि ऐप और वेबसाइट पर एक ही लिस्ट दिखे।',
   'You and your family. Saved to your account, encrypted; the same list shows in the app.': 'आप और आपका परिवार। आपके अकाउंट पर एन्क्रिप्ट करके सेव; ऐप में भी यही लिस्ट दिखती है।',
   'PAN saved to your account': 'PAN आपके अकाउंट पर सेव हो गया',

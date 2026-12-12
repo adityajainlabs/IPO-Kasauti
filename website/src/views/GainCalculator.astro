@@ -1,0 +1,93 @@
+---
+// /listing-gain-calculator/: "how much did I make on listing day" for any IPO, with recent IPOs prefilled.
+import Base from '../layouts/Base.astro';
+import ListingGainCalc, { type GainOption } from '../components/ipo/ListingGainCalc';
+import { buildIpos } from '../lib/api/build';
+import { listings } from '../lib/listings';
+
+const { lang = 'en' } = Astro.props as { lang?: 'en' | 'hi' };
+const isHi = lang === 'hi';
+const pre = isHi ? '/hi' : '';
+const url = `https://ipolagao.com${pre}/listing-gain-calculator/`;
+
+// Listed IPOs (with their NSE listing-day prices) first, then IPOs still to list.
+const listed = new Set(listings.map((l) => l.symbol));
+const options: GainOption[] = [
+  ...listings.filter((l) => l.lot).map((l) => ({ id: l.symbol, name: l.name, issue: l.issue, lot: l.lot!, listing: l.open, close: l.close })),
+  ...(await buildIpos())
+    .filter((x) => !listed.has(x.symbol) && x.status !== 'upcoming' && x.price_max && x.lot_size)
+    .map((x) => ({ id: x.symbol, name: x.company_name, issue: x.issue_price ?? x.price_max!, lot: x.lot_size! })),
+];
+
+const T = isHi
+  ? {
+      title: 'IPO लिस्टिंग गेन कैलकुलेटर: लिस्टिंग पर कितना फ़ायदा या नुक़सान',
+      desc: 'IPO लिस्टिंग गेन कैलकुलेटर: इश्यू प्राइस, लॉट और लिस्टिंग भाव डालें और रुपये और प्रतिशत में फ़ायदा या नुक़सान देखें, अनुमानित टैक्स के साथ। हाल के IPO के भाव पहले से भरे।',
+      h1: 'IPO लिस्टिंग गेन कैलकुलेटर',
+      lead: 'IPO चुनें या ख़ुद नंबर डालें: कितने लॉट मिले और किस भाव पर बेचा, फ़ायदा या नुक़सान तुरंत दिखेगा।',
+      howH: 'लिस्टिंग गेन कैसे निकालते हैं',
+      how: ['शेयर = लॉट साइज़ × मिले हुए लॉट', 'लगाया पैसा = शेयर × इश्यू प्राइस', 'फ़ायदा = शेयर × (बेचने का भाव − इश्यू प्राइस)', 'फ़ायदा % = (बेचने का भाव − इश्यू प्राइस) ÷ इश्यू प्राइस × 100'],
+      exH: 'उदाहरण',
+      ex: 'इश्यू प्राइस ₹127, एक लॉट 118 शेयर, 2 लॉट मिले, लिस्टिंग ₹150 पर: 236 शेयर × (₹150 − ₹127) = ₹5,428 फ़ायदा, यानी लगभग 18.1%। एक साल के अंदर बेचने पर 20% शॉर्ट-टर्म कैपिटल गेन टैक्स (₹1,085.60, सरचार्ज और सेस से पहले) के बाद लगभग ₹4,342।',
+      faqH: 'सवाल-जवाब',
+      faqs: [
+        ['लिस्टिंग गेन क्या है?', 'लिस्टिंग गेन वह फ़ायदा (या नुक़सान) है जो IPO के शेयर लिस्टिंग के दिन बेचने पर होता है: लिस्टिंग भाव और इश्यू प्राइस का फ़र्क़, आपके शेयरों से गुणा।'],
+        ['लिस्टिंग गेन पर कितना टैक्स लगता है?', 'लिस्टेड शेयर 12 महीने के अंदर बेचने पर फ़ायदा शॉर्ट-टर्म कैपिटल गेन है, जिस पर 20% टैक्स लगता है (सरचार्ज और सेस अलग)। नुक़सान हो तो उसे आगे के गेन से घटाया जा सकता है। अपनी स्थिति के लिए टैक्स सलाहकार से पूछें।'],
+        ['लिस्टिंग भाव कहाँ देखें?', 'लिस्टिंग के दिन सुबह के प्री-ओपन सेशन में खुलने का भाव तय होता है। हाल के IPO के भाव IPOLagao के लिस्टिंग पेज पर हैं।'],
+        ['क्या ब्रोकरेज भी घटती है?', 'यह कैलकुलेटर ब्रोकरेज, एक्सचेंज शुल्क और DP फ़ीस से पहले का फ़ायदा दिखाता है। ये आमतौर पर कुछ रुपये से कुछ सौ रुपये तक होते हैं।'],
+      ] as [string, string][],
+      more: 'आगे', listed: 'हाल के IPO की लिस्टिंग', gloss: 'लिस्टिंग गेन क्या है?', open: 'खुले IPO', home: 'होम',
+    }
+  : {
+      title: 'IPO Listing Gain Calculator: Profit or Loss on Listing Day',
+      desc: 'IPO listing gain calculator: enter the issue price, lots and listing price to see your profit or loss in rupees and percent, with an estimate of tax. Recent IPOs prefilled.',
+      h1: 'IPO listing gain calculator',
+      lead: 'Pick an IPO or type your numbers: how many lots you got and the price you sold at. Your profit or loss shows at once.',
+      howH: 'How the listing gain is worked out',
+      how: ['Shares = lot size × lots allotted', 'Money paid = shares × issue price', 'Gain = shares × (selling price − issue price)', 'Gain % = (selling price − issue price) ÷ issue price × 100'],
+      exH: 'Example',
+      ex: 'Issue price ₹127, one lot of 118 shares, 2 lots allotted, listing at ₹150: 236 shares × (₹150 − ₹127) = ₹5,428 profit, about 18.1%. Sold within a year, short-term capital gains tax at 20% (₹1,085.60, before surcharge and cess) leaves about ₹4,342.',
+      faqH: 'Questions',
+      faqs: [
+        ['What is a listing gain?', 'A listing gain is the profit (or loss) when you sell IPO shares on listing day: the difference between the listing price and the issue price, times the shares you hold.'],
+        ['How much tax is there on listing gains?', 'Listed shares sold within 12 months give a short-term capital gain, taxed at 20% (plus any surcharge and cess). A loss can be set off against later gains. Ask a tax adviser about your own case.'],
+        ['Where do I find the listing price?', 'The opening price on listing day is set in the morning pre-open session. Prices of recent IPOs are on the IPOLagao listings page.'],
+        ['Does it include brokerage?', 'The calculator shows the gain before brokerage, exchange charges and DP fees, which are usually a few rupees to a few hundred rupees.'],
+      ] as [string, string][],
+      more: 'Next', listed: 'Recent IPO listings', gloss: 'What is a listing gain?', open: 'Open IPOs', home: 'Home',
+    };
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: T.home, item: `https://ipolagao.com${pre}/` },
+      { '@type': 'ListItem', position: 2, name: T.h1, item: url },
+    ] },
+    { '@type': 'WebApplication', name: T.h1, url, applicationCategory: 'FinanceApplication', operatingSystem: 'Any', inLanguage: isHi ? 'hi-IN' : 'en-IN', offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' }, description: T.desc },
+    { '@type': 'FAQPage', mainEntity: T.faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ],
+};
+---
+<Base title={T.title} description={T.desc} jsonLd={jsonLd}>
+  <section class="wrap pt-10 md:pt-14 pb-12" data-no-t>
+    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">{T.h1}</h1>
+    <p class="mt-2 text-mut text-lg max-w-2xl">{T.lead}</p>
+    <div class="mt-8"><ListingGainCalc client:load options={options} lang={lang} /></div>
+
+    <div class="mt-12 max-w-3xl">
+      <h2 class="text-xl font-semibold">{T.howH}</h2>
+      <ol class="mt-3 list-decimal pl-6 space-y-1.5 leading-relaxed">{T.how.map((s) => <li>{s}</li>)}</ol>
+      <h2 class="mt-8 text-xl font-semibold">{T.exH}</h2>
+      <p class="mt-2 rounded-xl bg-tint px-5 py-4 leading-relaxed">{T.ex}</p>
+      <h2 class="mt-8 text-xl font-semibold">{T.faqH}</h2>
+      {T.faqs.map(([q, a]) => <div class="mt-4"><h3 class="font-semibold">{q}</h3><p class="mt-1 text-mut leading-relaxed">{a}</p></div>)}
+      <h2 class="mt-8 text-xl font-semibold">{T.more}</h2>
+      <ul class="mt-3 space-y-1.5">
+        <li><a href={`${pre}/ipos/listed/`} class="text-acc underline">{T.listed}</a></li>
+        <li><a href={`${pre}/glossary/#listing-gain`} class="text-acc underline">{T.gloss}</a></li>
+        <li><a href={`${pre}/ipos/?tab=open`} class="text-acc underline">{T.open}</a></li>
+      </ul>
+    </div>
+  </section>
+</Base>
