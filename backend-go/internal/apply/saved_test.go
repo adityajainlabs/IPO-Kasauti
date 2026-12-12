@@ -147,6 +147,17 @@ func TestSavedValidationDuplicatesAndOwnership(t *testing.T) {
 	if _, err := s.SaveInvestor(ctx, asha, "not-a-uuid", nsdl()); httpStatus(err) != 422 {
 		t.Fatalf("bad id: %v", err)
 	}
+	// PAN alone (demat and UPI added later in the app) is fine; half a demat is not.
+	panOnly := Investor{PAN: "BXTPM5678L", ClientName: "Dev"}
+	if _, err := s.SaveInvestor(ctx, asha, idTwo, panOnly); err != nil {
+		t.Fatalf("pan only: %v", err)
+	}
+	if err := s.DeleteInvestor(ctx, asha, idTwo); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveInvestor(ctx, asha, idTwo, Investor{PAN: "BXTPM5678L", ClientName: "Dev", ClientBenID: "12345678"}); httpStatus(err) != 422 {
+		t.Fatalf("client id without depository: %v", err)
+	}
 	cdsl := Investor{PAN: "ABCPE1234F", Depository: "CDSL", ClientBenID: "1234567812345678", UPI: "asha@ybl", ClientName: "Asha"}
 	if _, err := s.SaveInvestor(ctx, asha, idOne, cdsl); err != nil {
 		t.Fatalf("cdsl: %v", err)

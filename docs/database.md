@@ -677,3 +677,19 @@ Admin-uploaded company logos (`docs/admin.md` §8).
   `anon`, `authenticated`, `ipo_api`, `service_role` ko kuch nahi.
 - 90 din se purani rows sync ke ant me API hatati hai.
 - Rollback: `supabase/scripts/rollback_20261217000000_job_runs.sql` (guard `set ipo_kasauti.drop_job_runs = 'yes'`).
+
+## 22. Saved PANs on the account (`20261218000000`)
+
+- `public.saved_investors`: `id` (app/website banata hai, UUID), `user_id`, `investor_enc` (naam, PAN,
+  depository, DP id, client/BO id, UPI: AES-256-GCM, `APP_ENCRYPTION_KEY`, AAD `saved:<user_id>:<id>`),
+  `enc_key_version`, `pan_last4`, `pan_hmac` (keyed), `created_at`, `updated_at`.
+  Unique `(user_id, pan_hmac)`: ek account me ek PAN ek hi baar. Ek account me zyada se zyada 20.
+- RLS on; sirf `ipo_app` (select/insert/update/delete). `anon`, `authenticated`, `ipo_api`, `service_role` ko kuch nahi.
+- API: `GET /api/v1/me/investors` (poori values, sirf maalik ko), `PUT /api/v1/me/investors/{id}` (add/edit),
+  `DELETE /api/v1/me/investors/{id}`. Code: `backend-go/internal/apply/saved.go`.
+- Pehle ye list sirf phone (secure storage) / browser (localStorage) me thi. Naya app aur website pehli
+  login par wahan ki list yahan bhejte hain aur device se hata dete hain.
+- **Account delete karte waqt** (abhi haath se): `delete from public.saved_investors where user_id = '<id>';`
+  (auth.users par foreign key nahi hai).
+- Rollback: `supabase/scripts/rollback_20261218000000_saved_investors.sql` (guard
+  `set ipo_kasauti.drop_saved_investors = 'yes'`; pehle purana server, app aur website).

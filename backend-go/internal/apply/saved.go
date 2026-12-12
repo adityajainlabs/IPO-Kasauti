@@ -104,11 +104,7 @@ func (s *Service) SaveInvestor(ctx context.Context, u auth.User, id string, in I
 		return nil, errValidation([]FieldError{{Field: "id", Code: "invalid_id"}})
 	}
 	in = in.normalise()
-	errs := in.validate()
-	if in.ClientName == "" {
-		errs = append(errs, FieldError{Field: "investor.client_name", Code: "required"})
-	}
-	if len(errs) > 0 {
+	if errs := in.validateSaved(); len(errs) > 0 {
 		return nil, errValidation(errs)
 	}
 	plain, err := json.Marshal(in)
@@ -158,6 +154,27 @@ func (s *Service) DeleteInvestor(ctx context.Context, u auth.User, id string) er
 }
 
 var errSavedLimit = errors.New("too many saved investors")
+
+// validateSaved: name and PAN required; demat and UPI optional (the app can save a PAN alone and add
+// them later), but checked like an application when given.
+func (in Investor) validateSaved() []FieldError {
+	var out []FieldError
+	for _, e := range in.validate() {
+		switch {
+		case in.Depository == "" && (e.Field == "investor.depository" || e.Field == "investor.dp_id" || e.Field == "investor.client_ben_id"):
+		case in.UPI == "" && e.Field == "investor.upi":
+		default:
+			out = append(out, e)
+		}
+	}
+	if in.Depository == "" && (in.DPID != "" || in.ClientBenID != "") {
+		out = append(out, FieldError{Field: "investor.depository", Code: "invalid_depository"})
+	}
+	if in.ClientName == "" {
+		out = append(out, FieldError{Field: "investor.client_name", Code: "required"})
+	}
+	return out
+}
 
 // --- Postgres (ipo_app) ------------------------------------------------------------------------
 
@@ -235,7 +252,7 @@ type savedListOutput struct {
 
 type savedPutInput struct {
 	ID   string   `path:"id" maxLength:"36"`
-	Body Investor `json:"investor"`
+	Body Investor
 }
 
 type savedOneOutput struct {
@@ -245,6 +262,11 @@ type savedOneOutput struct {
 
 type savedDeleteInput struct {
 	ID string `path:"id" maxLength:"36"`
+}
+
+type savedDeleteOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         apierr.Envelope[map[string]bool]
 }
 
 // RegisterSaved: GET /me/investors, PUT /me/investors/{id}, DELETE /me/investors/{id}.
@@ -296,13 +318,16 @@ func RegisterSaved(g huma.API, svc func() *Service) {
 
 	huma.Register(g, huma.Operation{
 		OperationID: "delete-saved-investor", Method: http.MethodDelete, Path: "/me/investors/{id}",
-		Summary: "Remove a saved PAN", Tags: []string{"saved"}, DefaultStatus: http.StatusNoContent,
+		Summary: "Remove a saved PAN", Tags: []string{"saved"},
 		Errors: append(errs, http.StatusNotFound),
-	}, func(ctx context.Context, in *savedDeleteInput) (*struct{}, error) {
+	}, func(ctx context.Context, in *savedDeleteInput) (*savedDeleteOutput, error) {
 		x, u, err := ready(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return nil, x.DeleteInvestor(ctx, u, in.ID)
+		if err := x.DeleteInvestor(ctx, u, in.ID); err != nil {
+			return nil, err
+		}
+		return &savedDeleteOutput{CacheControl: "private, no-store", Body: apierr.Envelope[map[string]bool]{Data: map[string]bool{"deleted": true}}}, nil
 	})
 }
