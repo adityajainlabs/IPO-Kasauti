@@ -251,8 +251,25 @@ type savedListOutput struct {
 }
 
 type savedPutInput struct {
-	ID   string   `path:"id" maxLength:"36"`
-	Body Investor
+	ID   string `path:"id" maxLength:"36"`
+	Body SavedBody
+}
+
+// SavedBody: PUT body. Name and PAN required; demat and UPI optional (omitempty keeps them out of the
+// schema's required list; the app can save a PAN alone). Values are checked by validateSaved.
+type SavedBody struct {
+	ClientName  string `json:"client_name" maxLength:"64"`
+	PAN         string `json:"pan" maxLength:"16"`
+	Depository  string `json:"depository,omitempty" maxLength:"8"`
+	DPID        string `json:"dp_id,omitempty" maxLength:"16"`
+	ClientBenID string `json:"client_ben_id,omitempty" maxLength:"24"`
+	UPI         string `json:"upi,omitempty" maxLength:"64"`
+}
+
+func (b SavedBody) String() string { return "****" }
+
+func (b SavedBody) investor() Investor {
+	return Investor{PAN: b.PAN, Depository: b.Depository, DPID: b.DPID, ClientBenID: b.ClientBenID, UPI: b.UPI, ClientName: b.ClientName}
 }
 
 type savedOneOutput struct {
@@ -309,7 +326,7 @@ func RegisterSaved(g huma.API, svc func() *Service) {
 		if err != nil {
 			return nil, err
 		}
-		v, err := x.SaveInvestor(ctx, u, in.ID, in.Body)
+		v, err := x.SaveInvestor(ctx, u, in.ID, in.Body.investor())
 		if err != nil {
 			return nil, err
 		}

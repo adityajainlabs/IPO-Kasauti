@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/humatest"
+
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/apierr"
 	"github.com/adityajainlabs/ipo-kasauti/backend-go/internal/auth"
 )
@@ -224,5 +227,37 @@ func TestSavedMigrationText(t *testing.T) {
 	rb := sqlText(t, "../../../supabase/scripts/rollback_20261218000000_saved_investors.sql")
 	if !strings.Contains(rb, "ipo_kasauti.drop_saved_investors") || !strings.Contains(rb, "drop table public.saved_investors") {
 		t.Error("rollback needs the guard and the drop")
+	}
+}
+
+// HTTP: PAN alone is accepted (demat/UPI not required by the schema), full list, delete, auth.
+func TestSavedHTTP(t *testing.T) {
+	s, _ := savedSvc(t)
+	_, api := humatest.New(t)
+	g := huma.NewGroup(api, "/api/v1")
+	tok := strings.Repeat("d", 40)
+	auth.Protect(api, g, func() *auth.Verifier { return nil }, &auth.DevLogin{Token: tok, User: asha})
+	RegisterSaved(g, func() *Service { return s })
+	authz := "Authorization: Bearer " + tok
+
+	if r := api.Put("/api/v1/me/investors/"+idOne, authz, map[string]any{"client_name": "Dev", "pan": "BXTPM5678L"}); r.Code != 200 {
+		t.Fatal("pan only:", r.Code, r.Body.String())
+	}
+	full := map[string]any{"client_name": "Asha", "pan": "ABCPE1234F", "depository": "NSDL", "dp_id": "IN301234", "client_ben_id": "12345678", "upi": "asha@okhdfc"}
+	if r := api.Put("/api/v1/me/investors/"+idTwo, authz, full); r.Code != 200 {
+		t.Fatal("full:", r.Code, r.Body.String())
+	}
+	r := api.Get("/api/v1/me/investors", authz)
+	if r.Code != 200 || !strings.Contains(r.Body.String(), `"client_ben_id":"12345678"`) || r.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatal("list:", r.Code, r.Body.String())
+	}
+	if r := api.Put("/api/v1/me/investors/"+idTwo, authz, map[string]any{"client_name": "Asha", "pan": "BXTPM5678L"}); r.Code != 409 {
+		t.Fatal("duplicate:", r.Code)
+	}
+	if r := api.Delete("/api/v1/me/investors/"+idOne, authz); r.Code != 200 {
+		t.Fatal("delete:", r.Code)
+	}
+	if r := api.Get("/api/v1/me/investors"); r.Code == 200 {
+		t.Fatal("no token must not list")
 	}
 }
