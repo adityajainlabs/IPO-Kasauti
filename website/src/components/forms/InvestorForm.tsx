@@ -2,15 +2,18 @@
 import { useState } from 'react';
 import { MSG, checkInvestor, type Investor } from '../../lib/apply/rules';
 import { investors } from '../../lib/utils/local';
+import { ApiError, friendlyError } from '../../lib/api/client';
 
 const blank = (): Investor => ({ id: crypto.randomUUID(), name: '', pan: '', depository: 'NSDL', dpId: '', boId: '', upi: '' });
 
 export default function InvestorForm({ start, onDone, onCancel }: { start?: Investor; onDone: (p: Investor) => void; onCancel?: () => void }) {
   const [p, setP] = useState<Investor>(start ?? blank());
   const [errs, setErrs] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState('');
   const set = (k: keyof Investor, v: string) => setP((o) => ({ ...o, [k]: v }));
 
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean: Investor = {
       ...p,
@@ -26,8 +29,20 @@ export default function InvestorForm({ start, onDone, onCancel }: { start?: Inve
       document.getElementById(`inv-${Object.keys(e2)[0]}`)?.focus();
       return;
     }
-    investors.upsert(clean);
-    onDone(clean);
+    setBusy(true);
+    setFail('');
+    try {
+      onDone(await investors.upsert(clean));
+    } catch (err) {
+      // Server checks: same PAN already on the account, or a field it rejects.
+      const api: Record<string, keyof Investor> = { 'investor.pan': 'pan', 'investor.dp_id': 'dpId', 'investor.client_ben_id': 'boId', 'investor.upi': 'upi', 'investor.client_name': 'name' };
+      if (err instanceof ApiError && err.status === 409) setErrs({ pan: 'duplicate' });
+      else if (err instanceof ApiError && err.status === 422 && err.fields.some((f) => api[f.field])) {
+        setErrs(Object.fromEntries(err.fields.filter((f) => api[f.field]).map((f) => [api[f.field], f.code])));
+      } else setFail(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const F = ({ k, label, hint, className = '', ...rest }: { k: keyof Investor; label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
@@ -68,10 +83,11 @@ export default function InvestorForm({ start, onDone, onCancel }: { start?: Inve
       <div className={p.depository === 'NSDL' ? 'sm:col-span-2' : ''}>
         {F({ k: 'upi', label: 'UPI ID', placeholder: 'name@okhdfc', inputMode: 'email', hint: "The mandate request goes to this UPI ID. Use one in this investor's name." })}
       </div>
-      <p className="sm:col-span-2 text-xs text-mut">Saved only in this browser. IPOLagao receives these details only inside an application you submit.</p>
+      <p className="sm:col-span-2 text-xs text-mut">Saved to your IPOLagao account, encrypted, so the same list shows in the app and on the website.</p>
+      {fail && <p className="sm:col-span-2 text-sm text-neg" role="alert">{fail}</p>}
       <div className="sm:col-span-2 flex gap-3 justify-end">
         {onCancel && <button type="button" className="btn-ghost" onClick={onCancel}>Cancel</button>}
-        <button type="submit" className="btn-cta">Save investor</button>
+        <button type="submit" className="btn-cta" disabled={busy}>{busy ? 'Saving…' : 'Save investor'}</button>
       </div>
     </form>
   );

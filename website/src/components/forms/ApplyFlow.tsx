@@ -6,7 +6,7 @@ import { Check, Fingerprint, Minus, Plus, Pencil, UserPlus, AlertTriangle, Loade
 import type { Application, IpoDetail, Me } from '../../types/api';
 import { ApiError, friendlyError } from '../../lib/api/client';
 import { getIpo, getMe, submitApplication } from '../../lib/api/ipos';
-import { MSG, RETAIL_LIMIT, RE, amountOf, applyBody, checkBid, checkInvestor, fieldKey, maskPan, minLots, newIdemKey, perShare, type Bid, type Category, type Investor } from '../../lib/apply/rules';
+import { MSG, RETAIL_LIMIT, RE, amountOf, applyBody, checkBid, checkInvestor, fieldKey, maskPan, maskUpi, minLots, newIdemKey, perShare, type Bid, type Category, type Investor } from '../../lib/apply/rules';
 import { unlock } from '../../lib/apply/passkey';
 import { statusText, toneCls } from '../../lib/apply/status';
 import { investors, onStore } from '../../lib/utils/local';
@@ -72,6 +72,7 @@ function Flow() {
       setUpis((u) => Object.fromEntries(l.map((p) => [p.id, u[p.id] ?? p.upi])));
     };
     sync();
+    investors.load().catch((e) => setLoadErr(friendlyError(e)));
     return onStore(sync);
   }, [ipoId]);
 
@@ -130,7 +131,7 @@ function Flow() {
         const { data } = await submitApplication(body, keys.current[p.id].k);
         out[p.id] = { app: data };
         delete keys.current[p.id];
-        if (list.find((q) => q.id === p.id)?.upi !== p.upi) investors.upsert(p);
+        if (list.find((q) => q.id === p.id)?.upi !== p.upi) investors.upsert(p).catch(() => {}); // UPI changed here: keep it for next time
       } catch (e) {
         const unknown = e instanceof ApiError && (e.status === 0 || e.status >= 500);
         const text = e instanceof ApiError && e.status === 422 && e.fields.length
@@ -182,7 +183,7 @@ function Flow() {
                       setPicked((c) => (c.includes(p.id) ? c : [...c, p.id]));
                       setAdding(false);
                       setEditing(null);
-                      toast('PAN saved in this browser', 'ok');
+                      toast('PAN saved to your account', 'ok');
                     }}
                     onCancel={list.length ? () => (setAdding(false), setEditing(null)) : undefined}
                   />
@@ -190,7 +191,7 @@ function Flow() {
               ) : list.length === 0 ? (
                 <div className="mt-5 rounded-xl border border-dashed border-line p-8 text-center">
                   <p className="font-medium">Add a PAN with its demat and UPI</p>
-                  <p className="text-sm text-mut mt-1">Saved in this browser for next time.</p>
+                  <p className="text-sm text-mut mt-1">Saved to your account, for the app and the website.</p>
                   <button className="btn-cta mt-4" onClick={() => setAdding(true)}><UserPlus className="size-4" /> Add PAN</button>
                 </div>
               ) : (
@@ -206,7 +207,7 @@ function Flow() {
                             onChange={(e) => setPicked((c) => (e.target.checked ? [...c, p.id] : c.filter((id) => id !== p.id)))} />
                           <span className="flex-1 min-w-0">
                             <span className="block font-medium">{p.name}</span>
-                            <span className="block text-sm text-mut num">{maskPan(p.pan)} · {p.depository} · {p.upi}</span>
+                            <span className="block text-sm text-mut num">{maskPan(p.pan)} · {p.depository} · {maskUpi(p.upi)}</span>
                             {problem && <span className="block text-sm text-neg mt-1">{MSG[problem]}</span>}
                           </span>
                           <button type="button" className="btn-ghost btn-sm" aria-label={`Edit ${p.name}`} onClick={(e) => (e.preventDefault(), setEditing(p))}><Pencil className="size-4" /></button>

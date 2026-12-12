@@ -5,7 +5,7 @@ import type { Me } from '../../types/api';
 import { getMe } from '../../lib/api/ipos';
 import { friendlyError } from '../../lib/api/client';
 import { profileOf, signOut } from '../../lib/auth/session';
-import { maskPan, type Investor } from '../../lib/apply/rules';
+import { maskPan, maskUpi, type Investor } from '../../lib/apply/rules';
 import { investors, onStore } from '../../lib/utils/local';
 import { toast } from '../../lib/utils/toast';
 import RequireAuth from '../common/RequireAuth';
@@ -20,6 +20,8 @@ function Inner({ p }: { p: ReturnType<typeof profileOf> }) {
   const [me, setMe] = useState<Me | null>(null);
   const [meErr, setMeErr] = useState('');
   const [list, setList] = useState<Investor[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
   const [edit, setEdit] = useState<Investor | 'new' | null>(null);
   const [theme, setTheme] = useState('dark');
 
@@ -27,6 +29,7 @@ function Inner({ p }: { p: ReturnType<typeof profileOf> }) {
     getMe().then(setMe).catch((e) => setMeErr(friendlyError(e)));
     const sync = () => setList(investors.all());
     sync();
+    investors.load().then(() => setLoaded(true)).catch((e) => (setLoadErr(friendlyError(e)), setLoaded(true)));
     setTheme(document.documentElement.dataset.theme ?? 'dark');
     return onStore(sync);
   }, []);
@@ -85,7 +88,7 @@ function Inner({ p }: { p: ReturnType<typeof profileOf> }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="inv-h" className="text-xl font-semibold">Saved PANs</h2>
-            <p className="text-sm text-mut mt-1">You and your family. Kept only in this browser; sent only inside an application.</p>
+            <p className="text-sm text-mut mt-1">You and your family. Saved to your account, encrypted; the same list shows in the app.</p>
           </div>
           {!edit && <button className="btn-cta btn-sm" onClick={() => setEdit('new')}><UserPlus className="size-4" /> Add PAN</button>}
         </div>
@@ -94,6 +97,10 @@ function Inner({ p }: { p: ReturnType<typeof profileOf> }) {
           <div className="mt-6">
             <InvestorForm start={edit === 'new' ? undefined : edit} onDone={() => (setEdit(null), toast('PAN saved', 'ok'))} onCancel={() => setEdit(null)} />
           </div>
+        ) : !loaded ? (
+          <div className="mt-6 skel h-20" aria-busy="true" />
+        ) : loadErr && list.length === 0 ? (
+          <p className="mt-6 rounded-xl bg-negbg text-neg px-4 py-3 text-sm" role="alert">Couldn't load your saved PANs: {loadErr}</p>
         ) : list.length === 0 ? (
           <div className="mt-6 rounded-xl border border-dashed border-line p-8 text-center text-mut">No PAN saved yet. Add yours and your family's to apply faster.</div>
         ) : (
@@ -103,13 +110,12 @@ function Inner({ p }: { p: ReturnType<typeof profileOf> }) {
                 <div className="grid size-10 place-items-center rounded-full bg-surf2 font-semibold">{x.name[0]}</div>
                 <div className="flex-1 min-w-0">
                   <div className="font-medium">{x.name}</div>
-                  <div className="text-sm text-mut num truncate">{maskPan(x.pan)} · {x.depository} ••••{x.boId.slice(-4)} · {x.upi}</div>
+                  <div className="text-sm text-mut num truncate">{maskPan(x.pan)} · {x.depository} ••••{x.boId.slice(-4)} · {maskUpi(x.upi)}</div>
                 </div>
                 <button className="btn-ghost btn-sm" aria-label={`Edit ${x.name}`} onClick={() => setEdit(x)}><Pencil className="size-4" /></button>
                 <button className="btn-ghost btn-sm text-neg" aria-label={`Delete ${x.name}`} onClick={() => {
-                  if (confirm(`Remove ${x.name} from this browser?`)) {
-                    investors.remove(x.id);
-                    toast('PAN removed', 'ok');
+                  if (confirm(`Remove ${x.name}'s PAN from your account?`)) {
+                    investors.remove(x.id).then(() => toast('PAN removed', 'ok'), (e) => toast(friendlyError(e), 'error'));
                   }
                 }}><Trash2 className="size-4" /></button>
               </li>

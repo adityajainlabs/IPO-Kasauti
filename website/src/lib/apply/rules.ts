@@ -128,3 +128,5 @@ export function fieldKey(f: string) {
 export const newIdemKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 export const maskPan = (pan: string) => (pan.length === 10 ? `XXXXXX${pan.slice(6)}` : 'XXXXXXXXXX');
+/** "as***@okhdfc" (same as the server's masked UPI). */
+export const maskUpi = (upi: string) => { const at = upi.lastIndexOf('@'); return at < 2 ? '***' : `${upi.slice(0, 2)}***${upi.slice(at)}`; };
