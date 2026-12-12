@@ -286,4 +286,82 @@ export const guides: Guide[] = [
     ],
     sources: [SRC.sebiInvestor, SRC.sebiUpiApps, SRC.nseIpos],
   },
+  {
+    slug: 'tax-on-ipo-listing-gains',
+    title: 'Tax on IPO listing gains: how much and how to work it out',
+    description: 'How IPO gains are taxed in India: 20% on shares sold within 12 months, 12.5% above ₹1.25 lakh after that, cess and surcharge, setting off losses and reporting in your ITR.',
+    updated: '2026-12-13',
+    answer: 'IPO shares sold within 12 months of allotment, including on listing day, give a short-term capital gain taxed at 20%, plus 4% health and education cess (and surcharge on high incomes). Held for more than 12 months, the gain is long-term: the first ₹1.25 lakh of such gains in a year is tax-free and the rest is taxed at 12.5%. A loss can be set off against capital gains and carried forward for 8 years if you file your return on time.',
+    sections: [
+      { h: 'Short term or long term', list: [
+        'The holding period starts on the allotment date and ends on the date you sell.',
+        'Sold within 12 months: short-term capital gain (STCG). Listing-day sales are always short term.',
+        'Held for more than 12 months: long-term capital gain (LTCG).',
+      ] },
+      { h: 'Tax rates', list: [
+        'Short term: 20% of the gain, plus 4% health and education cess, so about 20.8%. Surcharge applies only on high incomes.',
+        'Long term: no tax on the first ₹1.25 lakh of long-term gains on listed shares in a financial year; 12.5% on the rest, plus cess.',
+        'These rates apply to listed shares sold on the exchange, where securities transaction tax (STT) is paid on the sale.',
+      ] },
+      { h: 'Example', p: [
+        '2 lots of 118 shares at ₹127, sold at ₹150 on listing day: gain = 236 × (₹150 − ₹127) = ₹5,428. Tax at 20% = ₹1,085.60, plus 4% cess = ₹43.42, so about ₹1,129 in all, leaving about ₹4,299. Brokerage and exchange charges reduce the gain a little further.',
+      ] },
+      { h: 'Losses', list: [
+        'A short-term loss can be set off against both short-term and long-term capital gains in the same year.',
+        'Unused losses can be carried forward for 8 years, but only if you file your income tax return by the due date.',
+      ] },
+      { h: 'Reporting in your return', list: [
+        'Report the sale in the capital gains schedule of your income tax return (ITR-2, or ITR-3 if you have business income).',
+        'Your broker\'s capital gains statement and the annual information statement (AIS) on the income tax portal list your sales.',
+        'If the tax due for the year is more than ₹10,000 after TDS, advance tax may apply to the gain.',
+      ] },
+    ],
+    faqs: [
+      ['Is there tax if I sell IPO shares on listing day?', 'Yes. A listing-day sale is a short-term capital gain, taxed at 20% plus cess.'],
+      ['Is there tax if I make a loss on listing?', 'No tax on a loss. You can set it off against other capital gains and carry it forward for 8 years if you file your return on time.'],
+      ['Do I pay tax if I do not sell?', 'No. Tax is due only when you sell the shares.'],
+      ['What is the tax if I hold for more than a year?', 'The gain is long-term: the first ₹1.25 lakh of long-term gains in a year is tax-free, and the rest is taxed at 12.5% plus cess.'],
+    ],
+    sources: [{ name: 'Income Tax Department', url: 'https://www.incometaxindia.gov.in/' }],
+  },
+  {
+    slug: 'ipo-refund-not-received-complaint',
+    title: 'IPO refund not received or shares not credited: where to complain',
+    description: 'What to do if blocked IPO money is not released or allotted shares do not reach your demat: who to contact, the timeline, SEBI compensation for delays, SCORES and SMART ODR.',
+    updated: '2026-12-13',
+    answer: 'If you were not allotted shares, the blocked money should be released by T+2 (two working days after the IPO closes); allotted shares should reach your demat account by the same day. If not, first contact your bank about the blocked amount and the registrar about the shares, with your PAN and application number. If it is still not solved, complain on SEBI\'s SCORES portal and then SMART ODR. Under SEBI rules the bank must pay ₹100 a day or 15% a year on the amount, whichever is higher, for a delay in unblocking.',
+    sections: [
+      { h: 'First check', steps: [
+        'Check the allotment status on the registrar\'s website or on BSE with your PAN or application number.',
+        'Check the IPO timeline: allotment on T+1, money released and shares credited on T+2, listing on T+3 (working days after the close).',
+        'Look at your bank statement for the blocked or debited amount, and at your demat holdings for the shares.',
+      ] },
+      { h: 'Money still blocked', steps: [
+        'Contact your bank (the one whose account you used for the UPI mandate or ASBA): branch, customer care or the bank\'s grievance email. Give the IPO name, application number, amount and date.',
+        'Also write to the registrar of the IPO; its email is in the offer document and on its website.',
+        'Under SEBI rules the bank must unblock by the end of the bank day after the basis of allotment, and pay you ₹100 a day or 15% a year on the application amount, whichever is higher, for each day of delay.',
+      ] },
+      { h: 'Shares not in your demat', steps: [
+        'Write to the registrar with your PAN, application number, DP ID and client ID (or BO ID).',
+        'Ask your depository participant (broker) to check whether the credit is pending.',
+        'If your application was through IPOLagao, write to ipolagao@gmail.com and we will help you follow it up.',
+      ] },
+      { h: 'If it is still not solved', steps: [
+        'Raise a complaint on SEBI\'s SCORES portal (scores.sebi.gov.in) against the company, registrar or bank.',
+        'If SCORES does not resolve it, start online dispute resolution on SMART ODR (smartodr.in).',
+      ] },
+    ],
+    faqs: [
+      ['How long does an IPO refund take?', 'Money for shares not allotted is released by T+2, two working days after the IPO closes. It was only blocked, so it simply becomes usable again.'],
+      ['Who do I contact if my IPO money is still blocked?', 'Your bank first, then the registrar of the IPO. Keep your PAN, application number and the blocked amount ready.'],
+      ['Do I get compensation if the refund is late?', 'Yes. SEBI rules require the bank to pay ₹100 a day or 15% a year on the application amount, whichever is higher, for each day of delay in unblocking.'],
+      ['Where do I complain to SEBI?', 'On the SCORES portal, scores.sebi.gov.in. If that does not solve it, use SMART ODR, smartodr.in.'],
+    ],
+    sources: [
+      { name: 'SEBI SCORES', url: 'https://scores.sebi.gov.in/' },
+      { name: 'SMART ODR', url: 'https://smartodr.in/' },
+      SRC.sebiInvestor,
+      SRC.bseAllotment,
+    ],
+  },
 ];

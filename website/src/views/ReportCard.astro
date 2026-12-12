@@ -1,0 +1,158 @@
+---
+// /ipo-report-card/: the year so far in IPOs, from listing-day prices saved since IPOLagao started
+// recording (scripts/listings.mjs), plus what is open and coming now.
+import Base from '../layouts/Base.astro';
+import { BoardBadge } from '../components/ipo/bits';
+import { buildAllIpos, buildIpos } from '../lib/api/build';
+import { gains, listings, signed, stats, type Listing } from '../lib/listings';
+import { dayHi } from '../lib/seo/ipo.hi';
+import { day, rupees, slugOf } from '../lib/utils/format';
+
+const { lang = 'en' } = Astro.props as { lang?: 'en' | 'hi' };
+const isHi = lang === 'hi';
+const pre = isHi ? '/hi' : '';
+const url = `https://ipolagao.com${pre}/ipo-report-card/`;
+const d = (x: string) => (isHi ? dayHi(x) : day(x, true));
+const tone = (n: number) => (n > 0 ? 'text-pos' : n < 0 ? 'text-neg' : '');
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
+const monthName = (ym: string) => `${(isHi ? MONTHS_HI : MONTHS_EN)[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
+
+const live = await buildIpos();
+const pages = new Set((await buildAllIpos()).map((x) => x.symbol));
+const count = (s: string) => live.filter((x) => x.status === s).length;
+const now = { open: count('open'), upcoming: count('upcoming'), waiting: count('closed') };
+
+// Newest year first; each year with its months, best and worst.
+const years = [...new Set(listings.map((l) => l.date.slice(0, 4)))].sort().reverse().map((y) => {
+  const ls = listings.filter((l) => l.date.startsWith(y));
+  const months = [...new Set(ls.map((l) => l.date.slice(0, 7)))].sort().reverse().map((m) => ({ m, s: stats(ls.filter((l) => l.date.startsWith(m)))! }));
+  const ranked = [...ls].sort((a, b) => gains(b).closePct - gains(a).closePct);
+  return { y, s: stats(ls)!, main: stats(ls.filter((l) => l.board === 'mainboard')), sme: stats(ls.filter((l) => l.board === 'sme')), months, top: ranked.filter((l) => gains(l).closePct > 0).slice(0, 5), bottom: ranked.slice(-5).reverse().filter((l) => gains(l).closePct < 0) };
+});
+const first = listings.reduce((m, l) => (l.date < m ? l.date : m), listings[0]?.date ?? '');
+const y0 = years[0];
+
+const T = isHi
+  ? {
+      title: `IPO रिपोर्ट कार्ड ${y0?.y ?? ''}: कितने IPO आए, कितनों ने फ़ायदा दिया`,
+      desc: `इस साल के IPO का हिसाब: कितने IPO लिस्ट हुए, कितने पहले दिन फ़ायदे में रहे, औसत लिस्टिंग गेन, सबसे अच्छे और सबसे कमज़ोर IPO, महीने के हिसाब से। NSE के आँकड़े।`,
+      h1: 'IPO रिपोर्ट कार्ड',
+      lead: 'इस साल IPO का हाल: कितने लिस्ट हुए, कितनों ने पहले दिन फ़ायदा दिया और कितनों ने नुक़सान।',
+      since: first ? `IPOLagao ${d(first)} से हर लिस्टिंग का NSE भाव दर्ज करता है; उससे पहले के IPO इसमें नहीं हैं।` : '',
+      none: 'अभी कोई लिस्टिंग दर्ज नहीं है।',
+      listed: 'लिस्ट हुए IPO', profit: 'पहले दिन फ़ायदे में', loss: 'नुक़सान में या बराबर', avg: 'औसत लिस्टिंग गेन', atClose: 'दिन के अंत में',
+      byMonth: 'महीने के हिसाब से', month: 'महीना', ipos: 'IPO', inProfit: 'फ़ायदे में', avgGain: 'औसत गेन',
+      top: 'सबसे अच्छे', bottom: 'सबसे कमज़ोर', nowH: 'अभी', open: 'खुले', upcoming: 'आने वाले', waiting: 'लिस्टिंग बाकी',
+      note: 'NSE के लिस्टिंग के दिन के बंद भाव से; ब्रोकरेज और टैक्स से पहले। पुराने नतीजों से आगे का अंदाज़ा नहीं लगता; IPOLagao निवेश की सलाह नहीं देता।',
+      links: [['/ipos/listed/', 'हर IPO की लिस्टिंग'], ['/listing-gain-calculator/', 'लिस्टिंग गेन कैलकुलेटर'], ['/guides/tax-on-ipo-listing-gains/', 'IPO के फ़ायदे पर टैक्स']],
+      home: 'होम', board: (b: string) => (b === 'sme' ? 'SME' : 'मेनबोर्ड'),
+    }
+  : {
+      title: `IPO Report Card ${y0?.y ?? ''}: How Many IPOs Listed and How Many Gained`,
+      desc: 'The year in IPOs: how many listed, how many were in profit on day one, the average listing gain, the best and weakest IPOs, month by month. NSE data.',
+      h1: 'IPO report card',
+      lead: 'The year in IPOs: how many listed, how many gained on day one and how many lost.',
+      since: first ? `IPOLagao records the NSE price of every listing since ${d(first)}; IPOs before that are not included.` : '',
+      none: 'No listings recorded yet.',
+      listed: 'IPOs listed', profit: 'In profit on day 1', loss: 'In loss or flat', avg: 'Average listing gain', atClose: 'at day-1 close',
+      byMonth: 'Month by month', month: 'Month', ipos: 'IPOs', inProfit: 'In profit', avgGain: 'Average gain',
+      top: 'Best', bottom: 'Weakest', nowH: 'Right now', open: 'Open', upcoming: 'Upcoming', waiting: 'Awaiting listing',
+      note: 'From NSE closing prices on listing day; before brokerage and taxes. Past results do not predict future ones; IPOLagao does not give investment advice.',
+      links: [['/ipos/listed/', 'Every IPO listing'], ['/listing-gain-calculator/', 'Listing gain calculator'], ['/guides/tax-on-ipo-listing-gains/', 'Tax on IPO gains']],
+      home: 'Home', board: (b: string) => (b === 'sme' ? 'SME' : 'Mainboard'),
+    };
+
+const answer = y0
+  ? isHi
+    ? `${y0.y} में अब तक ${y0.s.count} IPO लिस्ट हुए: ${y0.s.up} पहले दिन फ़ायदे में और ${y0.s.count - y0.s.up} नुक़सान या बराबर पर बंद हुए। औसत लिस्टिंग गेन ${signed(y0.s.avgClose)} (दिन के अंत में)।`
+    : `${y0.s.count} IPOs have listed in ${y0.y} so far: ${y0.s.up} closed day one in profit and ${y0.s.count - y0.s.up} at a loss or flat. Average listing gain: ${signed(y0.s.avgClose)} at the day-1 close.`
+  : T.none;
+
+const row = (l: Listing) => ({ l, g: gains(l), href: pages.has(l.symbol) ? `${pre}/ipos/${slugOf(l.symbol)}/` : null });
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: T.home, item: `https://ipolagao.com${pre}/` },
+      { '@type': 'ListItem', position: 2, name: T.h1, item: url },
+    ] },
+    { '@type': 'Dataset', name: T.title, description: answer, url, inLanguage: isHi ? 'hi-IN' : 'en-IN', creator: { '@id': 'https://ipolagao.com/#org' }, isAccessibleForFree: true, temporalCoverage: first ? `${first}/..` : undefined },
+  ],
+};
+---
+<Base title={T.title} description={T.desc} jsonLd={jsonLd}>
+  <section class="wrap pt-10 md:pt-14 pb-12" data-no-t>
+    <h1 class="text-3xl md:text-4xl font-bold tracking-tight">{T.h1}</h1>
+    <p class="mt-2 text-mut text-lg max-w-2xl">{T.lead}</p>
+    <p class="mt-5 max-w-3xl rounded-xl bg-tint px-5 py-4 leading-relaxed">{answer}</p>
+
+    <h2 class="sr-only">{T.nowH}</h2>
+    <ul class="mt-4 flex flex-wrap gap-2 text-sm">
+      <li class="chip border border-line bg-surf px-3 py-1.5"><a href={`${pre}/ipos/?tab=open`} class="hover:text-acc">{T.open}: <strong class="num">{now.open}</strong></a></li>
+      <li class="chip border border-line bg-surf px-3 py-1.5"><a href={`${pre}/ipos/?tab=upcoming`} class="hover:text-acc">{T.upcoming}: <strong class="num">{now.upcoming}</strong></a></li>
+      <li class="chip border border-line bg-surf px-3 py-1.5"><a href={`${pre}/ipos/?tab=closed`} class="hover:text-acc">{T.waiting}: <strong class="num">{now.waiting}</strong></a></li>
+    </ul>
+
+    {years.map(({ y, s, main, sme, months, top, bottom }) => (
+      <section class="mt-10" aria-labelledby={`y-${y}`}>
+        <h2 id={`y-${y}`} class="text-2xl font-bold">{y}</h2>
+        <dl class="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-2xl border border-line bg-line">
+          <div class="bg-surf p-4 md:p-5"><dt class="text-sm text-mut">{T.listed}</dt><dd class="mt-1 text-3xl font-bold num">{s.count}</dd></div>
+          <div class="bg-surf p-4 md:p-5"><dt class="text-sm text-mut">{T.profit}</dt><dd class="mt-1 text-3xl font-bold num text-pos">{s.up}</dd></div>
+          <div class="bg-surf p-4 md:p-5"><dt class="text-sm text-mut">{T.loss}</dt><dd class={`mt-1 text-3xl font-bold num ${s.count - s.up ? 'text-neg' : ''}`}>{s.count - s.up}</dd></div>
+          <div class="bg-surf p-4 md:p-5"><dt class="text-sm text-mut">{T.avg}</dt><dd class={`mt-1 text-3xl font-bold num ${tone(s.avgClose)}`}>{signed(s.avgClose)}</dd><dd class="text-sm text-mut">{T.atClose}</dd></div>
+        </dl>
+        {main && sme && (
+          <ul class="mt-3 flex flex-wrap gap-2 text-sm">
+            {[[T.board('mainboard'), main], [T.board('sme'), sme]].map(([n, x]: any) => (
+              <li class="chip border border-line bg-surf px-3 py-1.5"><span class="font-medium">{n}</span> <span class="num">{x.count} {T.ipos}</span> · <span class={`num font-semibold ${tone(x.avgClose)}`}>{signed(x.avgClose)}</span></li>
+            ))}
+          </ul>
+        )}
+
+        <h3 class="mt-8 text-lg font-semibold">{T.byMonth}</h3>
+        <div class="mt-3 card overflow-hidden max-w-2xl">
+          <table class="w-full text-sm">
+            <thead class="text-left text-mut"><tr class="border-b border-line">
+              <th class="px-4 py-2.5 font-medium">{T.month}</th><th class="px-3 py-2.5 font-medium text-right">{T.ipos}</th>
+              <th class="px-3 py-2.5 font-medium text-right">{T.inProfit}</th><th class="px-4 py-2.5 font-medium text-right">{T.avgGain}</th>
+            </tr></thead>
+            <tbody>
+              {months.map(({ m, s: ms }) => (
+                <tr class="border-b border-line last:border-0">
+                  <td class="px-4 py-2.5">{monthName(m)}</td><td class="px-3 py-2.5 text-right num">{ms.count}</td>
+                  <td class="px-3 py-2.5 text-right num">{ms.up}</td><td class={`px-4 py-2.5 text-right num font-semibold ${tone(ms.avgClose)}`}>{signed(ms.avgClose)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-8 grid gap-6 md:grid-cols-2">
+          {[[T.top, top], [T.bottom, bottom]].filter(([, xs]: any) => xs.length).map(([h, xs]: any) => (
+            <div>
+              <h3 class="text-lg font-semibold">{h}</h3>
+              <ul class="mt-3 card divide-y divide-line">
+                {xs.map(row).map(({ l, g, href }: any) => (
+                  <li class="flex items-center justify-between gap-3 px-4 py-3">
+                    <span class="min-w-0">
+                      {href ? <a href={href} class="font-medium hover:text-acc">{l.name}</a> : <span class="font-medium">{l.name}</span>}
+                      <span class="mt-0.5 flex items-center gap-2 text-xs text-mut"><BoardBadge b={l.board} /> {d(l.date)} · {rupees(l.issue)} → {rupees(l.close)}</span>
+                    </span>
+                    <span class={`num font-semibold whitespace-nowrap ${tone(g.closePct)}`}>{signed(g.closePct)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+    ))}
+
+    <p class="mt-8 max-w-3xl text-sm text-mut">{T.since} {T.note}</p>
+    <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+      {T.links.map(([h, t]) => <li><a href={`${pre}${h}`} class="text-acc underline">{t}</a></li>)}
+    </ul>
+  </section>
+</Base>

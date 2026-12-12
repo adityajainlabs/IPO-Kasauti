@@ -27,6 +27,7 @@ Data below is as of ${day(new Date().toISOString().slice(0, 10), true)}. Each IP
 - [Money planner](https://ipolagao.com/planner/): how much to keep in the bank for upcoming IPOs
 - [Compare IPOs](https://ipolagao.com/compare/)
 - [IPO listing performance](https://ipolagao.com/ipos/listed/): listing price and day-1 gain of recently listed IPOs
+- [IPO report card](https://ipolagao.com/ipo-report-card/): the year in IPOs, how many listed and how many gained, month by month
 - [Listing gain calculator](https://ipolagao.com/listing-gain-calculator/): profit or loss on listing day for any lots and price, with estimated tax
 - [Android app](https://play.google.com/store/apps/details?id=com.ipolagao.app)
 
