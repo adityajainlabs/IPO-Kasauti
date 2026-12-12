@@ -128,21 +128,23 @@ Data **collected** (hamare server tak jaata hai), sab **encrypted in transit** (
 | Play category | Kya | Kyun | Shared? | Optional? |
 |---|---|---|---|---|
 | Personal info → Email address | Google login ka email (server par masked dikhta, account se juda) | Account management, App functionality | Nahi | Required (login ke liye) |
-| Personal info → Name | Application me investor ka naam (PAN jaisa) | App functionality (IPO application) | **Haan, NSE ko** (application ka hissa) | Sirf apply par |
-| Financial info → Other financial info | PAN, UPI ID, demat (DP ID / client / BO ID), bid amount | App functionality (IPO application) | **Haan, NSE ko** (exchange ke niyam se) | Sirf apply par |
+| Personal info → Name | Saved PANs me investor ka naam; application me bhi | App functionality (saved investors, IPO application) | **Haan, NSE ko** (sirf application ka hissa) | Optional (user khud save/apply kare) |
+| Financial info → Other financial info | Saved PANs: PAN, UPI ID, demat (DP ID / client / BO ID); application: wahi + bid amount | App functionality (saved investors, IPO application) | **Haan, NSE ko** (sirf application, exchange ke niyam se) | Optional (user khud save/apply kare) |
 | Personal info → User IDs | Supabase user id | Account management | Nahi | Required |
 
 Jo **collect nahi** hota: location, contacts, photos, device id, ads id, analytics, crash data
 (abhi koi SDK nahi; Crashlytics jaisa kuch jodein to form badlein).
 
-Device par hi rehta hai (collected nahi ginta): saved PANs (Android Keystore se encrypted),
+Saved PANs ab account par hain (app 1.2.0 se; `saved_investors`, encrypted; website par bhi wahi list),
+isliye "collected" me ginte hain (upar ki do rows). Device par hi rehta hai (collected nahi ginta):
 reminder settings, fingerprint/face (`local_auth` sirf haan/na deta hai, biometric data app ko
 nahi milta).
 
 Security section:
 - Data is encrypted in transit: **Yes** (sirf HTTPS; cleartext band).
 - Server par PAN/UPI/demat AES-256-GCM se encrypted (`backend-go/internal/apply/crypto.go`),
-  PAN ka lookup HMAC se; jawab me sirf masked.
+  PAN ka lookup HMAC se. Applications ke jawab me sirf masked; saved PANs (`/me/investors`) sirf
+  login kiye maalik ko poore (apply ke liye chahiye).
 - Users can request data deletion: **Yes** tabhi bharein jab deletion raasta (upar) ban jaaye.
 - Data sharing: NSE (exchange) ko application ke liye "shared" ginein. Service providers
   (Supabase hosting) Play ki definition me sharing nahi ginte.
