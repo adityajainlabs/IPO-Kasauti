@@ -221,6 +221,7 @@ func registerV1(a *App) {
 	apply.Register(a.Protected, func() *apply.Service { return a.Apply })
 	apply.RegisterCancel(a.Protected, func() *apply.Service { return a.Apply })
 	apply.RegisterAllotment(a.Protected, func() *apply.Service { return a.Apply })
+	apply.RegisterSaved(a.Protected, func() *apply.Service { return a.Apply })
 	admin.Register(a.Protected, func() *admin.Service { return a.Admin }, a.Settings.Admin.IsAdmin)
 }
 

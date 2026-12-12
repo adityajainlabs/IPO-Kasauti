@@ -41,6 +41,7 @@ type ApplyBody struct {
 // Service: apply ka saara kaam. Nil = apply band.
 type Service struct {
 	Store          Store
+	Saved          SavedStore // saved PANs on the account (nil = off)
 	NSE            NSE
 	Masters        Masters
 	Keys           *Keys
