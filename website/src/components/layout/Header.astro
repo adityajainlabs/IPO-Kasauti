@@ -46,7 +46,7 @@ const active = (h: string) => (h === '/' ? path === '/' : path.startsWith(h));
       <button id="lang" type="button" class="grid h-9 min-w-9 place-items-center rounded-lg border border-line px-2 text-sm font-semibold text-mut hover:text-tx cursor-pointer" aria-label="Switch language">
         <span class="en-only" lang="hi" style="font-family: system-ui, sans-serif">हिं</span><span class="hi-only">EN</span>
       </button>
-      <button id="theme" type="button" class="hidden sm:grid size-9 place-items-center rounded-lg border border-line text-mut hover:text-tx cursor-pointer" aria-label="Switch light or dark theme">
+      <button id="theme" type="button" class="grid size-9 place-items-center rounded-lg border border-line text-mut hover:text-tx cursor-pointer" aria-label="Switch light or dark theme">
         <Sun className="size-[18px] theme-sun" aria-hidden="true" />
         <Moon className="size-[18px] theme-moon" aria-hidden="true" />
       </button>
