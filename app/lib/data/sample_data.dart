@@ -512,7 +512,7 @@ const List<Notif> kNotifs = [
 
 const List<List<String>> kPrivacy = [
   [
-    'Saved PANs stay encrypted on this phone. Removing one deletes it.',
+    'Saved PANs are stored encrypted on your account. Removing one deletes it.',
     'सेव किए PAN इसी फ़ोन में एन्क्रिप्टेड रहते हैं। हटाने पर मिट जाते हैं।',
   ],
   [

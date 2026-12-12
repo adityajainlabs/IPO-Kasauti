@@ -1,8 +1,12 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Phone me rakha PAN (naam ke saath) aur chaaho to demat. Server par sirf apply ke andar jaata hai.
+import '../api/client.dart';
+import '../api/repo.dart';
+
+/// Saved PAN (naam ke saath) aur chaaho to demat/UPI. Account par encrypted ([AccountPanStore]).
 class SavedPan {
   const SavedPan(this.id, this.name, this.pan, {this.depository, this.dpId, this.boId, this.upi});
 
@@ -61,13 +65,13 @@ class PanRules {
   };
 }
 
-/// Saved PANs kahan rahte hain. Asli: [SecurePanStore]. MOCK/tests: [MemoryPanStore].
+/// Saved PANs kahan rahte hain. Asli: [AccountPanStore] (account, encrypted). MOCK/tests: [MemoryPanStore].
 abstract class PanStore {
   Future<List<SavedPan>> load();
   Future<void> save(List<SavedPan> pans);
 }
 
-/// Android Keystore se encrypted storage (flutter_secure_storage). Sirf is phone par.
+/// Purani jagah: Android Keystore (sirf is phone par). Ab sirf [AccountPanStore] ki ek-baar ki migration ke liye.
 class SecurePanStore implements PanStore {
   SecurePanStore([FlutterSecureStorage? storage]) : _s = storage ?? const FlutterSecureStorage();
   final FlutterSecureStorage _s;
@@ -86,6 +90,85 @@ class SecurePanStore implements PanStore {
 
   @override
   Future<void> save(List<SavedPan> pans) => _s.write(key: _key, value: jsonEncode([for (final p in pans) p.toJson()]));
+
+  /// Purani list phone se hatao (account par pahunchne ke baad).
+  Future<void> clear() => _s.delete(key: _key);
+}
+
+/// Naya PAN id: UUID v4 (server isi se upsert karta hai, website bhi yahi banati hai).
+String newPanId([Random? r]) {
+  final rnd = r ?? Random.secure();
+  final b = List<int>.generate(16, (_) => rnd.nextInt(256));
+  b[6] = b[6] & 0x0f | 0x40;
+  b[8] = b[8] & 0x3f | 0x80;
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+
+/// Saved PANs account par (server me encrypted; website par bhi wahi list). Login ke bina [load] 401 deta hai.
+/// Pehli baar: phone me bachi purani list ([legacy]) account par bhejkar phone se hata deta hai.
+class AccountPanStore implements PanStore {
+  AccountPanStore(this.repo, [this.legacy]);
+  final Repo repo;
+  final SecurePanStore? legacy;
+  List<SavedPan> _last = [];
+
+  static Map<String, Object?> body(SavedPan p) => {
+    'client_name': p.name,
+    'pan': p.pan,
+    if (p.depository != null) 'depository': p.depository,
+    if (p.depository == 'NSDL' && p.dpId != null) 'dp_id': p.dpId,
+    if (p.boId != null) 'client_ben_id': p.boId,
+    if (p.upi != null) 'upi': p.upi,
+  };
+
+  static SavedPan fromApi(Map<String, dynamic> j) {
+    String? s(String k) => (j[k] as String?)?.isEmpty ?? true ? null : j[k] as String;
+    return SavedPan(j['id'] as String, j['client_name'] as String? ?? '', j['pan'] as String,
+        depository: s('depository'), dpId: s('dp_id'), boId: s('client_ben_id'), upi: s('upi'));
+  }
+
+  @override
+  Future<List<SavedPan>> load() async {
+    var list = [for (final j in await repo.savedPans()) fromApi(j)]; // 401 = login nahi: kuch nahi chhuta
+    if (await _moveLegacy()) list = [for (final j in await repo.savedPans()) fromApi(j)];
+    return _last = list;
+  }
+
+  /// true = kuch account par bheja.
+  Future<bool> _moveLegacy() async {
+    final l = legacy;
+    if (l == null) return false;
+    final old = await l.load();
+    if (old.isEmpty) return false;
+    var left = false;
+    for (final p in old) {
+      try {
+        await repo.putSavedPan(_uuid.hasMatch(p.id) ? p.id : newPanId(), body(p));
+      } on ApiException catch (e) {
+        // 409: pehle se account par. 422: adhoora purana PAN, rakha nahi ja sakta. Baaki: agli baar.
+        if (e.status != 409 && e.status != 422) left = true;
+      }
+    }
+    if (!left) await l.clear();
+    return true;
+  }
+
+  /// Puri nayi list: jo badla ya naya hai woh PUT, jo hata woh DELETE. Galti par ApiException.
+  @override
+  Future<void> save(List<SavedPan> pans) async {
+    final before = {for (final p in _last) p.id: jsonEncode(p.toJson())};
+    for (final p in pans) {
+      if (before[p.id] != jsonEncode(p.toJson())) await repo.putSavedPan(p.id, body(p));
+    }
+    final keep = {for (final p in pans) p.id};
+    for (final id in before.keys.where((id) => !keep.contains(id))) {
+      await repo.deleteSavedPan(id);
+    }
+    _last = [...pans];
+  }
 }
 
 class MemoryPanStore implements PanStore {

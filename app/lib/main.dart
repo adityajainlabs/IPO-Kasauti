@@ -39,8 +39,8 @@ Future<void> main() async {
         cfg: cfg,
         repo: repo,
         auth: auth,
-        // MOCK me sample PANs (memory); asli me phone ka secure storage.
-        pans: cfg.mock ? null : SecurePanStore(),
+        // MOCK me sample PANs (memory); asli me account par (encrypted), phone ki purani list wahan chali jaati hai.
+        pans: cfg.mock ? null : AccountPanStore(repo, SecurePanStore()),
         kv: SecureKv(),
         notifier: LocalNotifier(),
         lock: DeviceLock(),

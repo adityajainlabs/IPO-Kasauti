@@ -46,7 +46,7 @@ class _PansScreenState extends State<PansScreen> {
   });
 
   Future<void> save(AppState s) async {
-    final id = editing!.isEmpty ? 'p${DateTime.now().microsecondsSinceEpoch}' : editing!;
+    final id = editing!.isEmpty ? newPanId() : editing!;
     final x = SavedPan(
       id,
       name.text.trim(),

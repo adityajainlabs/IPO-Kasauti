@@ -100,6 +100,8 @@ class ApiClient {
 
   Future<ApiResponse> put(String path, {Object? body}) => _send('PUT', path, body: body, auth: true);
 
+  Future<ApiResponse> delete(String path) => _send('DELETE', path, auth: true);
+
   Uri uri(String path, [Map<String, String>? query]) =>
       _base.replace(path: '${_base.path}$path', queryParameters: query == null || query.isEmpty ? null : query);
 

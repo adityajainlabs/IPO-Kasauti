@@ -305,4 +305,23 @@ class MockRepo implements Repo {
     }
     _series[ipoId] = AdminSeries(start: start, end: end!, next: start, total: to - from + 1, used: 0, remaining: to - from + 1);
   });
+
+  // Saved PANs (MOCK: memory; one PAN once, like the server).
+  final _saved = <String, Map<String, dynamic>>{};
+
+  @override
+  Future<List<Map<String, dynamic>>> savedPans() => _later(() => [for (final v in _saved.values) {...v}]);
+
+  @override
+  Future<Map<String, dynamic>> putSavedPan(String id, Map<String, Object?> investor) => _later(() {
+    if (_saved.entries.any((e) => e.key != id && e.value['pan'] == investor['pan'])) {
+      throw const ApiException(409, 'pan_already_saved');
+    }
+    return _saved[id] = {...investor, 'id': id};
+  });
+
+  @override
+  Future<void> deleteSavedPan(String id) => _later(() {
+    if (_saved.remove(id) == null) throw const ApiException(404, 'not_found');
+  });
 }

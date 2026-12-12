@@ -91,9 +91,11 @@ class AppState extends ChangeNotifier with DataState {
     if (auth.signedIn) {
       authNote = null;
       loadMe();
+      unawaited(_loadPans()); // saved PANs account par: login ke baad hi milte hain
       if (screen == 'allot' || screen == 'app') _enter(screen);
     } else {
       clearAccount();
+      pans = []; // doosre account ke PAN na dikhen
       notifyListeners();
     }
   }
@@ -145,7 +147,7 @@ class AppState extends ChangeNotifier with DataState {
   set day(String v) => _day = v;
 
   // Allotment
-  /// Saved PANs (sirf phone me, [panStore]). MOCK me sample PANs.
+  /// Saved PANs (account par encrypted, [panStore]). MOCK me sample PANs.
   final PanStore panStore;
   List<SavedPan> pans = [];
   bool pansReady = false;
@@ -666,27 +668,42 @@ class AppState extends ChangeNotifier with DataState {
     notifyListeners();
   }
 
-  /// Naya ya badla PAN. Galti ho to field → code (PanRules); sab theek to save karke khaali map.
+  /// Naya ya badla PAN. Galti ho to field → code (PanRules ya server); sab theek to save karke khaali map.
+  /// Server tak na pahunche to toast aur `_` key (form khula rehta hai).
   Future<Map<String, String>> putPan(SavedPan p) async {
     final errs = PanRules.check(p, pans);
     if (errs.isNotEmpty) return errs;
     final i = pans.indexWhere((o) => o.id == p.id);
     final next = [...pans];
     i < 0 ? next.add(p) : next[i] = p;
-    await panStore.save(next);
+    try {
+      await panStore.save(next);
+    } on ApiException catch (e) {
+      if (e.status == 409) return const {'pan': 'duplicate'};
+      const keys = {'investor.client_name': 'name', 'investor.pan': 'pan', 'investor.dp_id': 'dp_id', 'investor.client_ben_id': 'bo_id', 'investor.upi': 'upi'};
+      final f = {for (final x in e.fields) if (keys[x.field] != null) keys[x.field]!: x.code};
+      if (e.status == 422 && f.isNotEmpty) return f;
+      toast(friendlyError(e, l));
+      return const {'_': 'save_failed'};
+    }
     set(() => pans = next);
     return const {};
   }
 
   Future<void> deletePan(String id) async {
     final next = pans.where((o) => o.id != id).toList();
-    await panStore.save(next);
+    try {
+      await panStore.save(next);
+    } on ApiException catch (e) {
+      toast(friendlyError(e, l));
+      return;
+    }
     set(() => pans = next);
   }
 
   /// Prototype (MOCK registrar demo) ka chhota form.
   Future<void> savePan() async {
-    final errs = await putPan(SavedPan('p${DateTime.now().millisecondsSinceEpoch}', nName.text.trim(), nPan.text));
+    final errs = await putPan(SavedPan(newPanId(), nName.text.trim(), nPan.text));
     if (errs.isNotEmpty) {
       return set(
         () => nErr = switch (errs.entries.first) {

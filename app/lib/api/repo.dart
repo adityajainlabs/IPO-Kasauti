@@ -26,6 +26,12 @@ abstract class Repo {
 
   /// Series set karo; [start] aur [end] dono null = series hatao.
   Future<void> setSeries(String ipoId, String? start, String? end);
+
+  /// Saved PANs on the account (encrypted on the server; same list on the website). JSON as the API
+  /// sends it: id, client_name, pan, depository, dp_id, client_ben_id, upi.
+  Future<List<Map<String, dynamic>>> savedPans();
+  Future<Map<String, dynamic>> putSavedPan(String id, Map<String, Object?> investor);
+  Future<void> deleteSavedPan(String id);
 }
 
 class ApiRepo implements Repo {
@@ -98,4 +104,15 @@ class ApiRepo implements Repo {
   @override
   Future<void> setSeries(String ipoId, String? start, String? end) =>
       api.put('$_v/admin/ipos/${Uri.encodeComponent(ipoId)}/series', body: {'start': start, 'end': end});
+
+  @override
+  Future<List<Map<String, dynamic>>> savedPans() async =>
+      [for (final j in (await api.get('$_v/me/investors', auth: true)).data as List) j as Map<String, dynamic>];
+
+  @override
+  Future<Map<String, dynamic>> putSavedPan(String id, Map<String, Object?> investor) async =>
+      (await api.put('$_v/me/investors/${Uri.encodeComponent(id)}', body: investor)).map;
+
+  @override
+  Future<void> deleteSavedPan(String id) => api.delete('$_v/me/investors/${Uri.encodeComponent(id)}');
 }
